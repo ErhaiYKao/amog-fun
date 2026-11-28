@@ -577,6 +577,44 @@
         make("sq", "osucc", { a: "a" }), rule("sq", 0, "otrans", [1]), rule("sq", 0, "lre", [], { P: "S(a)<=b" })],
     },
 
+    /* strict order (airetho): a < b is a definition on top of ≤, S(a) ≤ b. Written for the pin rules directly. */
+    {
+      id: "olt1", world: "ord", name: "Below the next one", pay: 3, goal: "a<S(a)", pin: true,
+      intro: "Strict order is one more definition: $a \\lt b$ is short for $S(a) \\le b$, \"even the number after $a$ is at most $b$\". Unfold shows it, and a goal counts as reached by a block that says the same once both are unfolded.",
+      hint: "Written out, the goal is $S(a) \\le S(a)$. You have a theorem that says every number is at most itself: stamp it.",
+      proof: [make("", "ole", { a: "S(a)" })],
+    },
+    {
+      id: "oltle", world: "ord", name: "Strictly below is below", pay: 4, goal: "a<b->a<=b", pin: true,
+      intro: "If $a \\lt b$ then certainly $a \\le b$. Take a witness reads a $\\lt$ all the way down to its $\\exists$.",
+      hint: "Assume and take a witness: $S(a) + c = b$. The gap from $a$ itself is one more, $S(c)$. Then move the $S$ in the goal from one side of the $+$ to the other.",
+      proof: [assume(""), obtain("a", 0), witness("ao", "S(c)"), { op: "rwg", at: "aow", path: [0], m: "addS", dir: "lr" }, { op: "rwg", at: "aow", path: [0], m: "sadd", dir: "rl" }],
+    },
+    {
+      id: "oirr", world: "ord", name: "Never below itself", pay: 5, goal: "a<a->false", pin: true,
+      intro: "No number is strictly below itself.",
+      hint: "Assume and take a witness: $S(a) + c = a$. Move the $S$ over to the $c$: now something is added to $a$ and nothing changes, so that something is $0$. But it is a successor.",
+      proof: [assume(""), obtain("a", 0), { ...rw("ao", [0], "sadd"), b: 1 }, { ...rw("ao", [0], "addS", "rl"), b: 2 }, rule("ao", 2, "onil"), rule("ao", 2, "szero")],
+    },
+    {
+      id: "oltt", world: "ord", name: "Chains with <", pay: 4, goal: "a<b->(b<=c->a<c)", pin: true,
+      intro: "A strict step followed by any step is a strict step. Machines about $\\le$ don't take a $\\lt$ block until it is unfolded, the same way an $\\lor$ machine doesn't take $\\lnot A \\to B$.",
+      hint: "Assume twice. Unfold $a \\lt b$ into $S(a) \\le b$ (it is free), and transitivity does the rest: $S(a) \\le c$ is the goal written out.",
+      proof: [assume(""), assume("a"), unf("aa", []), rule("aa", 0, "otrans", [1])],
+    },
+    {
+      id: "otri", world: "ord", name: "Three ways", pay: 8, goal: "a<b|(a=b|b<a)", pin: true,
+      intro: "Trichotomy: of any two numbers, one is smaller or they are equal. Everything in this world comes together here.",
+      hint: "Stamp <i>One way or the other</i> and take it apart with Cases. In each case <i>Equal or a step below</i> splits once more: equal, or a step below, which is $\\lt$ written out. Each of the four ends is a matter of putting what you have into the right side of an $\\lor$.",
+      proof: [make("", "ototal", { a: "a", b: "b" }), cases("", 0),
+        rule("p", 0, "ostep"), cases("p", 1),
+        rule("pp", 1, "le", [], { Q: "b<a" }), rule("pp", 2, "lre", [], { P: "a<b" }),
+        rule("pq", 1, "le", [], { Q: "a=b|b<a" }),
+        rule("q", 0, "ostep"), cases("q", 1),
+        rule("qp", 1, "sym"), rule("qp", 2, "le", [], { Q: "b<a" }), rule("qp", 2, "lre", [], { P: "a<b" }),
+        rule("qq", 1, "lre", [], { P: "a=b" }), rule("qq", 2, "lre", [], { P: "a<b" })],
+    },
+
     /* ---- multiplication: two more axioms, on top of all of addition ---- */
     {
       id: "mz", world: "mul", after: ["assoc"], name: "Zero times", pay: 3, needs: ["mul0", "mulS"], goal: "0*a=0",
@@ -750,6 +788,11 @@
     oanti: "Take both witnesses. Together the two gaps add up to nothing: show that one of them is $0$, and use that.",
     ostep: "Take the witness. The gap is either $0$ or it comes after some number: treat the two cases separately.",
     ototal: "Induct on $a$. In the step, what the induction hypothesis says splits into cases.",
+    olt1: "Write the goal out with its definition. It is a theorem you have, about a different number.",
+    oltle: "Take the witness for the strict step. The gap you need is one bigger.",
+    oirr: "Take the witness. You end up adding something to $a$ without changing it, and that something can't be $0$.",
+    oltt: "Unfold the $\\lt$: this is a quest you have already done.",
+    otri: "Any two numbers compare one way or the other, and each way is either equal or a step below.",
     mz: "Induction, as with <i>Zero on the left</i>.",
     ms: "Induct on the letter the axioms can reach. Both sides can be pushed to the same shape.",
     mdist: "Induct on $c$. Either side of the goal can be the one you rewrite.",

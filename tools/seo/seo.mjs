@@ -22,6 +22,7 @@ const PAGES = {
   "alchemy": { title: "Alchemy: Skyblock Crafting & Idle Game · amog.fun", name: "Alchemy" },
   "coin-flips": { title: "Coin Flip Court: Randomness Tester · amog.fun", name: "Coin Flip Court" },
   "blog": { title: "Math Blog · amog.fun", name: "Blog" },
+  "blog/induction": { title: "Proof by Induction, Explained with Dominoes · amog.fun", name: "Proof by Induction", type: "article" },
   "blog/dirichlet": { title: "Dirichlet's Theorem · amog.fun", name: "Dirichlet's Theorem", type: "article" },
   "blog/linear-algebra": { title: "An Unintuitive Guide to Linear Algebra · amog.fun", name: "An Unintuitive Guide to Linear Algebra", type: "article" },
   "blog/mobius": { title: "Möbius Inversion & Inclusion-Exclusion · amog.fun", name: "Möbius", type: "article" },

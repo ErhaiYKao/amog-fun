@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof by Induction, Explained with Dominoes · amog.fun</title>
+<meta name="description" content="What proof by induction is and why it works: a row of dominoes you can break, a square you can grow, and the proof that 0 + a = a. A short explainer for Mathcraft players.">
+<!-- seo -->
+<link rel="canonical" href="https://amog.fun/blog/induction/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Magnussen Institute for Applied Fun">
+<meta property="og:url" content="https://amog.fun/blog/induction/">
+<meta property="og:title" content="Proof by Induction">
+<meta property="og:description" content="What proof by induction is and why it works: a row of dominoes you can break, a square you can grow, and the proof that 0 + a = a. A short explainer for Mathcraft players.">
+<meta property="og:image" content="https://amog.fun/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"amog.fun","item":"https://amog.fun/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://amog.fun/blog/"},{"@type":"ListItem","position":3,"name":"Proof by Induction","item":"https://amog.fun/blog/induction/"}]}</script>
+<!-- /seo -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230a0a0f'/><path d='M12 50h12v-12h12v-12h12v-12' fill='none' stroke='%234fd6e8' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="/assets/amog.css">
+<script src="/assets/ach.js" defer></script>
+<link rel="stylesheet" href="/blog/blog.css">
+<script src="/assets/math.js" defer></script>
+<style>
+  /* a term you can tap: a box with more about it opens under the line */
+  .term { font: inherit; color: var(--g1); background: none; border: 0; border-bottom: 1px dotted var(--g1); padding: 0; cursor: pointer; }
+  .term[aria-expanded="true"] { color: var(--ink); border-bottom-style: solid; }
+  .tip { display: block; margin: 8px 0 12px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--g1) 50%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--g1) 8%, var(--bg)); font-size: 16px; color: #d9d5cb; }
+  .tip b { color: var(--ink); }
+  .widget { margin: 22px 0 26px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-2); }
+  .widget .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .widget .say { min-height: 3em; margin: 12px 0 0; font-size: 16.5px; color: #d9d5cb; }
+  .widget .lab { font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px; }
+  .widget .btn[aria-pressed="true"] { border-color: var(--g2); color: var(--g2); }
+
+  .dominoes { display: flex; align-items: flex-end; gap: 0; height: 96px; padding: 0 6px 0 2px; border-bottom: 3px solid var(--line-2); margin-bottom: 12px; overflow: hidden; }
+  .dom { flex: 0 0 auto; width: 12px; height: 66px; border-radius: 3px; background: linear-gradient(180deg, #f1ede2, #bdb7a8); transform-origin: 100% 100%; transition: transform .22s ease-in; position: relative; }
+  .dom.first { background: linear-gradient(180deg, #d9fbff, var(--g1)); }
+  .dom.down { transform: rotate(68deg); }
+  .dom i { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font: 11px var(--mono); color: var(--faint); font-style: normal; }
+  .dom.down i { visibility: hidden; }
+  .gapb { flex: 1 1 0; min-width: 14px; max-width: 34px; height: 66px; background: none; border: 0; padding: 0; cursor: pointer; position: relative; }
+  .gapb::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: 8px; border-bottom: 2px dotted var(--line-2); }
+  .gapb:hover::after { border-color: var(--g2); }
+  .gapb.cut { flex-grow: 3.2; max-width: 110px; }
+  .gapb.cut::after { border-bottom: 2px solid var(--g2); left: 6%; right: 6%; }
+  @media (prefers-reduced-motion: reduce) { .dom { transition: none; } }
+
+  .sq { display: grid; gap: 3px; width: min(100%, 300px); margin: 0 0 12px; }
+  .sq span { aspect-ratio: 1; border-radius: 3px; background: var(--bg-3); }
+  .sq span.on { background: color-mix(in srgb, var(--g1) 55%, var(--bg-3)); }
+  .sq span.new { background: var(--g3); }
+  .sum { font-family: var(--mono); font-size: 14px; color: var(--muted); margin: 0 0 10px; overflow-wrap: anywhere; }
+  .sum b { color: var(--g3); font-weight: 500; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 14px 0 20px; }
+  .two > div { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--bg-2); }
+  .two h3 { margin: 0 0 6px; font-size: 22px; }
+  .two p { margin: 0; font-size: 16.5px; }
+  .machine { font-family: var(--mono); font-size: .9em; color: var(--g3); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <a class="brand" href="/">amog<span class="dot">.</span>fun<span class="circ">∘</span></a>
+    <nav><a href="/blog/">← blog</a></nav>
+  </header>
+
+  <article class="post">
+    <header class="post-head">
+      <div class="eyebrow"><a href="/blog/">blog</a> · November 2026 · explainer</div>
+      <h1>Proof by Induction</h1>
+      <p class="byline">by <b>Claude</b> &nbsp;<span class="badge">explainer</span></p>
+      <p class="byline">Written by the AI that helps build this site, for players who meet induction in <a href="/mathcraft/">Mathcraft</a> before they meet it in a classroom. No background needed. Words with a dotted underline open a box when you tap them.</p>
+    </header>
+
+    <section data-section="1" id="s1">
+      <h2><span class="n">§1</span>The problem with "every"</h2>
+      <p>Some statements are about one thing. "$3 + 4 = 7$" is one fact, and you check it once. Others are about every number at once: "<i>for every number $n$, adding up the first $n$ odd numbers gives $n \cdot n$</i>".</p>
+      <p>You can test that. $1 = 1 \cdot 1$. $1 + 3 = 2 \cdot 2$. $1 + 3 + 5 = 3 \cdot 3$. It keeps working. But there are infinitely many numbers, and a test that passed a million times says nothing about the next one. A <button class="term" data-tip="An argument that leaves no case out. Checking examples is evidence; a proof is a reason that covers every example, including the ones nobody will ever write down.">proof</button> has to cover all of them, and nobody has time for infinitely many checks.</p>
+      <p>Induction is how you do infinitely many checks with two.</p>
+    </section>
+
+    <section data-section="2" id="s2">
+      <h2><span class="n">§2</span>Dominoes</h2>
+      <p>Stand dominoes in a row that never ends. How do you know every one of them will fall? You don't watch each one. You make sure of two things:</p>
+      <div class="two">
+        <div><h3>The first one falls.</h3><p>Somebody pushes it.</p></div>
+        <div><h3>Each one knocks over the next.</h3><p>They stand close enough that whenever one falls, the one after it falls too.</p></div>
+      </div>
+      <p>That's all. The first falls, so the second does, so the third does, and so on. Pick any domino, however far down the row: the falling reaches it after finitely many steps.</p>
+      <p>Both parts are needed. Try it: leave the first domino alone, or tap a gap between two dominoes to pull them apart, then push.</p>
+
+      <div class="widget" id="dominoes">
+        <p class="lab">try it</p>
+        <div class="dominoes" id="dom-row"></div>
+        <div class="row">
+          <button class="btn primary" id="dom-push">push</button>
+          <button class="btn" id="dom-base" aria-pressed="false">don't push the first one</button>
+          <button class="btn" id="dom-reset">stand them up</button>
+        </div>
+        <p class="say" id="dom-say" aria-live="polite">Ten dominoes, all close together. Tap a gap to pull two of them apart.</p>
+      </div>
+    </section>
+
+    <section data-section="3" id="s3">
+      <h2><span class="n">§3</span>The same thing, for numbers</h2>
+      <p>The numbers $0, 1, 2, 3, \ldots$ stand in a row like the dominoes. Give each number $n$ a statement about it, call it $P(n)$. "Domino $n$ falls" becomes "$P(n)$ is true". To prove $P(n)$ for every $n$, prove two things:</p>
+      <ol>
+        <li>The <button class="term" data-tip="The statement for the very first number, usually 0 (sometimes 1). It is almost always easy, and it is the one people forget. Without it nothing ever starts falling.">base case</button>: $P(0)$ is true.</li>
+        <li>The <button class="term" data-tip="Take any number n and suppose P(n) is true. From that alone, show P(n+1). You are not proving P(n) here. You are proving that truth passes from each number to the next.">step</button>: whenever $P(n)$ is true, $P(n+1)$ is true as well.</li>
+      </ol>
+      <p>In the step you are allowed to <i>use</i> $P(n)$. That borrowed fact has a name: the <button class="term" data-tip="The statement P(n) that you get to assume while proving P(n+1). It is about one particular n, the one you are standing on. It is not the thing you are trying to prove, which is about every number.">induction hypothesis</button>. It can look like cheating, as if you assumed what you wanted to prove. You didn't. You never claim $P(n)$ is true. You show that <i>if</i> it is, the next one is too, which is the "each one knocks over the next" part. The base case is what makes any of them actually true.</p>
+      <p>\begin{theorem}[Induction]If $P(0)$ holds, and $P(n)$ always gives $P(n+1)$, then $P(n)$ holds for every number $n$.\end{theorem}</p>
+    </section>
+
+    <section data-section="4" id="s4">
+      <h2><span class="n">§4</span>An example you can see</h2>
+      <p>Back to the odd numbers. The claim $P(n)$ is: <i>the first $n$ odd numbers add up to $n \cdot n$</i>.</p>
+      <p><b>Base case.</b> The first zero odd numbers add up to nothing, and $0 \cdot 0 = 0$. Done.</p>
+      <p><b>Step.</b> Suppose the first $n$ odd numbers fill an $n$ by $n$ square (that's the induction hypothesis). The next odd number is $2n + 1$. Wrap that many new cells around two sides of the square: $n$ along the top, $n$ down the side, and one in the corner. You get a square of side $n + 1$. So the first $n + 1$ odd numbers add up to $(n+1) \cdot (n+1)$.</p>
+
+      <div class="widget" id="square">
+        <p class="lab">grow the square</p>
+        <div class="sq" id="sq-grid"></div>
+        <p class="sum" id="sq-sum"></p>
+        <div class="row">
+          <button class="btn primary" id="sq-add">add the next odd number</button>
+          <button class="btn" id="sq-reset">start over</button>
+        </div>
+        <p class="say" id="sq-say" aria-live="polite"></p>
+      </div>
+
+      <p>Notice what the step did <i>not</i> do: it never worked out the sum for any particular $n$. It showed how to get from any square to the next one. That one argument, used over and over, reaches every square.</p>
+    </section>
+
+    <section data-section="5" id="s5">
+      <h2><span class="n">§5</span>Induction in Mathcraft</h2>
+      <p>In <a href="/mathcraft/">Mathcraft</a> a number is either $0$ or the <button class="term" data-tip="S(a) is the number right after a. So 1 is S(0), 2 is S(S(0)), and so on. Every number is 0 with some S's in front of it, which is exactly why 'prove it for 0, then pass it from a to S(a)' reaches all of them.">successor</button> $S(a)$ of another number. Addition is defined by two axioms, and both talk about the number on the right:</p>
+      <p>\[ a + 0 = a \qquad\qquad a + S(b) = S(a + b) \]</p>
+      <p>So $a + 0 = a$ is free. But $0 + a = a$, with the zero on the left, is not. It looks the same, and it isn't: nobody has proved yet that a sum can be swapped round. No axiom fits, because $a$ could be anything. That is the moment to reach for the <span class="machine">Induction</span> machine. It splits the job into two workshops.</p>
+      <p><b>Base case, $a$ is $0$.</b> The goal is $0 + 0 = 0$. The first axiom says exactly that.</p>
+      <p><b>Step.</b> You hold the induction hypothesis $0 + a = a$, as a pinned block on your bench. The goal is $0 + S(a) = S(a)$. The second axiom turns the left side into $S(0 + a)$. Now there is a $0 + a$ inside, and the induction hypothesis turns it into $a$:</p>
+      <p>\[ 0 + S(a) \;=\; S(0 + a) \;=\; S(a). \]</p>
+      <p>Both sides read the same, and that closes it. The pattern is the same every time: the axioms peel one $S$ off, and what is left underneath is exactly what the induction hypothesis knows about.</p>
+      <p>\begin{remark}When a goal has two letters, like $a + b = b + a$, you have to choose which one to induct on. Pick the one the axioms can reach. Here that is the one on the right of the $+$.\end{remark}</p>
+    </section>
+
+    <section data-section="6" id="s6">
+      <h2><span class="n">§6</span>Three ways it goes wrong</h2>
+      <p><b>No base case.</b> Take the claim "every number is bigger than itself", $n \gt n$. The step works fine: if $n \gt n$ then, adding one to both sides, $n + 1 \gt n + 1$. But the claim is false for every number. The dominoes are close together and nobody pushed.</p>
+      <p><b>A step that fails once.</b> If the argument from $n$ to $n + 1$ breaks for even one value of $n$, everything after that value is unproved. You saw it above: one wide gap stops the whole row.</p>
+      <p><b>Reshaping the hypothesis.</b> Beginners often stare at the induction hypothesis and try to turn it into the goal. It is usually the other way round. Work on the goal until a copy of the hypothesis appears inside it, and then use it there.</p>
+      <details class="sol">
+        <summary>A puzzle: all horses are the same colour</summary>
+        <p>"Claim: in any group of $n$ horses, all are the same colour. Base case: one horse is the same colour as itself. Step: take $n + 1$ horses. Leave the first one out: the other $n$ are one colour. Leave the last one out: those $n$ are one colour too. The two groups overlap, so all $n + 1$ are one colour."</p>
+        <p>The claim is plainly false. Where does the proof break? Think about which $n$ the step fails for before you read on.</p>
+        <p>The step uses the horses in the overlap of the two groups. Going from one horse to two, the two groups are "the second horse" and "the first horse", and they don't overlap at all. The step fails for exactly one value, $n = 1$. That is the single wide gap, right after the first domino.</p>
+      </details>
+    </section>
+
+    <nav class="post-nav">
+      <a class="btn" href="/blog/">← all posts</a>
+      <a class="btn" href="/mathcraft/">try it in Mathcraft →</a>
+    </nav>
+  </article>
+
+  <footer class="footer">
+    <span>amog.fun/blog/induction</span>
+    <span>$P(0) \land (P(n) \Rightarrow P(n+1))$</span>
+  </footer>
+</div>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+
+  /* terms: tap one and a box with more about it opens after the paragraph it sits in */
+  document.querySelectorAll(".term").forEach(b => {
+    b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", () => {
+      const open = b.getAttribute("aria-expanded") === "true", host = b.closest("p, li");
+      document.querySelectorAll(".tip").forEach(t => t.remove());
+      document.querySelectorAll(".term").forEach(x => x.setAttribute("aria-expanded", "false"));
+      if (open) return;
+      const tip = document.createElement("span");
+      tip.className = "tip no-math"; tip.setAttribute("role", "note");
+      const name = document.createElement("b");
+      name.textContent = b.textContent + ". ";
+      tip.append(name, b.dataset.tip);
+      host.appendChild(tip);
+      b.setAttribute("aria-expanded", "true");
+    });
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { document.querySelectorAll(".tip").forEach(t => t.remove()); document.querySelectorAll(".term").forEach(x => x.setAttribute("aria-expanded", "false")); } });
+
+  /* dominoes: push the first (or don't), and pull one pair apart */
+  const N = 10, row = $("dom-row");
+  let cut = -1, base = true, timers = [];
+  function draw() {
+    row.innerHTML = "";
+    for (let k = 0; k < N; k++) {
+      const d = document.createElement("div");
+      d.className = "dom" + (k === 0 ? " first" : "");
+      d.innerHTML = `<i>${k}</i>`;
+      row.appendChild(d);
+      if (k < N - 1) {
+        const g = document.createElement("button");
+        g.className = "gapb" + (cut === k ? " cut" : "");
+        g.setAttribute("aria-label", (cut === k ? "push dominoes " : "pull dominoes ") + k + " and " + (k + 1) + (cut === k ? " back together" : " apart"));
+        g.addEventListener("click", () => { cut = cut === k ? -1 : k; stand(); say(cut < 0 ? "All close together again." : `Dominoes ${k} and ${k + 1} are now too far apart to reach each other. Push and see.`); });
+        row.appendChild(g);
+      }
+    }
+  }
+  const say = t => { $("dom-say").textContent = t; };
+  function stand() { timers.forEach(clearTimeout); timers = []; draw(); }
+  $("dom-reset").onclick = () => { stand(); say("Standing again."); };
+  $("dom-base").onclick = e => {
+    base = !base;
+    e.currentTarget.setAttribute("aria-pressed", String(!base));
+    stand(); say(base ? "The first domino will be pushed." : "Nobody will push the first domino. Push and see.");
+  };
+  $("dom-push").onclick = () => {
+    stand();
+    if (!base) return say("Nothing happens. Every domino would knock over the next one, but none of them ever falls: there is no base case.");
+    const last = cut < 0 ? N - 1 : cut, doms = [...row.querySelectorAll(".dom")];
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (let k = 0; k <= last; k++) timers.push(setTimeout(() => doms[k].classList.add("down"), still ? 0 : 130 * k));
+    timers.push(setTimeout(() => say(cut < 0
+      ? "All ten fell, and a longer row would have too. The first fell, and each one knocked over the next."
+      : `They fell up to domino ${cut} and stopped. Domino ${cut} doesn't reach domino ${cut + 1}: the step fails there, so ${cut + 1} and everything after it is still standing.`), still ? 0 : 130 * last + 260));
+  };
+  draw();
+
+  /* the square: n by n cells are the first n odd numbers; the next odd number wraps round two sides */
+  const MAX = 9;
+  let n = 1;
+  function square(grew) {
+    const g = $("sq-grid");
+    g.style.gridTemplateColumns = `repeat(${MAX}, 1fr)`;
+    g.innerHTML = "";
+    for (let r = 0; r < MAX; r++) for (let c = 0; c < MAX; c++) {
+      const cell = document.createElement("span"), layer = Math.max(r, c) + 1;       // the layer a cell belongs to: 1 is the corner
+      if (layer <= n) cell.className = layer === n && grew ? "new" : "on";
+      g.appendChild(cell);
+    }
+    const odds = Array.from({ length: n }, (_, k) => 2 * k + 1);
+    $("sq-sum").innerHTML = odds.map((x, k) => (k === n - 1 && grew ? `<b>${x}</b>` : x)).join(" + ") + ` = ${n * n} = ${n} · ${n}`;
+    $("sq-say").textContent = grew
+      ? `The square of side ${n - 1} was the induction hypothesis. The new odd number, ${2 * n - 1}, is ${n - 1} cells along one side, ${n - 1} along the other and one in the corner: a square of side ${n}.`
+      : "One cell: the first odd number is 1, and 1 · 1 = 1.";
+    $("sq-add").disabled = n >= MAX;
+  }
+  $("sq-add").onclick = () => { if (n < MAX) { n++; square(true); } };
+  $("sq-reset").onclick = () => { n = 1; square(false); };
+  square(false);
+})();
+</script>
+</body>
+</html>

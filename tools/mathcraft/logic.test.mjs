@@ -363,7 +363,7 @@ test("the goal can be scanned, translated and rewritten", () => {
   assert.equal(L.show(g.root.goal), "(¬P → Q) → (¬Q → P)");
   L.step(g, { op: "unfoldg", at: "", path: [0], as: "∨" });
   assert.equal(L.show(g.root.goal), "P ∨ Q → (¬Q → P)");
-  assert.throws(() => L.step(g, { op: "unfoldg", at: "", path: [0, 0] }), /only ∧, ∨, ↔, ⊤, ∃, ≤ and numerals unfold/);
+  assert.throws(() => L.step(g, { op: "unfoldg", at: "", path: [0, 0] }), /only ∧, ∨, ↔, ⊤, ∃, ≤, < and numerals unfold/);
   assert.equal(L.count(g.steps), 0);
   const r = L.start(Q.QUESTS[idx("comm")], everything());
   assert.ok(L.options(r, "", "g", [1]).some(x => x.step.op === "rwg" && x.step.m === "comm"), "rewrites on a part of the goal");
@@ -793,7 +793,7 @@ test("the shop has no dead ends: whatever is bought, in any order, every quest c
 test("random play only ever makes true statements", () => {
   let seed = 12345;
   const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
-  const sides = t => (t[0] === "=" || t[0] === "≤" ? [t[1], t[2]] : "→∧∨↔".includes(t[0]) ? [...sides(t[1]), ...sides(t[2])] : "∀∃".includes(t[0]) ? sides(t[2]) : []);
+  const sides = t => (t[0] === "=" || t[0] === "≤" || t[0] === "<" ? [t[1], t[2]] : "→∧∨↔".includes(t[0]) ? [...sides(t[1]), ...sides(t[2])] : "∀∃".includes(t[0]) ? sides(t[2]) : []);
   let checked = 0, conditional = 0, quantified = 0;
   // quantifiers and predicates are checked in the integers mod 5: every axiom and induction hold there, and ∀ can
   // try all five numbers (no powers: they mean nothing modulo 5; no successor axioms: S(4) = 0 there)
@@ -809,6 +809,8 @@ test("random play only ever makes true statements", () => {
     [{ id: "omix", world: "ord", goal: "a<=b->(b<=c->(S(a)<=S(c)|c+a<=b))" }, everything()],
     [{ id: "otrap1", world: "ord", trap: true, goal: "a<=b->b<=a" }, everything()],
     [{ id: "otrap2", world: "ord", trap: true, goal: "a<=b->S(a)<=b" }, everything()],
+    [{ id: "otrap3", world: "ord", trap: true, goal: "a<=b->a<b" }, everything()],
+    [{ id: "omix2", world: "ord", goal: "a<b->(b<c->(a<c|c<=a))" }, everything()],
     [{ id: "trap1", world: "quant", trap: true, goal: "R(a,b)->forall a. R(a,b)" }, noPow],
     [{ id: "trap2", world: "quant", trap: true, goal: "(exists a. R(a,b))->R(b,b)" }, noPow],
     [{ id: "trap3", world: "quant", trap: true, goal: "(forall a. exists b. R(a,b))->(Q(b)->exists b. R(b,b))" }, noPow],
@@ -906,7 +908,7 @@ test("airetho's round: held implications are rules, a ↔ stamps one way, mp sta
 
 test("order: a ≤ b is a definition, ∃c. a + c = b, read as its ∃ by Witness and Take a witness", () => {
   const ids = Q.QUESTS.filter(q => q.world === "ord").map(q => q.id);
-  assert.deepEqual(ids, ["ole", "ozero", "osucc", "otrans", "oadd", "oz", "onil", "oanti", "ostep", "ototal"]);
+  assert.deepEqual(ids, ["ole", "ozero", "osucc", "otrans", "oadd", "oz", "onil", "oanti", "ostep", "ototal", "olt1", "oltle", "oirr", "oltt", "otri"]);
   // text
   for (const t of ["a ≤ b", "a+b ≤ S(c)", "¬(a ≤ b)", "a ≤ b ∨ b ≤ a", "a ≤ b → a+c ≤ b+c"]) assert.equal(L.show(L.parse(t)), t);
   assert.equal(L.show(L.parse("a<=b")), "a ≤ b");
@@ -1006,4 +1008,28 @@ test("round 2 (airetho): pins, blocks as machines, refl closes a goal", () => {
   assert.deepEqual(Q.QUESTS[idx("zz")].proof, [{ op: "rwg", at: "", path: [0], m: "add0", dir: "lr" }, { op: "reflg", at: "" }]);
   assert.ok(Q.QUESTS.filter(q => q.proof.some(s => s.op === "reflg")).length >= 25);
   assert.ok(!Q.QUESTS.some(q => q.proof.some(s => s.op === "hyp" || s.op === "dup")), "with pins nothing is fetched or copied");
+});
+
+test("strict order: a < b is S(a) ≤ b", () => {
+  for (const t of ["a < b", "a+b < S(c)", "¬(a < b)", "a < b ∨ (a = b ∨ b < a)"]) assert.equal(L.show(L.parse(t)), t);
+  assert.equal(L.show(L.parse("a<=b->a<b")), "a ≤ b → a < b");
+  assert.equal(L.show(L.parse("P<->Q")), "P ↔ Q");
+  assert.equal(L.show(L.unfold(L.parse("a<b"))), "S(a) ≤ b");
+  assert.deepEqual(L.folds(L.parse("S(a)<=b")).map(L.show), ["a < b"]);
+  assert.deepEqual(L.folds(L.parse("2<=b")).map(L.show), ["1 < b"], "a numeral is a successor");
+  assert.deepEqual(L.folds(L.parse("a<=b")).map(L.show), []);
+  assert.ok(L.sameDef(L.parse("a<b"), L.parse("exists z. S(a)+z=b")));
+  assert.ok(L.holds(L.parse("a<b"), { a: 2, b: 3 }) && !L.holds(L.parse("a<b"), { a: 3, b: 3 }) && L.holds(L.parse("a<b"), { a: 3, b: 3 }, 5));
+  // Take a witness and Witness read it all the way down; machines about ≤ want it unfolded first
+  const g = L.start({ goal: "a<b->(b<=c->a<c)" }, everything(), Q.PIN);
+  L.step(g, { op: "assume", at: "" }); L.step(g, { op: "assume", at: "a" });
+  assert.throws(() => L.step(g, { op: "rule", at: "aa", b: 0, m: "otrans", others: [1] }), /don't fit/);
+  L.step(g, { op: "unfold", at: "aa", b: 0, path: [] });
+  L.step(g, { op: "rule", at: "aa", b: 0, m: "otrans", others: [1] });
+  assert.deepEqual(bench(g, "aa"), ["S(a) ≤ b", "S(a) ≤ c", "b ≤ c"]);
+  L.step(g, { op: "qed", at: "aa", b: 1 });
+  assert.ok(g.root.done, "S(a) ≤ c is a < c written out");
+  const h = L.start({ goal: "a<b->a<=b" }, everything(), Q.PIN);
+  L.step(h, { op: "assume", at: "" }); L.step(h, { op: "obtain", at: "a", b: 0 });
+  assert.deepEqual(bench(h, "ao"), ["a < b", "S(a)+c = b"]);
 });

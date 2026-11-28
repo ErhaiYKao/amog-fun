@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=22"></script>
-<script src="/mathcraft/quests.js?v=22"></script>
+<script src="/mathcraft/logic.js?v=23"></script>
+<script src="/mathcraft/quests.js?v=23"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -437,8 +437,8 @@
     else if (t[0] === "+") inner = kid(0, "+") + " + " + kid(1, "+");
     else if (t[0] === "*") inner = kid(0, "+*") + "·" + kid(1, "+*");
     else if (t[0] === "^") inner = kid(0, "+*^") + "<sup>" + kid(1, "") + "</sup>";
-    else if (t[0] === "=" || t[0] === "≤") inner = kid(0, "") + sign(t[0]) + kid(1, "");
-    else if (neg(t)) inner = (o.live && top ? `<span class="neg ${cls("")}" data-p="" title="the whole block">¬</span>` : "¬") + kid(0, "=≤→∧∨↔");   // A → ⊥, written ¬A
+    else if (t[0] === "=" || t[0] === "≤" || t[0] === "<") inner = kid(0, "") + sign(t[0] === "<" ? "&lt;" : t[0]) + kid(1, "");
+    else if (neg(t)) inner = (o.live && top ? `<span class="neg ${cls("")}" data-p="" title="the whole block">¬</span>` : "¬") + kid(0, "=≤<→∧∨↔");   // A → ⊥, written ¬A
     else if (t[0] === "→" || t[0] === "↔") inner = kid(0, "→↔") + sign(t[0]) + kid(1, "→↔");
     else if (t[0] === "∧" || t[0] === "∨") inner = kid(0, "→∧∨↔") + sign(t[0]) + kid(1, "→∧∨↔");
     else if (t[0] === "∀" || t[0] === "∃") inner = handle(`${t[0]}<i>${esc(t[1][1])}</i>.`, "neg") + " " + kid(0, null);
@@ -537,7 +537,7 @@
     fact: "A statement you have proved, with slots. Fill them in and it puts the block on the bench.",
     apply: "Works backwards. When the goal is <i>Q</i>, tap a block <i>P</i> → <i>Q</i> (it is used up) or drag it onto the goal, and the goal becomes <i>P</i>. A rule that concludes the goal leaves one goal for each thing it takes.",
     have: "A lemma in the middle of a proof: type a statement about what is in play. You craft it in a workshop of its own, then carry on with it on the bench. Nothing on the bench is lost.",
-    unfold: "∨, ∧, ↔ and ⊤ are definitions: <i>A</i> ∨ <i>B</i> is ¬<i>A</i> → <i>B</i>, <i>A</i> ∧ <i>B</i> is ¬(<i>A</i> → ¬<i>B</i>), <i>A</i> ↔ <i>B</i> is (<i>A</i> → <i>B</i>) ∧ (<i>B</i> → <i>A</i>), and ⊤ is ¬⊥. (¬<i>A</i> is just how <i>A</i> → ⊥ is written.) Numerals are definitions too: 2 is S(1) and 1 is S(0). So is order: <i>a</i> ≤ <i>b</i> is ∃<i>c</i>. <i>a</i> + <i>c</i> = <i>b</i>. Tap a part of a block or of the goal to unfold it, or fold it back. Free: it takes no step.",
+    unfold: "∨, ∧, ↔ and ⊤ are definitions: <i>A</i> ∨ <i>B</i> is ¬<i>A</i> → <i>B</i>, <i>A</i> ∧ <i>B</i> is ¬(<i>A</i> → ¬<i>B</i>), <i>A</i> ↔ <i>B</i> is (<i>A</i> → <i>B</i>) ∧ (<i>B</i> → <i>A</i>), and ⊤ is ¬⊥. (¬<i>A</i> is just how <i>A</i> → ⊥ is written.) Numerals are definitions too: 2 is S(1) and 1 is S(0). So is order: <i>a</i> ≤ <i>b</i> is ∃<i>c</i>. <i>a</i> + <i>c</i> = <i>b</i>, and <i>a</i> &lt; <i>b</i> is S(<i>a</i>) ≤ <i>b</i>. Tap a part of a block or of the goal to unfold it, or fold it back. Free: it takes no step.",
     byc: "Proof by contradiction: suppose the goal is false and reach ⊥. It opens a workshop that holds ¬<i>P</i>, with the goal ⊥. It is Apply Double negation followed by Assume, in one step.",
   };
 
@@ -714,6 +714,7 @@
   const ALL = new Set(Q.QUESTS.map(q => q.id));
   const refMachines = () => (item.bounty ? Q.playMachines(ALL, undefined, item.worlds) : Q.machinesFor(Q.QUESTS.indexOf(item), ALL));
   const sm = t => st(t, {}, "small");
+  const asEx = t => { while (t[0] === "≤" || t[0] === "<") t = L.unfold(t); return t; };
   const mref = id => { const h = /^h(\d+)$/.exec(id); if (h) return "the " + hypName(+h[1]); if (/^b\d+$/.test(id)) return "block " + (+id.slice(1) + 1); const m = mach(id); return `<i>${esc(m ? m.name : id)}</i>`; };
   const isTerm = (text, t) => { try { return L.same(L.term(text), t); } catch (e) { return false; } };
   const keyed = t => { const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∀/g, "forall ").replace(/∃/g, "exists "); return a === b ? "" : ` (type <b>${esc(b)}</b>)`; };
@@ -805,9 +806,9 @@
       }
       case "witness": {
         const t = L.term(s.t);
-        return tip(`${c.goal[0] === "≤" ? `The goal ${sm(c.goal)} is short for ${sm(L.unfold(c.goal))}: name the number that fills the gap.` : "The goal says some number does it: name one."} Open <b>Witness</b>, give it <b>${esc(L.show(t))}</b> and run it. The goal becomes the statement about ${sm(t)}.`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
+        return tip(`${"≤<".includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(asEx(c.goal))}: name the number that fills the gap.` : "The goal says some number does it: name one."} Open <b>Witness</b>, give it <b>${esc(L.show(t))}</b> and run it. The goal becomes the statement about ${sm(t)}.`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
       }
-      case "obtain": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, ${c.bench[s.b].s[0] === "≤" ? `is short for ${sm(L.unfold(c.bench[s.b].s))}: some number fills the gap` : "says some number does it"}, without saying which. Open <b>Take a witness</b> and tap the block: you get a workshop that holds the statement about a number with a new name.`, card || `.block[data-b="${s.b}"]`);
+      case "obtain": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, ${"≤<".includes(c.bench[s.b].s[0]) ? `is short for ${sm(asEx(c.bench[s.b].s))}: some number fills the gap` : "says some number does it"}, without saying which. Open <b>Take a witness</b> and tap the block: you get a workshop that holds the statement about a number with a new name.`, card || `.block[data-b="${s.b}"]`);
       case "byc": return tip(`Nothing on the bench gives ${sm(c.goal)} directly, so suppose it is false. Open <b>Contradiction</b> and run it: you get a workshop that holds ${sm(["→", c.goal, ["⊥"]])}, and the goal there is ⊥.`, card || `[data-do="byc"]`);
       case "cases": {
         const blk = c.bench[s.b].s, or = blk[0] === "∨";
@@ -931,7 +932,7 @@
     put($("quest"), `<p class="label">Playground</p><h2>Your own conjecture</h2>
       <p>Type a statement you think is always true: an equation between numbers, or capital letters joined by → (type -&gt;) and ↔ (type &lt;-&gt;). Quantifiers are typed forall a. … and exists a. …, and P(a) is a predicate. You get a workshop for it, with every machine you have. If you can craft it, it becomes a machine for the lemmas you add after it: that is how a long proof gets split into steps.</p>
       <div class="row hint"><input class="term" id="conj" placeholder="a+(b+c) = b+(a+c)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="your conjecture"><button class="mini" data-do="add">open a workshop</button></div>
-      <p class="meta">Small letters are numbers, capitals are statements, S(a) is the number after a, a*b is a·b, a^b is a power, a<=b is a ≤ b, and 2 is short for S(S(0)). Statements also take and, or, not, false and true (not P is P → ⊥). Your own lemmas pay no ∎ (0 = 0, 1 = 1, … would print money) and stay out of the quests. The bounties above do pay.</p>
+      <p class="meta">Small letters are numbers, capitals are statements, S(a) is the number after a, a*b is a·b, a^b is a power, a<=b is a ≤ b, a&lt;b is strict, and 2 is short for S(S(0)). Statements also take and, or, not, false and true (not P is P → ⊥). Your own lemmas pay no ∎ (0 = 0, 1 = 1, … would print money) and stay out of the quests. The bounties above do pay.</p>
       <p class="msg">${esc(msg)}</p>`);
   }
   function drawQuest() {
@@ -1111,7 +1112,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
         }
       } else if (m.kind === "induct") {
         const ok = [...new Set([c.goal, ...c.hyps].flatMap(s => [...L.vars(s)]))].filter(v => !L.upper(v));   // what is held about it goes back into the goal
-        h += `<p class="what">${BLURB.induct}</p><details class="curious"><summary>what is induction?</summary><p>A way to prove something about every number 0, 1, 2, … at once. First prove it for 0. Then prove that whenever it is true for a number, it is true for the next one. Now it is true for 0, so for 1, so for 2, and so on for ever, like a row of dominoes: the first one falls, and each one knocks over the next.</p></details><div class="row"><input class="term" id="iv" maxlength="1" value="${esc(letter)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the letter to induct on"><button class="mini" data-do="induct">run</button>` +
+        h += `<p class="what">${BLURB.induct}</p><details class="curious"><summary>what is induction?</summary><p>A way to prove something about every number 0, 1, 2, … at once. First prove it for 0. Then prove that whenever it is true for a number, it is true for the next one. Now it is true for 0, so for 1, so for 2, and so on for ever, like a row of dominoes: the first one falls, and each one knocks over the next. <a href="/blog/induction/" target="_blank" rel="noopener">A longer explanation, with dominoes you can break →</a></p></details><div class="row"><input class="term" id="iv" maxlength="1" value="${esc(letter)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the letter to induct on"><button class="mini" data-do="induct">run</button>` +
           (up("autofill") ? `<span class="meta">autofill</span>` + ok.map(v => `<button class="mini" data-induct="${v}"><i>${v}</i></button>`).join("") : "") + `</div>`;
       } else if (m.kind === "apply") {
         h += `<p class="what">${BLURB.apply}</p>` + applyHtml(c);
@@ -1171,7 +1172,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
   /* what the goal of a bounty or lemma is about: statements (logic), numbers (num) */
   function goalKind() {
     const goal = L.term(item.goal), text = L.show(goal);
-    return { logic: /[→∧∨↔⊥⊤∀∃≤]/.test(text) || [...L.vars(goal)].some(L.upper), num: /[=≤]/.test(text), ord: text.includes("≤") };
+    return { logic: /[→∧∨↔⊥⊤∀∃≤<]/.test(text) || [...L.vars(goal)].some(L.upper), num: /[=≤<]/.test(text), ord: /[≤<]/.test(text) };
   }
   /* A → B written as such (¬A counts: to prove not A, assume A), not an ∧ / ∨ / ↔ that only unfolds to one. The assume
      button on the goal is for these only (airetho); the Assume machine itself still takes the others. */
