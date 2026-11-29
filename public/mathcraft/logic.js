@@ -86,10 +86,12 @@
  *   { op: "pin", at, b }                      free: pin or unpin block b. A pinned block is never used up or changed:
  *                                             a rule leaves it where it is and puts its conclusion next to it, a
  *                                             rewrite or Specialise makes a new block right after it, and it can't
- *                                             be thrown away. With start(…, { pin: true }) (the page, and the
- *                                             reference proofs) what a workshop holds starts on its bench, pinned:
- *                                             assumptions, the induction hypothesis, lemmas, cases, witnesses.
- *                                             Without it (proofs saved before pins) nothing is pinned by default.
+ *                                             be thrown away. With start(…, { pin: "ih" }) (the page, and the
+ *                                             reference proofs) the induction hypothesis starts on the bench of
+ *                                             the step, pinned (airetho: pinning everything held was clutter), and
+ *                                             in a base case the letter being inducted on is not in play. With
+ *                                             { pin: true } (proofs saved in the first week of pins) everything a
+ *                                             workshop holds starts pinned. Without it (older proofs) nothing is.
  *   blocks as machines (airetho): m "bN" in a rw / rwg step is block N of the bench, an equation or a ↔ about
  *                                             these particular numbers (no slots, like a held fact); in a rule
  *                                             step it is a block A → B, which takes a block A and gives B.
@@ -388,14 +390,31 @@
   /* ---------- workshops ---------- */
   const newCtx = (goal, hyps) => ({ goal, hyps, bench: [], kids: null, done: false, closed: false });
   function start(quest, machines, opts) {
-    const goal = term(quest.goal), hyps = (quest.given || []).map(term), pin = !!(opts && opts.pin);
+    const goal = term(quest.goal), hyps = (quest.given || []).map(term), pin = (opts && opts.pin) || false;   // false | true | "ih"
     const names = new Set(); [goal, ...hyps].forEach(t => vars(t, names));
     const root = newCtx(goal, hyps);
-    if (pin) root.bench = hyps.map((s, i) => ({ s, deps: [i], pin: true }));
+    if (pin === true) root.bench = hyps.map((s, i) => ({ s, deps: [i], pin: true }));
     return { quest, machines: machines.slice(), root, names, steps: [], pin };
   }
   /* what a workshop holds, as the block that starts on its bench (pinned, if this game pins) */
-  const heldBlock = (game, s, n) => ({ s, deps: [n], ...(game.pin ? { pin: true } : {}) });
+  const heldBlock = (game, s, n, ih) => ({ s, deps: [n], ...(game.pin === true || (ih && game.pin) ? { pin: true } : {}) });
+  /* In the base case of an induction on a (and below it), a is not in play: the case is about 0 (airetho). Only
+     with pins, so that older proofs replay; a Fix or a witness may take the letter up again. */
+  function outOfPlay(game, at) {
+    const out = new Set();
+    if (!game.pin) return out;
+    let c = game.root;
+    for (const ch of at || "") {
+      if (!c.kids) break;
+      if (c.kids.kind === "induct" && ch === "b") out.add(c.kids.v);
+      if ((c.kids.kind === "fix" || c.kids.kind === "obtain") && c.kids.v) out.delete(c.kids.v);
+      const hit = subs(c).find(x => x[0] === ch);
+      if (!hit) break;
+      c = hit[1];
+    }
+    return out;
+  }
+  let OUT = new Set();   // the letters out of play in the workshop of the step being planned
   /* the sub-workshops of a split workshop, as [letter, workshop] */
   const subs = c => (c.kids ? c.kids.list : []);
   const carry = (bench, f = s => s) => bench.map(b => ({ ...b, s: f(b.s) }));
@@ -460,7 +479,7 @@
     if (raw == null || raw === "") throw new Error("give a term for " + v);
     const t = term(raw);
     if (upper(v) !== isForm(t)) throw new Error(upper(v) ? v + " stands for a statement" : "give a number for " + v + ", not a statement");
-    for (const x of vars(t)) if (!game.names.has(x) && !also.includes(x)) throw new Error("there is nothing called " + x + " here");
+    for (const x of vars(t)) if ((!game.names.has(x) || OUT.has(x)) && !also.includes(x)) throw new Error(OUT.has(x) ? x + " isn't in play in a base case: this case is about 0" : "there is nothing called " + x + " here");
     return t;
   }
   /* ... or, for a slot that stmt uses as a predicate, the name of a predicate in play */
@@ -491,13 +510,14 @@
   /* work out what a step does without doing it: returns a function that applies it */
   function plan(game, st) {
     const c = ctxAt(game, st.at);
+    OUT = outOfPlay(game, st.at);
     const block = i => { const b = c.bench[i]; if (!b) throw new Error("no such block"); return b; };
     const have = id => game.machines.some(m => m.id === id);
     switch (st.op) {
       case "refl": {
         const t = term(st.t);
         if (isForm(t)) throw new Error("give a term, not an equation");
-        for (const v of vars(t)) if (!game.names.has(v)) throw new Error("there is no number called " + v + " here");
+        for (const v of vars(t)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play in a base case: this case is about 0" : "there is no number called " + v + " here");
         return () => c.bench.push({ s: eq(t, t), deps: [] });
       }
       case "hyp": {
@@ -577,7 +597,7 @@
         return () => {
           c.kids = { kind: "induct", v: st.v, back, list: [
             ["b", child(zero(goal), hyps, carry(bench, zero))],
-            ["s", child(subst(goal, { [st.v]: S(v) }), [...hyps, goal], [...carry(bench), ...(game.pin ? [heldBlock(game, goal, hyps.length)] : [])])]] };
+            ["s", child(subst(goal, { [st.v]: S(v) }), [...hyps, goal], [...carry(bench), ...(game.pin ? [heldBlock(game, goal, hyps.length, true)] : [])])]] };
         };
       }
       case "assume": {
@@ -623,7 +643,7 @@
         if (c.kids) throw new Error("this workshop is already split");
         const s = term(st.s);
         if (!isForm(s)) throw new Error("a lemma is a statement, like a+0 = 0+a or P → Q");
-        for (const v of vars(s)) if (!game.names.has(v)) throw new Error("there is nothing called " + v + " here");
+        for (const v of vars(s)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play in a base case: this case is about 0" : "there is nothing called " + v + " here");
         return () => {
           c.kids = { kind: "have", list: [["l", child(s, c.hyps, carry(c.bench))],
             ["c", child(c.goal, [...c.hyps, s], [...carry(c.bench), heldBlock(game, s, c.hyps.length)])]] };
@@ -743,9 +763,10 @@
    * { step, result, name, rule, others }. `loose` marks rewrites whose pattern is a bare slot (a → a+0): they fit
    * everywhere, so they sort last and the page keeps them behind "more". A move that leaves a slot open (0 → a·0,
    * ⊥ gives P) comes with `open`: the slots, filled in the step with a guess (guess) the player can change. */
-  function guess(game, v) {
-    if (game.names.has(v)) return v;
-    const pick = [...game.names].sort().find(x => upper(x) === upper(v));
+  function guess(game, v, out) {
+    const live = x => !(out && out.has(x));
+    if (game.names.has(v) && live(v)) return v;
+    const pick = [...game.names].filter(live).sort().find(x => upper(x) === upper(v));
     return pick || (upper(v) ? "⊤" : "0");
   }
   /* the block a step would leave where it acted, without doing it (throws if the step is refused) */
@@ -762,7 +783,7 @@
     const c = ctxAt(game, where), onGoal = b === "g", blk = onGoal ? (c.kids ? null : { s: c.goal }) : c.bench[b], out = [], seen = new Set();
     if (!blk) return out;
     const add = (st, info, open) => {
-      if (open.length) st = { ...st, fill: Object.fromEntries(open.map(v => [v, guess(game, v)])) };
+      if (open.length) st = { ...st, fill: Object.fromEntries(open.map(v => [v, guess(game, v, outOfPlay(game, where))])) };
       let result;
       try { result = preview(game, st); } catch (e) { return; }
       const key = show(result);
@@ -812,7 +833,7 @@
       const bind = match(m.concl, c.goal, {}, true);
       if (!bind) continue;
       const seen = vars(m.concl), open = [...new Set(m.premises.flatMap(p => [...vars(p)]))].filter(v => !seen.has(v) && !(v in bind)).sort();
-      tryIt({ op: "apply", at: where, m: m.id, ...(open.length ? { fill: Object.fromEntries(open.map(v => [v, guess(game, v)])) } : {}) },
+      tryIt({ op: "apply", at: where, m: m.id, ...(open.length ? { fill: Object.fromEntries(open.map(v => [v, guess(game, v, outOfPlay(game, where))])) } : {}) },
         { name: m.name, ...(open.length ? { open } : {}), loose: isVar(m.concl) });
     }
     return out.sort((x, y) => (x.loose ? 1 : 0) - (y.loose ? 1 : 0));
@@ -858,7 +879,10 @@
         if (c && !c.kids && key(c) === key(me)) {
           const used = new Set(), map = [];
           for (let i = 0; i < c.bench.length; i++) {
-            const s = show(c.bench[i].s), j = mine[i] === s && !used.has(i) ? i : mine.findIndex((x, k) => x === s && !used.has(k));
+            // a block the proof has pinned has to be pinned on the player's bench too (or the proof's next uses of it
+            // would use it up); the player may have pinned more
+            const s = show(c.bench[i].s), ok = k => mine[k] === s && !used.has(k) && (!c.bench[i].pin || me.bench[k].pin);
+            const j = ok(i) ? i : mine.findIndex((x, k) => ok(k));
             if (j < 0) break;
             used.add(j); map.push(j);
           }
@@ -913,6 +937,6 @@
 
   root.MathcraftLogic = {
     Z, S, plus, V, eq, same, vars, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
-    start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, fits, paths, value, holds,
+    start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, fits, paths, value, holds, outOfPlay,
   };
 })(typeof window !== "undefined" ? window : globalThis);

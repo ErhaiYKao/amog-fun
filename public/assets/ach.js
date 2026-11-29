@@ -46,7 +46,7 @@
     // the site itself
     { id: "site.tourist", tier: "lemma", name: "Tourist", desc: "Open 5 different objects." },
     { id: "site.cover", tier: "prop", name: "Open Cover", desc: "Open every object in the catalog.", math: "A space is compact if every open cover has a finite subcover. amog.fun is finite, so you only had to try." },
-    { id: "site.blog", tier: "lemma", name: "Peer Review", desc: "Read one of Amog's math notes on the blog." },
+    { id: "site.blog", tier: "lemma", name: "Peer Review", desc: "Read a post on the blog." },
     { id: "site.latex", tier: "lemma", secret: true, hint: "Some pages aren't in the catalog.", name: "Typeset", desc: "Find the page that documents the site's LaTeX." },
     { id: "site.404", tier: "lemma", secret: true, hint: "Go somewhere that doesn't exist.", name: "Not Full", desc: "Apply a functor that isn't full: find a page that isn't there." },
     { id: "site.ten", tier: "prop", name: "Generating Set", desc: "Unlock 10 achievements." },

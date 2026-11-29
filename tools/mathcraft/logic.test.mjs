@@ -966,8 +966,12 @@ test("round 2 (airetho): pins, blocks as machines, refl closes a goal", () => {
   L.step(g, { op: "reflg", at: "" });
   assert.ok(g.root.done && L.count(g.steps) === 2);
   assert.throws(() => L.step(L.start({ goal: "P->P" }, ms), { op: "reflg", at: "" }), /two sides/);
-  // what a workshop holds starts on its bench, pinned; without the option nothing is pinned (old saves)
+  // only the induction hypothesis starts pinned (airetho: pinning everything held was clutter). The first week of
+  // pins pinned all of it (PIN_ALL, for proofs saved then), and without the option nothing is pinned (older saves)
   g = L.start({ goal: "a=b->(b=c->a=c)" }, ms, Q.PIN);
+  L.step(g, { op: "assume", at: "" }); L.step(g, { op: "assume", at: "a" });
+  assert.deepEqual(L.ctxAt(g, "aa").bench.map(b => !!b.pin), [false, false]);
+  g = L.start({ goal: "a=b->(b=c->a=c)" }, ms, Q.PIN_ALL);
   L.step(g, { op: "assume", at: "" }); L.step(g, { op: "assume", at: "a" });
   assert.deepEqual(L.ctxAt(g, "aa").bench.map(b => !!b.pin), [true, true]);
   const old = L.start({ goal: "a=b->(b=c->a=c)" }, ms);
@@ -994,7 +998,6 @@ test("round 2 (airetho): pins, blocks as machines, refl closes a goal", () => {
   // a block A → B is a rule about these statements, and it is not used up
   const h = L.start({ goal: "(P->Q)->(P->Q)" }, ms, Q.PIN);
   L.step(h, { op: "assume", at: "" }); L.step(h, { op: "assume", at: "a" });
-  L.step(h, { op: "pin", at: "aa", b: 1 });
   L.step(h, { op: "rule", at: "aa", b: 1, m: "b0", others: [] });
   assert.deepEqual(bench(h, "aa"), ["P → Q", "Q"]);
   assert.throws(() => L.step(h, { op: "rule", at: "aa", b: 0, m: "b0", others: [] }), /itself/);
@@ -1003,6 +1006,17 @@ test("round 2 (airetho): pins, blocks as machines, refl closes a goal", () => {
   L.step(k, { op: "induct", at: "", v: "a" });
   assert.deepEqual(bench(k, "s"), ["0+a = a"]);
   assert.deepEqual(bench(k, "b"), []);
+  assert.ok(L.ctxAt(k, "s").bench[0].pin);
+  // in the base case the letter being inducted on is not in play (airetho): the case is about 0
+  assert.throws(() => L.step(k, { op: "refl", at: "b", t: "a+0" }), /isn't in play/);
+  assert.throws(() => L.step(k, { op: "make", at: "b", m: "add0", fill: { a: "S(a)" } }), /isn't in play/);
+  L.step(k, { op: "refl", at: "s", t: "a+0" });
+  L.step(k, { op: "make", at: "b", m: "add0", fill: { a: "0" } });
+  assert.deepEqual([...L.outOfPlay(k, "b")], ["a"]);
+  assert.deepEqual([...L.outOfPlay(k, "s")], []);
+  // a proof that needs a block twice pins it first, for free: Amog's does, where it used to fetch or copy
+  const pd = Q.QUESTS[idx("pdist")].proof;
+  assert.ok(pd.some(s => s.op === "pin") && Q.par(Q.QUESTS[idx("pdist")]) === 6);
   // Squeezed no longer needs Lemma, and Amog proves equations goal-first
   assert.ok(!Q.QUESTS[idx("oanti")].proof.some(s => s.op === "have") && Q.par(Q.QUESTS[idx("oanti")]) === 11);
   assert.deepEqual(Q.QUESTS[idx("zz")].proof, [{ op: "rwg", at: "", path: [0], m: "add0", dir: "lr" }, { op: "reflg", at: "" }]);
@@ -1026,10 +1040,14 @@ test("strict order: a < b is S(a) ≤ b", () => {
   assert.throws(() => L.step(g, { op: "rule", at: "aa", b: 0, m: "otrans", others: [1] }), /don't fit/);
   L.step(g, { op: "unfold", at: "aa", b: 0, path: [] });
   L.step(g, { op: "rule", at: "aa", b: 0, m: "otrans", others: [1] });
-  assert.deepEqual(bench(g, "aa"), ["S(a) ≤ b", "S(a) ≤ c", "b ≤ c"]);
-  L.step(g, { op: "qed", at: "aa", b: 1 });
+  assert.deepEqual(bench(g, "aa"), ["S(a) ≤ c"]);
+  L.step(g, { op: "qed", at: "aa", b: 0 });
   assert.ok(g.root.done, "S(a) ≤ c is a < c written out");
   const h = L.start({ goal: "a<b->a<=b" }, everything(), Q.PIN);
   L.step(h, { op: "assume", at: "" }); L.step(h, { op: "obtain", at: "a", b: 0 });
-  assert.deepEqual(bench(h, "ao"), ["a < b", "S(a)+c = b"]);
+  assert.deepEqual(bench(h, "ao"), ["S(a)+c = b"]);
+  // unfolding keeps a pin
+  const u = L.start({ goal: "a<b->a<=b" }, everything(), Q.PIN);
+  L.step(u, { op: "assume", at: "" }); L.step(u, { op: "pin", at: "a", b: 0 }); L.step(u, { op: "unfold", at: "a", b: 0, path: [] });
+  assert.ok(L.ctxAt(u, "a").bench[0].pin);
 });

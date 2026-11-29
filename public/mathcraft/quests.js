@@ -105,8 +105,8 @@
        so the number worlds can use them as rules, but they open after Identity. ---- */
     {
       id: "sym", world: "eq", after: ["pid"], name: "Symmetry", pay: 2, goal: "a=b->b=a",
-      intro: "Equations can be assumed too. To craft $a = b \\to b = a$, run Assume: you get a workshop that holds $a = b$, for two numbers you know nothing else about. What you hold sits on the bench as a pinned block, and a block that is an equation is a machine (its <b>use</b> button): it rewrites $a$ into $b$, or $b$ back into $a$, but only this $a$ and this $b$.",
-      hint: "Assume. The assumption $a = b$ is on the bench, pinned. Press its <b>use</b> button: it is a machine now. Run it backwards ($b \\to a$) on the $b$ in the goal, and refl closes $a = a$.",
+      intro: "Equations can be assumed too. To craft $a = b \\to b = a$, run Assume: you get a workshop that holds $a = b$, for two numbers you know nothing else about. What you hold sits on the bench as a block, and a block that is an equation is a machine (its <b>use</b> button, or drag it onto the part to change): it rewrites $a$ into $b$, or $b$ back into $a$, but only this $a$ and this $b$.",
+      hint: "Assume. The assumption $a = b$ is on the bench. Press its <b>use</b> button: it is a machine now. Run it backwards ($b \\to a$) on the $b$ in the goal, and refl closes $a = a$.",
       proof: [assume(""), refl("a", "b"), { ...rw("a", [1], "h0", "rl"), b: 1 }],
     },
     {
@@ -553,9 +553,9 @@
       id: "oanti", world: "ord", name: "Squeezed", pay: 6, goal: "a<=b->(b<=a->a=b)", pin: true,
       intro: "If $a \\le b$ and $b \\le a$ then $a = b$: the two gaps add up to nothing, so each is nothing. A block that is an equation works like a machine too: open it with its <b>use</b> button and it rewrites other blocks.",
       hint: "Assume twice and take both witnesses: $a + c = b$ and $b + d = a$. Put $a + c$ for the $b$ in $b + d = a$: now $a + (c + d) = a$, so <i>Adding nothing</i> gives $c + d = 0$, and after a swap <i>Nothing adds up to zero</i> gives $c = 0$. Use that block on $a + c = b$.",
-      proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 1),
-        { ...rw("aaoo", [0, 0], "b2", "rl"), b: 3 }, { ...rw("aaoo", [0], "assoc"), b: 4 }, rule("aaoo", 4, "onil"), { ...rw("aaoo", [0], "comm"), b: 4 }, rule("aaoo", 4, "szsum"),
-        { ...rw("aaoo", [0, 1], "b4"), b: 2 }, { ...rw("aaoo", [0], "add0"), b: 3 }],
+      proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0),
+        { ...rw("aaoo", [0, 0], "b0", "rl"), b: 1 }, { ...rw("aaoo", [0], "assoc"), b: 1 }, rule("aaoo", 1, "onil"), { ...rw("aaoo", [0], "comm"), b: 1 }, rule("aaoo", 1, "szsum"),
+        rw("aaoo", [0, 1], "b1"), rw("aaoo", [0], "add0")],
     },
     {
       id: "ostep", world: "ord", name: "Equal or a step below", pay: 6, goal: "a<=b->a=b|S(a)<=b",
@@ -594,7 +594,7 @@
       id: "oirr", world: "ord", name: "Never below itself", pay: 5, goal: "a<a->false", pin: true,
       intro: "No number is strictly below itself.",
       hint: "Assume and take a witness: $S(a) + c = a$. Move the $S$ over to the $c$: now something is added to $a$ and nothing changes, so that something is $0$. But it is a successor.",
-      proof: [assume(""), obtain("a", 0), { ...rw("ao", [0], "sadd"), b: 1 }, { ...rw("ao", [0], "addS", "rl"), b: 2 }, rule("ao", 2, "onil"), rule("ao", 2, "szero")],
+      proof: [assume(""), obtain("a", 0), rw("ao", [0], "sadd"), rw("ao", [0], "addS", "rl"), rule("ao", 0, "onil"), rule("ao", 0, "szero")],
     },
     {
       id: "oltt", world: "ord", name: "Chains with <", pay: 4, goal: "a<b->(b<=c->a<c)", pin: true,
@@ -607,12 +607,12 @@
       intro: "Trichotomy: of any two numbers, one is smaller or they are equal. Everything in this world comes together here.",
       hint: "Stamp <i>One way or the other</i> and take it apart with Cases. In each case <i>Equal or a step below</i> splits once more: equal, or a step below, which is $\\lt$ written out. Each of the four ends is a matter of putting what you have into the right side of an $\\lor$.",
       proof: [make("", "ototal", { a: "a", b: "b" }), cases("", 0),
-        rule("p", 0, "ostep"), cases("p", 1),
-        rule("pp", 1, "le", [], { Q: "b<a" }), rule("pp", 2, "lre", [], { P: "a<b" }),
-        rule("pq", 1, "le", [], { Q: "a=b|b<a" }),
-        rule("q", 0, "ostep"), cases("q", 1),
-        rule("qp", 1, "sym"), rule("qp", 2, "le", [], { Q: "b<a" }), rule("qp", 2, "lre", [], { P: "a<b" }),
-        rule("qq", 1, "lre", [], { P: "a=b" }), rule("qq", 2, "lre", [], { P: "a<b" })],
+        rule("p", 0, "ostep"), cases("p", 0),
+        rule("pp", 0, "le", [], { Q: "b<a" }), rule("pp", 0, "lre", [], { P: "a<b" }),
+        rule("pq", 0, "le", [], { Q: "a=b|b<a" }),
+        rule("q", 0, "ostep"), cases("q", 0),
+        rule("qp", 0, "sym"), rule("qp", 0, "le", [], { Q: "b<a" }), rule("qp", 0, "lre", [], { P: "a<b" }),
+        rule("qq", 0, "lre", [], { P: "a=b" }), rule("qq", 0, "lre", [], { P: "a<b" })],
     },
 
     /* ---- multiplication: two more axioms, on top of all of addition ---- */
@@ -841,12 +841,12 @@
         rw("", [1, 0, 0], "idm", "rl"), rw("", [1, 0, 1], "idm", "rl"), rw("", [1, 0], "idm2", "rl"), rw("", [1], "idn")] },
   ].map(b => ({ ...b, bounty: true }));
 
-  const EVERY = [...GATES, ...QUESTS.map(L.questMachine)], PIN = { pin: true };
+  const EVERY = [...GATES, ...QUESTS.map(L.questMachine)], PIN = { pin: "ih" }, PIN_ALL = { pin: true };
   /* The proofs above are written in the old bench rules; the game now plays with pins (airetho, #33): what a
      workshop holds starts on its bench, pinned, and is never used up. `modern` replays a proof in both rules side
-     by side and moves each block number over to the bench as it is with pins. A `hyp` step falls away (the fact is
-     on the bench already), and so does a `dup` of a pinned block (it is never used up). */
-  function modern(q, proof) {
+     by side and moves each block number over to the bench as it is with pins. Where the old proof fetched a held
+     fact again (`hyp`) or copied a block (`dup`), the new one pins that block when it first appears, for free. */
+  function modern(q, proof, keep = new Set()) {
     const old = L.start(q, EVERY), neu = L.start(q, EVERY, PIN), out = [];
     const idx = (at, i) => {
       const a = L.ctxAt(old, at).bench, b = L.ctxAt(neu, at).bench, used = new Set();
@@ -860,17 +860,31 @@
       }
       return hit;
     };
+    // a block that is needed again later (the old proof fetched or copied it) is pinned as soon as it is on a bench:
+    // pinning is free, and it is what a player does (airetho: only the induction hypothesis starts pinned)
+    const pinKept = () => {
+      for (const { at, c } of L.shops(neu)) if (!c.kids && !c.done) c.bench.forEach((x, b) => {
+        if (!x.pin && keep.has(at + "|" + L.show(x.s))) { const st = { op: "pin", at, b }; L.step(neu, st); out.push(st); }
+      });
+    };
+    const again = (at, text) => {                                          // where that block first stood: the shortest workshop on the way that had it
+      for (let n = 0; n <= at.length; n++) { const p = at.slice(0, n); try { if (L.ctxAt(neu, p).bench.some(x => L.show(x.s) === text) || keep.has(p + "|" + text)) return p + "|" + text; } catch (e) {} }
+      return at + "|" + text;
+    };
+    pinKept();
     for (const st of proof) {
       let t = st;
-      if (st.op === "hyp") {
-        const text = L.show(L.ctxAt(old, st.at).hyps[st.i]);
+      if (st.op === "hyp" || st.op === "dup") {
+        const text = L.show(st.op === "hyp" ? L.ctxAt(old, st.at).hyps[st.i] : L.ctxAt(old, st.at).bench[st.b].s);
         if (L.ctxAt(neu, st.at).bench.some(x => x.pin && L.show(x.s) === text)) { L.step(old, st); continue; }
-      } else {
-        if (typeof st.b === "number") t = { ...t, b: idx(st.at, st.b) };
-        if (st.others) t = { ...t, others: st.others.map(o => idx(st.at, o)) };
-        if (st.op === "dup" && L.ctxAt(neu, st.at).bench[t.b].pin) { L.step(old, st); continue; }
+        const key = again(st.at, text);
+        if (keep.has(key)) throw new Error(q.id + ": " + text + " can't be kept");
+        return modern(q, proof, new Set([...keep, key]));                  // start again, pinning it this time
       }
+      if (typeof st.b === "number") t = { ...t, b: idx(st.at, st.b) };
+      if (st.others) t = { ...t, others: st.others.map(o => idx(st.at, o)) };
       L.step(neu, t); L.step(old, st); out.push(t);
+      pinKept();
     }
     return out;
   }
@@ -1017,5 +1031,5 @@
     return [...mine(owned).filter(m => ok(m.w)), ...QUESTS.filter(q => done.has(q.id) && ok(q.world)).map(L.questMachine)];
   }
 
-  root.MathcraftQuests = { GATES, WORLDS, SEES, sees, TACTICS, QUESTS, BOUNTIES, SHOP, PAR_BONUS, SUPERSEDES, RETIRED, PIN, gate, machinesFor, playMachines, par, price, isOpen, bountyOpen, numeric, onSale, missing, earned, balance, canBuy };
+  root.MathcraftQuests = { GATES, WORLDS, SEES, sees, TACTICS, QUESTS, BOUNTIES, SHOP, PAR_BONUS, SUPERSEDES, RETIRED, PIN, PIN_ALL, gate, machinesFor, playMachines, par, price, isOpen, bountyOpen, numeric, onSale, missing, earned, balance, canBuy };
 })(typeof window !== "undefined" ? window : globalThis);
