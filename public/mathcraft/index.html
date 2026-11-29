@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=24"></script>
-<script src="/mathcraft/quests.js?v=24"></script>
+<script src="/mathcraft/logic.js?v=25"></script>
+<script src="/mathcraft/quests.js?v=25"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -394,6 +394,8 @@
   const arrives = id => { const a = ((Q.SHOP.find(x => x.id === id) || {}).after || []).filter(q => !(q in save.done)).map(q => `<i>${esc(Q.QUESTS.find(x => x.id === q).name)}</i>`); return a.length ? `It arrives once you have crafted ${and(a)}.` : "It is yours: open this quest again from the map."; };
   const has = id => !!game && game.machines.some(m => m.id === id);
   const canApply = () => has("apply");
+  /* a workshop about sets (#33): small letters are elements there, not numbers */
+  const setWorld = () => !!game && Object.values(game.sorts || {}).includes("s");
   const bal = () => Q.balance(save.done, ownedSet());
   const unlocked = q => q.id in save.done || Q.isOpen(q, save.done);
   const openB = b => b.id in save.done || Q.bountyOpen(b, save.done, ownedSet());
@@ -441,7 +443,11 @@
     else if (t[0] === "*") inner = kid(0, "+*") + "·" + kid(1, "+*");
     else if (t[0] === "^") inner = kid(0, "+*^") + "<sup>" + kid(1, "") + "</sup>";
     else if (t[0] === "=" || t[0] === "≤" || t[0] === "<") inner = kid(0, "") + sign(t[0] === "<" ? "&lt;" : t[0]) + kid(1, "");
-    else if (neg(t)) inner = (o.live && top ? `<span class="neg ${cls("")}" data-p="" title="the whole block">¬</span>` : "¬") + kid(0, "=≤<→∧∨↔");   // A → ⊥, written ¬A
+    else if (t[0] === "s") inner = `<i${o.slot ? ' class="slot"' : ""}>${esc(t[1])}</i>`;   // a set (#33)
+    else if (t[0] === "∅") inner = "∅";
+    else if (t[0] === "∈" || t[0] === "⊆") inner = kid(0, "") + sign(t[0]) + kid(1, "");
+    else if (t[0] === "∪" || t[0] === "∩" || t[0] === "∖") inner = kid(0, "∪∩∖") + ` ${t[0]} ` + kid(1, "∪∩∖");   // A ∪ (B ∩ C): always bracketed
+    else if (neg(t)) inner = (o.live && top ? `<span class="neg ${cls("")}" data-p="" title="the whole block">¬</span>` : "¬") + kid(0, "=≤<∈⊆→∧∨↔");   // A → ⊥, written ¬A
     else if (t[0] === "→" || t[0] === "↔") inner = kid(0, "→↔") + sign(t[0]) + kid(1, "→↔");
     else if (t[0] === "∧" || t[0] === "∨") inner = kid(0, "→∧∨↔") + sign(t[0]) + kid(1, "→∧∨↔");
     else if (t[0] === "∀" || t[0] === "∃") inner = handle(`${t[0]}<i>${esc(t[1][1])}</i>.`, "neg") + " " + kid(0, null);
@@ -529,18 +535,18 @@
     eq: "Rewrites a part of a block. Set the lever, then tap the part to feed it. Or drag this machine from the floor onto the part: it runs there, whichever way round fits.",
     iff: "An equivalence: wherever a block has a part that reads like one side, it may read like the other. Set the lever, then tap the part to feed it (a connective stands for the part it joins; the main one for the whole block), or drag this machine from the floor onto the part.",
     hyp: "A fact about these particular numbers and statements. It rewrites a part of a block, but only where the block says exactly the same thing.",
-    fix: "For a goal of the form ∀<i>a</i>. … It opens a workshop about one number, fixed but arbitrary: nothing is known about it, so what you craft for it holds for every number.",
-    spec: "Uses a ∀ you have as a block: name a number, then tap the block ∀<i>a</i>. … and it becomes the same statement about that number.",
+    fix: "For a goal of the form ∀<i>a</i>. … It opens a workshop about one number, fixed but arbitrary: nothing is known about it, so what you craft for it holds for every number. A goal <i>A</i> ⊆ <i>B</i> counts: it is ∀<i>x</i>. <i>x</i> ∈ <i>A</i> → <i>x</i> ∈ <i>B</i>, about elements.",
+    spec: "Uses a ∀ you have as a block: name a number, then tap the block ∀<i>a</i>. … and it becomes the same statement about that number. A block <i>A</i> ⊆ <i>B</i> counts: about an element <i>x</i> it says <i>x</i> ∈ <i>A</i> → <i>x</i> ∈ <i>B</i>.",
     witness: "For a goal of the form ∃<i>a</i>. … Name the number that does it, and the goal becomes the statement about that number. A goal <i>a</i> ≤ <i>b</i> counts: name the number that added to <i>a</i> gives <i>b</i>.",
     obtain: "Uses an ∃ you have as a block: tap ∃<i>a</i>. … and you get a workshop that holds the statement about one number with a new name. Nothing else is known about that number. A block <i>a</i> ≤ <i>b</i> counts: you get a number with <i>a</i> + it = <i>b</i>.",
-    cases: "Takes a block apart. Tap <i>P</i> ∧ <i>Q</i> (or <i>P</i> ↔ <i>Q</i>) and it becomes two blocks. Tap <i>P</i> ∨ <i>Q</i> and the workshop splits in two: one where you hold <i>P</i>, one where you hold <i>Q</i>, with the same goal in both.",
+    cases: "Takes a block apart. Tap <i>P</i> ∧ <i>Q</i> (or <i>P</i> ↔ <i>Q</i>) and it becomes two blocks. Tap <i>P</i> ∨ <i>Q</i> and the workshop splits in two: one where you hold <i>P</i>, one where you hold <i>Q</i>, with the same goal in both. <i>x</i> ∈ <i>A</i> ∩ <i>B</i> and <i>x</i> ∈ <i>A</i> ∪ <i>B</i> count as the ∧ and the ∨ they are short for.",
     held: "A fact you hold in this workshop. It is about these particular statements, so it has no slots.",
     assume: "For a goal of the form <i>A</i> → <i>B</i>. It opens a workshop where <i>A</i> is a fact you hold, and the goal is <i>B</i>.",
     rule: "A rule. It takes whole blocks that match what is left of “gives”, uses them up, and puts what is right of it in their place.",
     fact: "A statement you have proved, with slots. Fill them in and it puts the block on the bench.",
     apply: "Works backwards. When the goal is <i>Q</i>, tap a block <i>P</i> → <i>Q</i> (it is used up) or drag it onto the goal, and the goal becomes <i>P</i>. A rule that concludes the goal leaves one goal for each thing it takes.",
     have: "A lemma in the middle of a proof: type a statement about what is in play. You craft it in a workshop of its own, then carry on with it on the bench. Nothing on the bench is lost.",
-    unfold: "∨, ∧, ↔ and ⊤ are definitions: <i>A</i> ∨ <i>B</i> is ¬<i>A</i> → <i>B</i>, <i>A</i> ∧ <i>B</i> is ¬(<i>A</i> → ¬<i>B</i>), <i>A</i> ↔ <i>B</i> is (<i>A</i> → <i>B</i>) ∧ (<i>B</i> → <i>A</i>), and ⊤ is ¬⊥. (¬<i>A</i> is just how <i>A</i> → ⊥ is written.) Numerals are definitions too: 2 is S(1) and 1 is S(0). So is order: <i>a</i> ≤ <i>b</i> is ∃<i>c</i>. <i>a</i> + <i>c</i> = <i>b</i>, and <i>a</i> &lt; <i>b</i> is S(<i>a</i>) ≤ <i>b</i>. Tap a part of a block or of the goal to unfold it, or fold it back. Free: it takes no step.",
+    unfold: "∨, ∧, ↔ and ⊤ are definitions: <i>A</i> ∨ <i>B</i> is ¬<i>A</i> → <i>B</i>, <i>A</i> ∧ <i>B</i> is ¬(<i>A</i> → ¬<i>B</i>), <i>A</i> ↔ <i>B</i> is (<i>A</i> → <i>B</i>) ∧ (<i>B</i> → <i>A</i>), and ⊤ is ¬⊥. (¬<i>A</i> is just how <i>A</i> → ⊥ is written.) Numerals are definitions too: 2 is S(1) and 1 is S(0). So is order: <i>a</i> ≤ <i>b</i> is ∃<i>c</i>. <i>a</i> + <i>c</i> = <i>b</i>, and <i>a</i> &lt; <i>b</i> is S(<i>a</i>) ≤ <i>b</i>. And sets: <i>A</i> ⊆ <i>B</i> is ∀<i>x</i>. <i>x</i> ∈ <i>A</i> → <i>x</i> ∈ <i>B</i>, <i>x</i> ∈ <i>A</i> ∪ <i>B</i> is <i>x</i> ∈ <i>A</i> ∨ <i>x</i> ∈ <i>B</i>, <i>x</i> ∈ <i>A</i> ∩ <i>B</i> is <i>x</i> ∈ <i>A</i> ∧ <i>x</i> ∈ <i>B</i>, <i>x</i> ∈ <i>A</i> ∖ <i>B</i> is <i>x</i> ∈ <i>A</i> ∧ ¬(<i>x</i> ∈ <i>B</i>), and <i>x</i> ∈ ∅ is ⊥. Tap a part of a block or of the goal to unfold it, or fold it back. Free: it takes no step.",
     byc: "Proof by contradiction: suppose the goal is false and reach ⊥. It opens a workshop that holds ¬<i>P</i>, with the goal ⊥. It is Apply Double negation followed by Assume, in one step.",
   };
 
@@ -720,7 +726,7 @@
   const asEx = t => { while (t[0] === "≤" || t[0] === "<") t = L.unfold(t); return t; };
   const mref = id => { const h = /^h(\d+)$/.exec(id); if (h) return "the " + hypName(+h[1]); if (/^b\d+$/.test(id)) return "block " + (+id.slice(1) + 1); const m = mach(id); return `<i>${esc(m ? m.name : id)}</i>`; };
   const isTerm = (text, t) => { try { return L.same(L.term(text), t); } catch (e) { return false; } };
-  const keyed = t => { const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∀/g, "forall ").replace(/∃/g, "exists "); return a === b ? "" : ` (type <b>${esc(b)}</b>)`; };
+  const keyed = t => { const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∀/g, "forall ").replace(/∃/g, "exists ").replace(/∈/g, "in").replace(/⊆/g, "subset").replace(/∪/g, "cup").replace(/∩/g, "cap").replace(/∖/g, "minus").replace(/∅/g, "empty"); return a === b ? "" : ` (type <b>${esc(b)}</b>)`; };
   function buyTip(id) {
     const name = `<i>${esc(Q.gate(id).name)}</i>`;
     return { route: true, text: `The next step takes a machine you don't have yet: ${name}. ${arrives(id)}`,
@@ -741,7 +747,7 @@
       return { text: `Amog's next step uses <i>${esc(q ? q.name : id)}</i>, a theorem you haven't crafted yet${q ? " (it is in " + Q.WORLDS.find(w => w[0] === q.world)[1] + ")" : ""}. Without it, go by the hint above.` };
     }
     const tip = (text, at) => ({ route: true, text, at });
-    const card = openM !== id ? `#floor [data-m="${id}"]` : null;
+    const card = openM !== id ? (/^b\d+$/.test(id || "") ? `.block [data-m="${id}"]` : `#floor [data-m="${id}"]`) : null;   // a block used as a machine: its use button
     const fills = () => { const need = Object.keys(s.fill || {}); return [need, need.find(v => !isTerm(needVals[v] || "", L.term(s.fill[v])))]; };
     const typeIt = need => `type ${and(need.map(v => `<b>${esc(L.show(L.term(s.fill[v])))}</b> for <i>${v}</i>`))} in its box first`;
     switch (s.op) {
@@ -802,12 +808,13 @@
         return tip(`${def ? `The goal ${sm(c.goal)} is short for ${sm(g)}, an implication` : L.neg(g) ? `The goal ${sm(g)} is short for ${arrow(g[1], g[2])}, an implication` : "The goal is an implication"}. ${quick ? "Tap <b>assume</b> on the goal (or open <b>Assume</b> and run it)" : "Open <b>Assume</b> and run it"}: you get a workshop that holds ${sm(g[1])}, already on its bench, and the goal there is what is left, ${sm(g[2])}.`,
           quick ? `[data-do="gassume"]` : card || `[data-do="assume"]`);
       }
-      case "fix": return tip(`The goal says something about every number. ${up("quick") ? "Tap <b>fix</b> on the goal (or open <b>Fix</b> and run it)" : "Open <b>Fix</b> and run it"}: you get a workshop about one fixed number, and the goal there is ${sm(c.goal[2])}. Nothing is known about that number, so what you craft holds for all of them.`,
-        up("quick") ? `[data-do="gfix"]` : card || `[data-do="fix"]`);
+      case "fix": { const thing = setWorld() ? "element" : "number", all = L.look(c.goal);
+        return tip(`${c.goal[0] === "⊆" ? `The goal ${sm(c.goal)} is short for ${sm(all)}: it` : "The goal"} says something about every ${thing}. ${up("quick") ? "Tap <b>fix</b> on the goal (or open <b>Fix</b> and run it)" : "Open <b>Fix</b> and run it"}: you get a workshop about one fixed ${thing}, and the goal there is ${sm(all[2])}. Nothing is known about that ${thing}, so what you craft holds for all of them.`,
+        up("quick") ? `[data-do="gfix"]` : card || `[data-do="fix"]`); }
       case "spec": {
         const t = L.term(s.t);
         let res = ""; try { res = ` The block becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
-        return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, holds for every number, so ask it about one. Open <b>Specialise</b>, give it <b>${esc(L.show(t))}</b>, then tap the block.${res}`,
+        return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, holds for every ${setWorld() ? "element" : "number"}, so ask it about one. Open <b>Specialise</b>, give it <b>${esc(L.show(t))}</b>, then tap the block.${res}`,
           card || (isTerm(numT, t) ? `.block[data-b="${s.b}"]` : "#nterm"));
       }
       case "witness": {
@@ -816,8 +823,8 @@
       }
       case "obtain": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, ${"≤<".includes(c.bench[s.b].s[0]) ? `is short for ${sm(asEx(c.bench[s.b].s))}: some number fills the gap` : "says some number does it"}, without saying which. Open <b>Take a witness</b> and tap the block: you get a workshop that holds the statement about a number with a new name.`, card || `.block[data-b="${s.b}"]`);
       case "byc": return tip(`Nothing on the bench gives ${sm(c.goal)} directly, so suppose it is false. Open <b>Contradiction</b> and run it: you get a workshop that holds ${sm(["→", c.goal, ["⊥"]])}, and the goal there is ⊥.`, card || `[data-do="byc"]`);
-      case "cases": {
-        const blk = c.bench[s.b].s, or = blk[0] === "∨";
+      case "cases": {                                                    // x ∈ A ∪ B is looked at as the ∨ it is short for
+        const blk = L.look(c.bench[s.b].s), or = blk[0] === "∨";
         return tip(`Take block ${s.b + 1}, ${sm(blk)}, apart: open <b>Cases</b> and tap the block. ` + (or ? `The workshop splits in two, one where you hold ${sm(blk[1])} and one where you hold ${sm(blk[2])}; the goal has to be crafted in both.` : `It becomes two blocks, one for each side.`), card || `.block[data-b="${s.b}"]`);
       }
       case "unfold": {
@@ -826,6 +833,12 @@
         const tr = openM !== "unfold" ? `#floor [data-m="unfold"]` : null;
         return tip(`${s.as ? `Fold ${sm(part)} back into an ${s.as}` : `Unfold ${sm(part)} into its definition`}: open <b>Unfold</b> and tap ${s.path.length ? "that part" : "the main connective"} of block ${s.b + 1}. Translating is free.${res}`,
           tr || `.block[data-b="${s.b}"] .t[data-p="${pstr(s.path)}"]`);
+      }
+      case "unfoldg": {                                                  // the goal written out (#33: sets)
+        const part = L.at(c.goal, s.path);
+        let res = ""; try { res = ` The goal becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
+        return tip(`${s.as ? `Fold ${sm(part)} in the goal back into an ${s.as}` : `Write ${sm(part)} in the goal out with its definition`}: open <b>Unfold</b> and tap ${s.path.length ? "that part of the goal" : "the goal's main connective"}. Translating is free.${res}`,
+          openM !== "unfold" ? `#floor [data-m="unfold"]` : `[data-goal] .t[data-p="${pstr(s.path)}"]`);
       }
       case "pin": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, is needed more than once, and a machine uses up what it is fed. Pin it first: ⚲ on the block. It is free.`, `[data-pin="${s.b}"]`);
       case "dup": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, is needed twice, and a rule uses up what it is fed. Copy it first: ⧉ on the block.`, `[data-dup="${s.b}"]`);
@@ -846,8 +859,8 @@
     const g = c.goal, lost = "This isn't the way Amog went, so there is no single next step to point at";
     if (g[0] === "=" && L.same(L.expand(g)[1], L.expand(g)[2])) return say({ op: "reflg", at: where }, c);
     if (g[0] === "→") return say({ op: "assume", at: where }, c);          // an explicit implication or a ¬ (not an ∧ / ∨ / ↔)
-    if (g[0] === "∀") return say({ op: "fix", at: where }, c);
-    if ((g[0] === "∧" || g[0] === "↔") && has("apply") && has("landi")) return say({ op: "apply", at: where, m: "landi" }, c);
+    if (g[0] === "∀" || g[0] === "⊆") return say({ op: "fix", at: where }, c);
+    if ((L.look(g)[0] === "∧" || g[0] === "↔") && has("apply") && has("landi")) return say({ op: "apply", at: where, m: "landi" }, c);
     if (g[0] === "=") return { text: `${lost}. But the way is always the same for an equation: rewrite one side of the goal until both sides read the same, then refl closes it. Open a machine, set its lever, and tap the part of the goal it should change.` +
       (up("scanner") ? " With no machine open, tapping a part lists everything that fits it." : "") + (has("induct") && !c.hyps.length && [...L.vars(g)].some(v => !L.upper(v)) ? " If nothing fits because a letter could be any number, that is what Induction is for." : "") };
     return { text: `${lost}. The idea in the hint still holds, and <b>undo</b> takes you back one step at a time.` };
@@ -879,7 +892,7 @@
   /* ---------- drawing ---------- */
   /* The quest list as a map (#33): worlds in the order they open, each with its progress; the one that is open lists
      its quests underneath. With "step colours" on, finished quests are coloured by how they compare with Amog. */
-  const MAP = [["add", "mul", "pow"], ["prop", "logic", "iff", "quant"]], SUB = ["eq", "peano", "ord"];
+  const MAP = [["add", "mul", "pow"], ["prop", "logic", "iff", "quant", "set"]], SUB = ["eq", "peano", "ord"];
   const tabOf = it => (!it ? "own" : it.bounty ? "bounty" : it.own ? "own" : it.world);
   const grade = q => { const n = save.done[q.id], par = Q.par(q); return n < par ? "beat" : n === par ? "par" : "long"; };
   const colours = () => save.cmp && save.moves;                         // step colours only mean something against Amog
@@ -936,13 +949,15 @@
   const ruleSlots = m => { if (m.hyp) return []; const seen = new Set(); m.premises.forEach(p => L.vars(p, seen)); return [...L.vars(m.concl)].filter(v => !seen.has(v)).sort(); };
   function keypad(names) {
     const times = [...(game.machines.some(m => m.id === "mul0" || m.id === "mulS") ? ["·"] : []), ...(game.machines.some(m => m.id === "pow0" || m.id === "powS") ? ["^"] : [])];
-    return `<div class="keys">` + ["0", "S(", ")", "+", ...times, ...names.filter(v => !L.upper(v)), "⌫"].map(k => `<button data-key="${k}" aria-label="${k === "⌫" ? "delete" : k}">${k}</button>`).join("") + `</div>`;
+    const sets = names.filter(v => (game.sorts || {})[v] === "s").sort();
+    const keys = sets.length ? ["∅", "∪", "∩", "∖", "(", ")", ...sets, "⌫"] : ["0", "S(", ")", "+", ...times, ...names.filter(v => !L.upper(v)), "⌫"];   // sets (#33)
+    return `<div class="keys">` + keys.map(k => `<button data-key="${k}" aria-label="${k === "⌫" ? "delete" : k}">${k}</button>`).join("") + `</div>`;
   }
   function drawNew() {
     put($("quest"), `<p class="label">Playground</p><h2>Your own conjecture</h2>
-      <p>Type a statement you think is always true: an equation between numbers, or capital letters joined by → (type -&gt;) and ↔ (type &lt;-&gt;). Quantifiers are typed forall a. … and exists a. …, and P(a) is a predicate. You get a workshop for it, with every machine you have. If you can craft it, it becomes a machine for the lemmas you add after it: that is how a long proof gets split into steps.</p>
+      <p>Type a statement you think is always true: an equation between numbers, or capital letters joined by → (type -&gt;) and ↔ (type &lt;-&gt;). Quantifiers are typed forall a. … and exists a. …, and P(a) is a predicate. Sets: x in A, A subset B, A cup B, A cap B, A minus B and empty (or ∈ ⊆ ∪ ∩ ∖ ∅). You get a workshop for it, with every machine you have. If you can craft it, it becomes a machine for the lemmas you add after it: that is how a long proof gets split into steps.</p>
       <div class="row hint"><input class="term" id="conj" placeholder="a+(b+c) = b+(a+c)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="your conjecture"><button class="mini" data-do="add">open a workshop</button></div>
-      <p class="meta">Small letters are numbers, capitals are statements, S(a) is the number after a, a*b is a·b, a^b is a power, a<=b is a ≤ b, a&lt;b is strict, and 2 is short for S(S(0)). Statements also take and, or, not, false and true (not P is P → ⊥). Your own lemmas pay no ∎ (0 = 0, 1 = 1, … would print money) and stay out of the quests. The bounties above do pay.</p>
+      <p class="meta">Small letters are numbers (elements, next to ∈), capitals are statements (sets, next to ∈, ⊆, ∪, ∩, ∖ and =), S(a) is the number after a, a*b is a·b, a^b is a power, a<=b is a ≤ b, a&lt;b is strict, and 2 is short for S(S(0)). Statements also take and, or, not, false and true (not P is P → ⊥). Your own lemmas pay no ∎ (0 = 0, 1 = 1, … would print money) and stay out of the quests. The bounties above do pay.</p>
       <p class="msg">${esc(msg)}</p>`);
   }
   function drawQuest() {
@@ -950,7 +965,8 @@
     const list = (vs, word) => (vs.length ? [`${word}${vs.length > 1 ? "s" : ""} ${and(vs.map(v => `<i>${v}</i>`))}`] : []);
     // "for any …": what the goal leaves free (not the numbers fixed on the way, nor letters a quantifier binds)
     const goalT = L.term(q.goal), free = [...L.vars(goalT)].sort(), ps = L.preds(goalT);
-    const any = [...list(free.filter(v => !L.upper(v)), "number"), ...list(free.filter(v => L.upper(v) && !(v in ps)), "statement"), ...list(free.filter(v => v in ps), "predicate")];
+    const ks = L.sorts(goalT), hasSets = Object.values(ks).includes("s");
+    const any = [...list(free.filter(v => ks[v] === "n"), hasSets ? "element" : "number"), ...list(free.filter(v => ks[v] === "s"), "set"), ...list(free.filter(v => ks[v] === "p"), "statement"), ...list(free.filter(v => v in ps), "predicate")];
     const forAny = q.given || !any.length ? "" : "for any " + any.join(" and ");
     const chain = quest ? Q.QUESTS.filter(x => x.world === q.world) : [], k = chain.indexOf(q), wname = quest ? Q.WORLDS.find(w => w[0] === q.world)[1] : "";
     const steps = `${n} step${n === 1 ? "" : "s"}`;
@@ -1028,16 +1044,19 @@
     // Goal buttons (upgrade): refl on a goal t = t, assume on an implication
     const quick = c.done || !up("quick") ? "" : (c.goal[0] === "=" || (c.goal[0] === "↔" && has("ir"))) && L.same(c.goal[1], c.goal[2]) ? `<button class="use" data-do="grefl" title="${c.goal[0] === "=" ? "both sides are the same: refl closes the goal" : "make this block (If and only if, stamped) and use it"} (one step)">refl ✓</button>`
       : explicitImp(c.goal) && has("assume") ? `<button class="use" data-do="gassume" title="run Assume on this goal">assume</button>`
-      : c.goal[0] === "∀" && has("fix") ? `<button class="use" data-do="gfix" title="run Fix on this goal">fix</button>` : "";
-    const sides = c.done || c.kids || !canApply() ? "" : c.goal[0] === "∨" && has("le") && has("lre") ? `<button class="use" data-do="gside" data-side="le" title="it is enough to craft the left side (Apply, Or: from the left)">left</button><button class="use" data-do="gside" data-side="lre" title="it is enough to craft the right side (Apply, Or: from the right)">right</button>`
-      : (c.goal[0] === "∧" || c.goal[0] === "↔") && has("landi") ? `<button class="use" data-do="gside" data-side="landi" title="craft the two halves in a workshop each (Apply, And: make)">split</button>` : "";
+      : (c.goal[0] === "∀" || c.goal[0] === "⊆") && has("fix") ? `<button class="use" data-do="gfix" title="run Fix on this goal">fix</button>` : "";
+    const lg = L.look(c.goal);                                           // x ∈ A ∪ B is an ∨, x ∈ A ∩ B an ∧ (#33)
+    const sides = c.done || c.kids || !canApply() ? "" : lg[0] === "∨" && has("le") && has("lre") ? `<button class="use" data-do="gside" data-side="le" title="it is enough to craft the left side (Apply, Or: from the left)">left</button><button class="use" data-do="gside" data-side="lre" title="it is enough to craft the right side (Apply, Or: from the right)">right</button>`
+      : (lg[0] === "∧" || lg[0] === "↔") && has("landi") ? `<button class="use" data-do="gside" data-side="landi" title="craft the two halves in a workshop each (Apply, And: make)">split</button>` : "";
     h += `<div class="given goalline ${c.done ? "done" : ""}" data-goal title="the goal${canApply() ? ": drop a block P → (this goal) here to apply it, or the goal itself to use it" : ""}"><span class="meta">${c.done ? "done ✓" : "goal"}</span><span class="scroll">${st(c.goal, tappable ? { live: true, sel: sel && sel.b === "g" ? pstr(sel.path) : null } : {}, "goalst")}</span>${quick}${sides}${gTip ? `<span class="meta">${gTip}</span>` : ""}</div>`;
     // every letter this workshop speaks about, with its type (airetho): numbers, statements, predicates
     const how = new Map(fixedAt(where)), inScope = new Set(how.keys()), pr = {}, all = [c.goal, ...c.hyps, ...c.bench.map(b => b.s)];
     all.forEach(t => { L.vars(t, inScope); L.preds(t, pr); });
     const letters = [...inScope].sort((x, y) => L.upper(x) - L.upper(y) || (x < y ? -1 : 1));
-    const typeOf = v => (!L.upper(v) ? "ℕ" : v in pr ? Array(pr[v]).fill("ℕ").join(" × ") + " → Prop" : "Prop");
-    const note = v => ({ fix: ["fixed", "fixed by Fix: an arbitrary number"], obtain: ["witness", "the witness taken from an ∃ or a ≤"] }[how.get(v)] || ["", !L.upper(v) ? "a number: arbitrary, but one and the same all through this workshop" : v in pr ? "a predicate: some statement about numbers" : "a statement: true or false, you are not told which"]);
+    const kinds = {}; all.forEach(t => L.sorts(t, kinds));
+    const elt = setWorld() ? "El" : "ℕ", thing = setWorld() ? "element" : "number";   // sets (#33): small letters are elements
+    const typeOf = v => (kinds[v] === "s" ? "Set" : !L.upper(v) ? elt : v in pr ? Array(pr[v]).fill(elt).join(" × ") + " → Prop" : "Prop");
+    const note = v => ({ fix: ["fixed", "fixed by Fix: an arbitrary " + thing], obtain: ["witness", "the witness taken from an ∃ or a ≤"] }[how.get(v)] || ["", kinds[v] === "s" ? "a set: nothing is known about it but which elements are in it" : !L.upper(v) ? (setWorld() ? "an element: arbitrary, and nothing is known about it but which sets it is in" : "a number: arbitrary, but one and the same all through this workshop") : v in pr ? "a predicate: some statement about numbers" : "a statement: true or false, you are not told which"]);
     if (letters.length) h += `<div class="given nums"><span class="tag" title="the letters in play here, and what kind of thing each one is">variables</span>` +
       letters.map(v => `<span class="num" title="${note(v)[1]}"><span class="st small"><i>${v}</i>&thinsp;:&thinsp;${typeOf(v)}</span>${note(v)[0] ? ` <span class="meta">${note(v)[0]}</span>` : ""}</span>`).join("") + `</div>`;
     if (!game.pin) c.hyps.forEach((s, i) => {                            // a proof from before pins: what is held sits in its own strip, as it did
@@ -1139,8 +1158,8 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
       } else if (m.kind === "fix") {
         h += `<p class="what">${BLURB.fix}</p><div class="row"><button class="mini" data-do="fix">run</button></div>`;
       } else if (m.kind === "spec" || m.kind === "witness") {
-        const nums = ["0", ...names.filter(v => !L.upper(v)).sort()];
-        h += `<p class="what">${BLURB[m.kind]}</p><div class="row"><input class="term" id="nterm" value="${esc(numT)}" placeholder="a number, like 0 or S(a)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the number">` +
+        const nums = [...(setWorld() ? [] : ["0"]), ...names.filter(v => !L.upper(v)).sort()];
+        h += `<p class="what">${BLURB[m.kind]}</p><div class="row"><input class="term" id="nterm" value="${esc(numT)}" placeholder="${setWorld() ? "an element, like x" : "a number, like 0 or S(a)"}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the number">` +
           (m.kind === "witness" ? `<button class="mini" data-do="witness">run</button>` : `<span class="meta">then tap the ∀ block</span>`) + `</div>` +
           `<div class="row" style="margin-top:8px"><span class="meta">in play</span>` + nums.map(v => `<button class="mini tiny" data-num="${v}">${v === "0" ? "0" : `<i>${v}</i>`}</button>`).join("") + `</div>`;
       } else if (m.kind === "byc") {
@@ -1184,7 +1203,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
   /* what the goal of a bounty or lemma is about: statements (logic), numbers (num) */
   function goalKind() {
     const goal = L.term(item.goal), text = L.show(goal);
-    return { logic: /[→∧∨↔⊥⊤∀∃≤<]/.test(text) || [...L.vars(goal)].some(L.upper), num: /[=≤<]/.test(text), ord: /[≤<]/.test(text) };
+    return { logic: /[→∧∨↔⊥⊤∀∃≤<∈⊆]/.test(text) || [...L.vars(goal)].some(L.upper), num: /[=≤<]/.test(text), ord: /[≤<]/.test(text), set: /[∈⊆∪∩∖∅]/.test(text) };
   }
   /* A → B written as such (¬A counts: to prove not A, assume A), not an ∧ / ∨ / ↔ that only unfolds to one. The assume
      button on the goal is for these only (airetho); the Assume machine itself still takes the others. */
@@ -1194,8 +1213,8 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
   function drawFloor(tip) {
     const world = item.world, quests = new Set(Q.QUESTS.map(q => q.id)), mine = game.machines.map(m => m.id);
     // bounties and the playground: by default only the worlds the goal is about (airetho)
-    const { logic: logicGoal, num: numGoal, ord: ordGoal } = goalKind();
-    const rel = item.worlds || (world || save.allw ? null : [...(numGoal ? ["add", "mul", "eq", "pow"] : []), ...(ordGoal ? ["peano", "ord"] : []), ...(logicGoal ? ["prop", "logic", "iff", "quant"] : [])]);
+    const { logic: logicGoal, num: numGoal, ord: ordGoal, set: setGoal } = goalKind();
+    const rel = item.worlds || (world || save.allw ? null : [...(numGoal ? ["add", "mul", "eq", "pow"] : []), ...(ordGoal ? ["peano", "ord"] : []), ...(logicGoal ? ["prop", "logic", "iff", "quant"] : []), ...(setGoal ? ["set"] : [])]);
     const wOf = id => { const g = Q.gate(id); if (g) return g.w; const q = Q.QUESTS.find(x => x.id === id); return q ? q.world : null; };
     const shown = id => !rel || !wOf(id) || wOf(id) === "any" || rel.includes(wOf(id));
     const numbers = world ? Q.numeric(world) : numGoal;                  // refl makes equations: no use among pure statements
@@ -1560,7 +1579,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
     let wants = null;
     for (const d of dirs) {
       const need = m.hyp ? [] : slotsFor(m, d);
-      const st = underNeg({ ...base, dir: d, ...(need.length ? { fill: Object.fromEntries(need.map(v => [v, L.guess(game, v, L.outOfPlay(game, where))])) } : {}) }, gl ? c.goal : c.bench[base.b].s);
+      const st = underNeg({ ...base, dir: d, ...(need.length ? { fill: Object.fromEntries(need.map(v => [v, L.guess(game, v, L.outOfPlay(game, where), L.sorts(m.stmt)[v])])) } : {}) }, gl ? c.goal : c.bench[base.b].s);
       let res; try { res = L.preview(game, st); } catch (e) { continue; }
       if (L.same(res, gl ? c.goal : c.bench[st.b].s)) continue;
       if (need.length) { wants = wants || [d, need]; continue; }

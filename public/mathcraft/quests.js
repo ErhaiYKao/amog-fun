@@ -54,6 +54,7 @@
     ["quant", { id: "spec", name: "Specialise" }],
     ["quant", { id: "witness", name: "Witness" }],
     ["quant", { id: "obtain", name: "Take a witness" }],
+    ["set", thm("ext", "Extensionality", "(forall x. x in A <-> x in B) -> A = B")],
     ["peano", thm("szero", "Zero comes first", "S(a)=0->false")],
     ["peano", thm("sinj", "Successors cancel", "S(a)=S(b)->a=b")],
     ["mul", L.machine({ id: "mul0", name: "Times zero", stmt: "a*0=0" })],
@@ -61,8 +62,8 @@
     ["pow", L.machine({ id: "pow0", name: "Power zero", stmt: "a^0=1" })],
     ["pow", L.machine({ id: "powS", name: "Power of a successor", stmt: "a^S(b)=a^b*a" })],
   ].map(([w, m]) => ({ ...m, w }));
-  const WORLDS = [["add", "Addition"], ["prop", "Implication"], ["eq", "Equality"], ["logic", "Logic"], ["iff", "Equivalence"], ["quant", "Quantifiers"], ["peano", "Successors"], ["ord", "Order"], ["mul", "Multiplication"], ["pow", "Powers"]];
-  const SEES = { add: ["add", "eq"], prop: ["prop"], eq: ["eq", "prop"], logic: ["prop", "logic"], iff: ["prop", "logic", "iff", "eq"], quant: ["prop", "logic", "iff", "add", "eq", "quant"], peano: ["add", "eq", "prop", "logic", "iff", "peano"], ord: ["add", "eq", "prop", "logic", "iff", "quant", "peano", "ord"], mul: ["add", "mul", "eq"], pow: ["add", "mul", "eq", "pow"] };
+  const WORLDS = [["add", "Addition"], ["prop", "Implication"], ["eq", "Equality"], ["logic", "Logic"], ["iff", "Equivalence"], ["quant", "Quantifiers"], ["set", "Sets"], ["peano", "Successors"], ["ord", "Order"], ["mul", "Multiplication"], ["pow", "Powers"]];
+  const SEES = { add: ["add", "eq"], prop: ["prop"], eq: ["eq", "prop"], logic: ["prop", "logic"], iff: ["prop", "logic", "iff", "eq"], quant: ["prop", "logic", "iff", "add", "eq", "quant"], set: ["prop", "logic", "iff", "quant", "set"], peano: ["add", "eq", "prop", "logic", "iff", "peano"], ord: ["add", "eq", "prop", "logic", "iff", "quant", "peano", "ord"], mul: ["add", "mul", "eq"], pow: ["add", "mul", "eq", "pow"] };
   /* does a quest in `world` see things from world w? (no world = bounties and the playground: everything) */
   const sees = (world, w) => !world || w === "any" || SEES[world].includes(w);
   /* tactics open workshops instead of stating something */
@@ -86,6 +87,8 @@
   const spec = (at, b, t) => ({ op: "spec", at, b, t });
   const witness = (at, t) => ({ op: "witness", at, t });
   const obtain = (at, b) => ({ op: "obtain", at, b });
+  const unfg = (at, path) => ({ op: "unfoldg", at, path });
+  const rwg = (at, path, m, dir = "lr") => ({ op: "rwg", at, path, m, dir });
   const both = (m, a, b) => [make("", m, a), make("", m, b), rule("", 0, "landi", [1])];   // each direction stamped, then And: make
 
   const QUESTS = [
@@ -458,6 +461,76 @@
       proof: [make("", "idn", { P: "forall a. not P(a)" })],
     },
 
+    /* ---- sets (airetho, #33): elements and sets are the two kinds of thing, an element has no properties but which
+       sets it is in, x ∈ A is the only basic statement, and ⊆, ∪, ∩, ∖, ∅ are definitions that unfold into logic.
+       One axiom, Extensionality. Written for the pin rules directly. ---- */
+    {
+      id: "sref", world: "set", after: ["qand"], name: "Inside itself", pay: 2, goal: "A subset A", guide: true, pin: true,
+      intro: "A new world with two new kinds of thing. Small letters are <b>elements</b> now and capitals are <b>sets</b>, and an element has no properties except which sets it is in: $x \\in A$, \"$x$ is in $A$\", is the only basic statement. Everything else is a definition, starting with $A \\subseteq B$, \"$A$ is inside $B$\", which is short for $\\forall x.\\ x \\in A \\to x \\in B$. Fix reads a $\\subseteq$ as that $\\forall$.",
+      hint: "Run Fix: the goal becomes $x \\in A \\to x \\in A$ about one element $x$. Then Assume.",
+      proof: [fix(""), assume("f")],
+    },
+    {
+      id: "sunl", world: "set", name: "Into a union", pay: 3, goal: "A subset A cup B", pin: true,
+      intro: "$x \\in A \\cup B$ is short for $x \\in A \\lor x \\in B$: the union holds what is in either set. Machines about $\\lor$ read it that way without being asked, and so do the goal's <i>left</i> and <i>right</i> buttons.",
+      hint: "Fix and Assume. The goal $x \\in A \\cup B$ is an $\\lor$: Apply <i>Or: from the left</i> (or press <i>left</i> on the goal), and what is left is what you hold.",
+      proof: [fix(""), assume("f"), applyR("fa", "le")],
+    },
+    {
+      id: "sinl", world: "set", name: "Out of an intersection", pay: 3, goal: "A cap B subset A", pin: true,
+      intro: "$x \\in A \\cap B$ is short for $x \\in A \\land x \\in B$. Cases takes it apart like any $\\land$.",
+      hint: "Fix, Assume, and take $x \\in A \\cap B$ apart with Cases.",
+      proof: [fix(""), assume("f"), cases("fa", 0)],
+    },
+    {
+      id: "sempty", world: "set", name: "Nothing is inside everything", pay: 3, goal: "empty subset A", pin: true,
+      intro: "$\\emptyset$ is the empty set: $x \\in \\emptyset$ is short for $\\bot$. So the empty set is inside every set, because there is nothing in it to check.",
+      hint: "Fix and Assume. You hold $x \\in \\emptyset$, which is $\\bot$, and <i>From false, anything</i> takes it.",
+      proof: [fix(""), assume("f"), rule("fa", 0, "lefq", [], { P: "x in A" })],
+    },
+    {
+      id: "strans", takes: 2, world: "set", name: "⊆ is transitive", pay: 4, goal: "A subset B -> (B subset C -> A subset C)", pin: true,
+      intro: "Specialise reads a $\\subseteq$ you hold as its $\\forall$ too: ask $A \\subseteq B$ about an element and it says $x \\in A \\to x \\in B$, a block that is a rule.",
+      hint: "Assume twice, then Fix and Assume once more: you hold $x \\in A$. Specialise both assumptions to $x$, and use them one after the other, as rules.",
+      proof: [assume(""), assume("a"), fix("aa"), assume("aaf"), spec("aafa", 0, "x"), spec("aafa", 1, "x"), rule("aafa", 2, "b0"), rule("aafa", 2, "b1")],
+    },
+    {
+      id: "sucomm", world: "set", name: "Unions commute", pay: 4, needs: ["ext"], goal: "A cup B = B cup A", guide: true, pin: true,
+      intro: "When are two sets equal? When they have the same elements. That is the one axiom of this world, <b>Extensionality</b>: $(\\forall x.\\ x \\in A \\leftrightarrow x \\in B) \\to A = B$, and nothing else crafts an equation between sets. Working backwards with it turns the goal into a statement about elements, and from there it is logic.",
+      hint: "Apply <i>Extensionality</i>, then Fix. The goal is $x \\in A \\cup B \\leftrightarrow x \\in B \\cup A$, which is <i>Or commutes</i> for $x \\in A$ and $x \\in B$: stamp it.",
+      proof: [applyR("", "ext"), fix("1"), make("1f", "ioc", { P: "x in A", Q: "x in B" })],
+    },
+    {
+      id: "sidem", world: "set", name: "Union with itself", pay: 5, goal: "A cup A = A", pin: true,
+      intro: "Not every law of sets is a law of logic you already have. Here the $\\leftrightarrow$ is crafted by hand.",
+      hint: "Apply <i>Extensionality</i> and Fix, then <i>split</i> the $\\leftrightarrow$ into its two implications. Left to right: Assume, and Cases on the $\\lor$. Right to left: Assume, and choose a side.",
+      proof: [applyR("", "ext"), fix("1"), applyR("1f", "landi"), assume("1f1"), cases("1f1a", 0), assume("1f2"), applyR("1f2a", "le")],
+    },
+    {
+      id: "sdist", world: "set", name: "∩ over ∪", pay: 3, goal: "A cap (B cup C) = (A cap B) cup (A cap C)", pin: true,
+      intro: "Every law of logic is a law of sets: $\\cap$ is $\\land$ and $\\cup$ is $\\lor$, one element at a time.",
+      hint: "Apply <i>Extensionality</i> and Fix. What is left is <i>Distributivity</i> from Equivalence, for $x \\in A$, $x \\in B$ and $x \\in C$: stamp it.",
+      proof: [applyR("", "ext"), fix("1"), make("1f", "idist", { P: "x in A", Q: "x in B", R: "x in C" })],
+    },
+    {
+      id: "sdm", world: "set", name: "Taking away a union", pay: 5, goal: "A minus (B cup C) = (A minus B) minus C", pin: true,
+      intro: "$x \\in A \\setminus B$ is short for $x \\in A \\land \\lnot(x \\in B)$: what is in $A$ and not in $B$. Taking $B$ and $C$ away together is taking away $B$, then $C$.",
+      hint: "Apply <i>Extensionality</i> and Fix. Unfold the left side of the goal: <i>De Morgan: not or</i> turns $\\lnot(x \\in B \\cup C)$ into $\\lnot(x \\in B) \\land \\lnot(x \\in C)$, and <i>And associates</i> regroups the right side. Then both sides read the same, and <i>If and only if</i> closes it.",
+      proof: [applyR("", "ext"), fix("1"), unfg("1f", [0]), rwg("1f", [0, 1], "idm"), rwg("1f", [1], "iaa"), make("1f", "ir", { P: "x in A & (not (x in B) & not (x in C))" })],
+    },
+    {
+      id: "snone", world: "set", name: "Only one empty set", pay: 5, goal: "(forall x. not (x in A)) -> A = empty", pin: true,
+      intro: "A set with nothing in it is $\\emptyset$: there is only one empty set.",
+      hint: "Assume, Apply <i>Extensionality</i>, Fix and <i>split</i>. One way, Specialise what you hold to $x$: $\\lnot(x \\in A)$ is $x \\in A \\to \\bot$, and $\\bot$ is what $x \\in \\emptyset$ says. The other way starts from $x \\in \\emptyset$, which is $\\bot$.",
+      proof: [assume(""), applyR("a", "ext"), fix("a1"), applyR("a1f", "landi"), spec("a1f1", 0, "x"), make("a1f2", "lefq", { P: "x in A" })],
+    },
+    {
+      id: "santi", takes: 2, world: "set", name: "Inside each other", pay: 5, goal: "A subset B -> (B subset A -> A = B)", pin: true,
+      intro: "Two sets inside each other are equal. This is how most equations between sets are proved in practice: one $\\subseteq$ each way.",
+      hint: "Assume twice, Apply <i>Extensionality</i>, Fix and <i>split</i>. Each half is one of the assumptions, specialised to $x$.",
+      proof: [assume(""), assume("a"), applyR("aa", "ext"), fix("aa1"), applyR("aa1f", "landi"), spec("aa1f1", 0, "x"), spec("aa1f2", 1, "x")],
+    },
+
     /* ---- successors (airetho): the two Peano axioms that tell numbers apart. Nothing before them can craft 0 ≠ 1. ---- */
     {
       id: "sn10", world: "peano", after: ["lefq", "zadd"], name: "One is not zero", pay: 2, needs: ["szero"], goal: "1=0->false", guide: true,
@@ -601,6 +674,8 @@
       intro: "A strict step followed by any step is a strict step. Machines about $\\le$ don't take a $\\lt$ block until it is unfolded, the same way an $\\lor$ machine doesn't take $\\lnot A \\to B$.",
       hint: "Assume twice. Unfold $a \\lt b$ into $S(a) \\le b$ (it is free), and transitivity does the rest: $S(a) \\le c$ is the goal written out.",
       proof: [assume(""), assume("a"), unf("aa", []), rule("aa", 0, "otrans", [1])],
+      // airetho's record: one stamp, since a < b is S(a) ≤ b written short
+      short: { hint: "stamping one theorem with the right numbers", proof: [make("", "otrans", { a: "S(a)", b: "b", c: "c" })] },
     },
     {
       id: "otri", world: "ord", name: "Three ways", pay: 8, goal: "a<b|(a=b|b<a)", pin: true,
@@ -772,6 +847,17 @@
     qzs: "Fix, then induct. In each case, decide which side of the $\\lor$ is the true one.",
     qo: "The number that does it for the assumption does it for the goal.",
     qdm: "Write both sides out with their definitions. How do they differ?",
+    sref: "Every element of $A$ is in $A$. Fix one.",
+    sunl: "After Fix and Assume: which side of the union is $x$ in?",
+    sinl: "Fix and Assume. What you hold is an $\\land$ in disguise.",
+    sempty: "Fix and Assume. What does $x \\in \\emptyset$ say?",
+    strans: "Fix an element of $A$ and follow it into $B$, then into $C$.",
+    sucomm: "Work backwards from the goal with the new axiom. The rest is a law of logic you have.",
+    sidem: "After Extensionality, prove the two directions separately.",
+    sdist: "After Extensionality, look for this law among the laws of logic.",
+    sdm: "After Extensionality, rewrite both sides of the goal until they read the same.",
+    snone: "After Extensionality, compare $x \\in A$ with $x \\in \\emptyset$, both ways.",
+    santi: "After Extensionality, each direction of the $\\leftrightarrow$ is something you hold.",
     sn10: "What is $1$ short for?",
     sn01: "The axiom wants the successor on the other side.",
     sn21: "Write the numerals out. One layer of $S$ can go.",
@@ -831,6 +917,8 @@
       proof: [refl("", "0^S(a)"), rw("", [1], "powS"), rw("", [1], "mul0")] },
     { id: "bsq", name: "Squaring", goal: "a^2=a*a", pay: 2,
       proof: [refl("", "a^2"), rw("", [1], "powS"), rw("", [1, 0], "pone")] },
+    { id: "bic", name: "Intersections commute", goal: "A cap B = B cap A", pay: 2,
+      proof: [applyR("", "ext"), fix("1"), make("1f", "iac", { P: "x in A", Q: "x in B" })] },
     { id: "bimp", name: "Implication as or", goal: "(P->Q)<->(not P|Q)", pay: 3,
       proof: [make("", "ir", { P: "P->Q" }), rw("", [1, 0], "idn", "rl")] },
     { id: "bcontra", name: "A contradiction is false", goal: "P&not P<->false", pay: 3,
@@ -939,6 +1027,7 @@
     { id: "spec", gate: true, price: 0, after: ["qa"] },
     { id: "witness", gate: true, price: 0, after: ["qex"] },
     { id: "obtain", gate: true, price: 0, after: ["qzs"] },
+    { id: "ext", gate: true, price: 0, after: ["strans"] },
     { id: "szero", gate: true, price: 0, after: ["lefq", "zadd"] },
     { id: "sinj", gate: true, price: 0, after: ["sn01"] },
     { id: "mul0", gate: true, price: 0, after: ["assoc"] },

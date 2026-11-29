@@ -22,6 +22,12 @@ test("parse and show round-trip", () => {
     "P ↔ Q", "P ∧ Q ↔ Q ∧ P", "(P → Q) ↔ (¬Q → ¬P)", "P → (Q ↔ R)", "¬(P ↔ Q)", "(P ↔ Q) ∧ R", "a = b ↔ b = a",
     "a^b", "a^b·c", "(a·b)^c", "a^(b+c) = a^b·a^c", "(a^b)^c", "a^(b^c)", "S(a)^S(b)"]) assert.equal(L.show(L.parse(s)), s);
   assert.equal(L.show(L.parse("P<->Q")), "P ↔ Q");
+  // sets (#33): capitals where a set is wanted are sets, not statements
+  for (const t of ["x ∈ A", "A ⊆ B", "A ∪ B = B ∪ A", "x ∈ (A ∩ B) ∪ C", "x ∈ A ∖ (B ∪ C)", "x ∈ ∅", "¬(x ∈ A)", "(∀x. x ∈ A ↔ x ∈ B) → A = B", "¬(A ⊆ B)"]) assert.equal(L.show(L.parse(t)), t);
+  assert.equal(L.show(L.parse("x in A cup B and A subset B \\ C")), "x ∈ A ∪ B ∧ A ⊆ B ∖ C");
+  assert.equal(L.show(L.parse("x notin empty")), "¬(x ∈ ∅)");
+  assert.deepEqual(L.parse("P=Q"), ["=", ["s", "P"], ["s", "Q"]], "= between capitals is between sets");
+  for (const bad of ["A ∈ B", "x ∈ y", "x ⊆ A", "S(A)+0 = 0", "A ∪ b", "x ∈ (P→Q)"]) assert.throws(() => L.parse(bad), bad);
   assert.equal(L.show(L.parse("P -> Q iff not Q -> not P")), "(P → Q) ↔ (¬Q → ¬P)", "↔ binds loosest");
   assert.equal(L.show(L.parse("a^b^c")), "a^(b^c)", "^ groups to the right");
   assert.equal(L.show(L.parse("2^2")), "2^2");
@@ -31,7 +37,7 @@ test("parse and show round-trip", () => {
   assert.equal(L.show(L.parse("2+1")), "2+1", "a numeral stays a numeral");
   assert.equal(L.show(L.parse("S(1)+0")), "S(1)+0");
   assert.equal(L.show(L.parse("P->Q->R")), "P → (Q → R)", "→ groups to the right");
-  for (const bad of ["", "a+", "S a", "(a", "a)", "a=b=c", "21", "P+a", "S(P)", "P=Q", "a->b", "P->a", "a*P", "?", "P<->Q<->R", "a<->b", "P^a", "a^"]) assert.throws(() => L.parse(bad), bad);
+  for (const bad of ["", "a+", "S a", "(a", "a)", "a=b=c", "21", "P+a", "S(P)", "a=Q", "a->b", "P->a", "a*P", "?", "P<->Q<->R", "a<->b", "P^a", "a^"]) assert.throws(() => L.parse(bad), bad);
 });
 
 test("every quest's reference proof replays to done, using only earlier quests and the machines it says it needs", () => {
@@ -363,7 +369,7 @@ test("the goal can be scanned, translated and rewritten", () => {
   assert.equal(L.show(g.root.goal), "(¬P → Q) → (¬Q → P)");
   L.step(g, { op: "unfoldg", at: "", path: [0], as: "∨" });
   assert.equal(L.show(g.root.goal), "P ∨ Q → (¬Q → P)");
-  assert.throws(() => L.step(g, { op: "unfoldg", at: "", path: [0, 0] }), /only ∧, ∨, ↔, ⊤, ∃, ≤, < and numerals unfold/);
+  assert.throws(() => L.step(g, { op: "unfoldg", at: "", path: [0, 0] }), /only ∧, ∨, ↔, ⊤, ∃, ≤, <, ⊆, .* and numerals unfold/);
   assert.equal(L.count(g.steps), 0);
   const r = L.start(Q.QUESTS[idx("comm")], everything());
   assert.ok(L.options(r, "", "g", [1]).some(x => x.step.op === "rwg" && x.step.m === "comm"), "rewrites on a part of the goal");
@@ -542,7 +548,7 @@ test("numerals are definitions: 2 is S(1), seen through by S(…) patterns, fold
 test("Amog's proof is the natural one; where a trick is shorter it is kept as the best known", () => {
   const all = allDone(Q.QUESTS.length);
   const shorts = Q.QUESTS.filter(q => q.short);
-  assert.deepEqual(shorts.filter(q => !/Block press/.test(q.short.hint)).map(q => q.id), ["lnn", "lcp", "lre", "lk", "iaa", "sn10", "sn01", "snself", "oadd", "onil"]);
+  assert.deepEqual(shorts.filter(q => !/Block press/.test(q.short.hint)).map(q => q.id), ["lnn", "lcp", "lre", "lk", "iaa", "sn10", "sn01", "snself", "oadd", "onil", "oltt"]);
   // stamping saves a step wherever refl is followed by one rewrite (airetho): those are best known, never the par
   assert.ok(["zz", "zadd", "comm", "assoc", "qex", "mz", "massoc", "p1", "ppow"].every(id => /Block press/.test(Q.QUESTS[idx(id)].short.hint)));
   assert.equal(L.count(Q.QUESTS[idx("p1")].short.proof), 5, "airetho's 1^a = 1 in five");
@@ -797,6 +803,7 @@ test("random play only ever makes true statements", () => {
   let checked = 0, conditional = 0, quantified = 0;
   // quantifiers and predicates are checked in the integers mod 5: every axiom and induction hold there, and ∀ can
   // try all five numbers (no powers: they mean nothing modulo 5; no successor axioms: S(4) = 0 there)
+  const setM = Q.playMachines(allDone(Q.QUESTS.length), undefined, ["add", "mul", "eq", "prop", "logic", "iff", "quant", "set", "any"]);
   const noPow = Q.playMachines(allDone(Q.QUESTS.length), undefined, ["add", "mul", "eq", "prop", "logic", "iff", "quant", "any"]);
   const items = [...Q.QUESTS.map((q, i) => [q, Q.machinesFor(i, allDone(i))]), [{ id: "mix", goal: "(a+b=b+a)->((P->Q)->(a*b=b*a))" }, everything()], [{ id: "mix2", goal: "(P&Q->R)->((P|Q)->((Q->P)->(R|false)))" }, everything()],
     [{ id: "mix3", goal: "(P<->Q|R)->((a^b=b)->((P&Q<->R)|(a*b=a^S(b))))" }, everything()],
@@ -814,9 +821,18 @@ test("random play only ever makes true statements", () => {
     [{ id: "trap1", world: "quant", trap: true, goal: "R(a,b)->forall a. R(a,b)" }, noPow],
     [{ id: "trap2", world: "quant", trap: true, goal: "(exists a. R(a,b))->R(b,b)" }, noPow],
     [{ id: "trap3", world: "quant", trap: true, goal: "(forall a. exists b. R(a,b))->(Q(b)->exists b. R(b,b))" }, noPow],
-    [{ id: "trap4", world: "quant", trap: true, goal: "a=0->((forall a. R(a,a))->forall a. R(a,0))" }, noPow]];
+    [{ id: "trap4", world: "quant", trap: true, goal: "a=0->((forall a. R(a,a))->forall a. R(a,0))" }, noPow],
+    // sets (#33) are checked with three elements (mod 3), each set one of the eight subsets
+    [{ id: "smix", world: "set", goal: "A subset B -> (x in A -> x in B cup C)" }, setM],
+    [{ id: "smix2", world: "set", goal: "(A cap B = A) -> ((x in A minus C) -> (x in B | x in empty))" }, setM],
+    [{ id: "smix3", world: "set", goal: "(forall x. x in A <-> x in B) -> (B subset C -> A cup B subset C)" }, setM],
+    [{ id: "strap1", world: "set", trap: true, goal: "A subset B -> B subset A" }, setM],
+    [{ id: "strap2", world: "set", trap: true, goal: "x in A cup B -> x in A" }, setM],
+    [{ id: "strap3", world: "set", trap: true, goal: "x in A -> A subset B cup A minus B" }, setM],
+    [{ id: "strap4", world: "set", trap: true, goal: "x in A -> forall x. x in A" }, setM],
+    [{ id: "strap5", world: "set", trap: true, goal: "A subset B -> A = B" }, setM]];
   for (const [q, machines] of items) {
-    const mod = q.world === "quant" ? 5 : undefined, pr = L.preds(L.term(q.goal));
+    const mod = q.world === "quant" ? 5 : q.world === "set" ? 3 : undefined, pr = L.preds(L.term(q.goal));
     const letters = [...L.vars(L.term(q.goal))].filter(n => !L.upper(n)).concat(["a", "b", "x"]);
     for (let run = 0; run < (q.trap ? 120 : 30); run++) {
       const g = L.start(q, machines, run % 2 ? Q.PIN : undefined);          // half the runs with pins (round 2)
@@ -845,7 +861,8 @@ test("random play only ever makes true statements", () => {
         for (const w of L.shops(g)) for (const blk of [...w.c.bench, ...(w.c.done ? [{ s: w.c.goal, goal: true }] : [])]) for (let k = 0; k < (mod ? 3 : 6); k++) {
           const env = {}, x = rnd(5);
           for (const v of names) {
-            if (!L.upper(v)) env[v] = k < 2 ? x : rnd(5);
+            if (g.sorts[v] === "s") env[v] = rnd(8);
+            else if (!L.upper(v)) env[v] = k < 2 ? x : rnd(5);
             else if (v in pr) { const tbl = Array.from({ length: 25 }, () => rnd(2) === 1); env[v] = (...a) => tbl[a.reduce((h, y) => (h * 5 + y) % 25, 0)]; }
             else env[v] = rnd(2) === 1;
           }
@@ -955,6 +972,7 @@ test("first hints are nudges, and airetho's Order records are the best knowns", 
   assert.ok(Q.QUESTS.filter(q => q.nudge).length > 60);
   assert.equal(L.count(Q.QUESTS[idx("onil")].short.proof), 4);
   assert.equal(L.count(Q.QUESTS[idx("oadd")].short.proof), 7);
+  assert.equal(L.count(Q.QUESTS[idx("oltt")].short.proof), 1, "airetho: Chains with < is one transitivity stamp");
 });
 
 test("round 2 (airetho): pins, blocks as machines, refl closes a goal", () => {
@@ -1050,4 +1068,55 @@ test("strict order: a < b is S(a) ≤ b", () => {
   const u = L.start({ goal: "a<b->a<=b" }, everything(), Q.PIN);
   L.step(u, { op: "assume", at: "" }); L.step(u, { op: "pin", at: "a", b: 0 }); L.step(u, { op: "unfold", at: "a", b: 0, path: [] });
   assert.ok(L.ctxAt(u, "a").bench[0].pin);
+});
+
+test("sets (#33): elements and sets are sorts, ⊆ ∪ ∩ ∖ ∅ are definitions true to the model, Extensionality is the axiom", () => {
+  // every unfolding and folding of a set statement says the same thing, in every model with three elements
+  const envs = [];
+  for (let A = 0; A < 8; A++) for (let B = 0; B < 8; B++) for (let C = 0; C < 8; C += 3) for (let x = 0; x < 3; x++) envs.push({ A, B, C, x });
+  const forms = ["x in A cup B", "x in A cap B", "x in A minus B", "x in empty", "A subset B", "x in A | x in B", "x in A & x in B", "x in A & not (x in B)", "forall y. y in A -> y in B",
+    "x in (A cup B) minus C", "x in A & x in B | x in C", "x in A & (x in B & not (x in C))", "not (x in A) & not (x in B)", "forall y. y in A -> y in A cap B"];
+  let n = 0;
+  for (const f of forms) {
+    const t = L.parse(f), alts = [L.unfold(t), ...L.folds(t)].filter(Boolean);
+    for (const u of alts) for (const env of envs) { assert.equal(L.holds(u, env, 3), L.holds(t, env, 3), `${f} vs ${L.show(u)} at ${JSON.stringify(env)}`); n++; }
+  }
+  assert.ok(n > 5000);
+  assert.deepEqual(L.folds(L.parse("x in A & x in B")).map(L.show), ["x ∈ A ∩ B"], "x ∈ A ∧ x ∈ B is not A ∖ B");
+  assert.deepEqual(L.folds(L.parse("forall y. y in A -> y in B")).map(L.show), ["A ⊆ B"]);
+  assert.deepEqual(L.folds(L.parse("forall y. y in A -> x in B")), [], "a different element: not a ⊆");
+  // Extensionality is true with three elements (every quantifier checked)
+  for (let A = 0; A < 8; A++) for (let B = 0; B < 8; B++) assert.ok(L.holds(L.parse("(forall x. x in A <-> x in B) -> A = B"), { A, B }, 3));
+  // sorts: a set slot takes a set, an element slot an element, and capitals stay statements outside sets
+  const q = { id: "t", goal: "A subset B -> (B subset C -> A subset C)" }, M = Q.playMachines(allDone(Q.QUESTS.length));
+  const g = L.start(q, M, Q.PIN);
+  assert.deepEqual(g.sorts, { A: "s", B: "s", C: "s" });
+  L.step(g, { op: "assume", at: "" }); L.step(g, { op: "assume", at: "a" });
+  assert.throws(() => L.step(g, { op: "spec", at: "aa", b: 0, t: "A" }), /number/, "an element, not a set");
+  assert.throws(() => L.step(g, { op: "make", at: "aa", m: "ext", fill: { A: "x", B: "A" } }), /set/);
+  assert.throws(() => L.step(g, { op: "make", at: "aa", m: "ext", fill: { A: "P", B: "A" } }), /there is nothing called P/);
+  L.step(g, { op: "make", at: "aa", m: "ext", fill: { A: "A cup B", B: "C" } });
+  assert.equal(bench(g, "aa")[2], "(∀x. x ∈ A ∪ B ↔ x ∈ C) → A ∪ B = C");
+  // Fix and Specialise read a ⊆ as its ∀; the letter Fix picks is new
+  L.step(g, { op: "fix", at: "aa" });
+  assert.equal(L.show(L.ctxAt(g, "aaf").goal), "x ∈ A → x ∈ C");
+  L.step(g, { op: "spec", at: "aaf", b: 0, t: "x" });
+  assert.equal(bench(g, "aaf")[0], "x ∈ A → x ∈ B");
+  // x ∈ A ∪ B is read as an ∨ by machines and Cases, x ∈ ∅ as ⊥; a plain x ∈ A is no definition
+  const h = L.start({ id: "u", goal: "x in A cup empty -> x in A" }, M, Q.PIN);
+  L.step(h, { op: "assume", at: "" }); L.step(h, { op: "cases", at: "a", b: 0 });
+  L.step(h, { op: "rule", at: "aq", b: 0, m: "lefq", others: [], fill: { P: "x in A" } });
+  L.closeAll(h);
+  assert.ok(h.root.done);
+  assert.throws(() => L.step(L.start({ id: "v", goal: "x in A -> x in A" }, M), { op: "unfoldg", at: "", path: [0] }), /unfold/);
+  // an equation between sets rewrites sets, never numbers or statements
+  const k = L.start({ id: "w", goal: "A = B -> (x in A -> x in B)" }, M, Q.PIN);
+  L.step(k, { op: "assume", at: "" }); L.step(k, { op: "assume", at: "a" });
+  L.step(k, { op: "rw", at: "aa", b: 1, path: [1], m: "b0", dir: "lr" });
+  assert.equal(bench(k, "aa")[1], "x ∈ B");
+  assert.throws(() => L.step(k, { op: "rw", at: "aa", b: 1, path: [0], m: "b0", dir: "lr" }), /doesn't fit/);
+  // the world: opens after ∀ and ∧, sees logic and quantifiers but not numbers
+  assert.deepEqual(Q.QUESTS[idx("sref")].after, ["qand"]);
+  const seen = Q.machinesFor(idx("santi"), allDone(idx("santi"))).map(m => m.id);
+  assert.ok(seen.includes("ext") && seen.includes("idist") && seen.includes("fix") && !seen.includes("add0") && !seen.includes("induct"));
 });

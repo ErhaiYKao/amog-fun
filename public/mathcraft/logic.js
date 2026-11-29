@@ -106,15 +106,21 @@
   const plus = (a, b) => ["+", a, b];
   const V = n => ["v", n];
   const eq = (l, r) => ["=", l, r];
-  const isVar = t => t[0] === "v";
+  const isVar = t => t[0] === "v" || t[0] === "s";                     // ["s", "A"] is a set (#33): its own sort, not a statement
   const upper = n => n >= "A" && n <= "Z";
   /* statements (as opposed to numbers) */
-  const CONNECTIVES = "→∧∨↔", QUANT = "∀∃";
-  const isForm = t => t[0] === "=" || t[0] === "≤" || t[0] === "<" || CONNECTIVES.includes(t[0]) || QUANT.includes(t[0]) || t[0] === "@" || t[0] === "⊥" || t[0] === "⊤" || (isVar(t) && upper(t[1]));
+  const CONNECTIVES = "→∧∨↔", QUANT = "∀∃", SETOPS = "∪∩∖";
+  const isForm = t => t[0] === "=" || t[0] === "≤" || t[0] === "<" || t[0] === "∈" || t[0] === "⊆" || CONNECTIVES.includes(t[0]) || QUANT.includes(t[0]) || t[0] === "@" || t[0] === "⊥" || t[0] === "⊤" || (t[0] === "v" && upper(t[1]));
+  /* sets (#33): a capital letter where a set is wanted, ∅, and A ∪ B, A ∩ B, A ∖ B */
+  const isSet = t => t[0] === "s" || t[0] === "∅" || (t[0].length === 1 && SETOPS.includes(t[0]));
+  /* the sort of a term: "n" a number (or, in the sets world, an element), "p" a statement, "s" a set */
+  const sortOf = t => (isForm(t) ? "p" : isSet(t) ? "s" : "n");
+  /* a capital letter read as a set instead of a statement (null if t is neither a set nor a capital letter) */
+  const toSet = t => (isSet(t) ? t : t[0] === "v" && upper(t[1]) ? ["s", t[1]] : null);
   /* the parts of a term, which is what paths count: a quantifier has one (its body, not the variable it binds), a
      predicate P(a, b) has its arguments (not its name) */
   const off = t => (QUANT.includes(t[0]) || t[0] === "@" ? 2 : 1);
-  const kids = t => (isVar(t) || t[0] === "0" || t[0] === "#" ? [] : t.slice(off(t)));
+  const kids = t => (isVar(t) || t[0] === "0" || t[0] === "#" || t[0] === "∅" ? [] : t.slice(off(t)));
   const rebuild = (t, f) => [...t.slice(0, off(t)), ...kids(t).map(f)];
   /* ¬A, i.e. A → ⊥ */
   const neg = t => t[0] === "→" && t[2][0] === "⊥";
@@ -135,6 +141,14 @@
     if (isVar(t)) { if (!bound.includes(t[1])) out.add(t[1]); }
     else if (QUANT.includes(t[0])) vars(t[2], out, [...bound, t[1][1]]);
     else { if (t[0] === "@") out.add(t[1][1]); for (const k of kids(t)) vars(k, out, bound); }
+    return out;
+  }
+  /* what kind of thing each free letter is: { a: "n", P: "p", A: "s", R: "pred" } */
+  function sorts(t, out = {}, bound = []) {
+    if (t[0] === "v") { if (!bound.includes(t[1])) out[t[1]] = upper(t[1]) ? "p" : "n"; }
+    else if (t[0] === "s") out[t[1]] = "s";
+    else if (QUANT.includes(t[0])) sorts(t[2], out, [...bound, t[1][1]]);
+    else { if (t[0] === "@") out[t[1][1]] = "pred"; for (const k of kids(t)) sorts(k, out, bound); }
     return out;
   }
   /* the predicates a statement applies, with how many arguments: { P: 1, R: 2 } */
@@ -188,15 +202,17 @@
      nothing bound in the term may leak into a slot. */
   function match(pat, t, b, slots, ep = [], et = []) {
     if (!b) return null;
-    if (pat[0] === "→") while (DEFS.includes(t[0])) t = unfold(t);       // a definition is read as what it stands for
+    if (pat[0] === "→") while (isDef(t)) t = unfold(t);                   // a definition is read as what it stands for
     else if (pat[0] === "∧" && t[0] === "↔") t = unfold(t);
+    else if ("∨∧⊥".includes(pat[0]) && t[0] === "∈" && isDef(t)) t = unfold(t);   // x ∈ A ∪ B is read as x ∈ A ∨ x ∈ B (sets, #33)
+    else if (pat[0] === "∀" && t[0] === "⊆") t = unfold(t);                 // A ⊆ B as its ∀
     else if (pat[0] === "S" && t[0] === "#") t = unfold(t);              // S(b) fits 2, with b = 1
     const leaks = x => { for (const v of vars(x)) if (et.includes(v)) return true; return false; };
     if (isVar(pat)) {
       const i = ep.lastIndexOf(pat[1]);
       if (i >= 0) return isVar(t) && et.lastIndexOf(t[1]) === i ? b : null;      // bound in the pattern: the same position
-      if (!slots) return isVar(t) && t[1] === pat[1] && !et.includes(t[1]) ? b : null;
-      if (upper(pat[1]) !== isForm(t) || leaks(t)) return null;
+      if (!slots) return t[0] === pat[0] && t[1] === pat[1] && !et.includes(t[1]) ? b : null;
+      if (sortOf(pat) !== sortOf(t) || leaks(t)) return null;
       if (own(b, pat[1])) return !b[pat[1]].lam && same(b[pat[1]], t) ? b : null;
       return { ...b, [pat[1]]: t };
     }
@@ -230,8 +246,22 @@
   }
 
   /* ---------- definitions ---------- */
-  const DEFS = "∧∨⊤↔∃≤<", F = ["⊥"], isF = t => t[0] === "⊥";
+  const DEFS = "∧∨⊤↔∃≤<⊆", F = ["⊥"], isF = t => t[0] === "⊥";
+  /* x ∈ A is a definition only when A is built from other sets: x ∈ A ∪ B is x ∈ A ∨ x ∈ B, and so on */
+  const isDef = t => DEFS.includes(t[0]) || (t[0] === "∈" && t[2][0] !== "s");
   function unfold(t, avoid) {
+    if (t[0] === "∈") {                                                   // membership of a union, intersection, difference, ∅
+      const [x, A] = [t[1], t[2]], m = Y => ["∈", x, Y];
+      if (A[0] === "∪") return ["∨", m(A[1]), m(A[2])];
+      if (A[0] === "∩") return ["∧", m(A[1]), m(A[2])];
+      if (A[0] === "∖") return ["∧", m(A[1]), ["→", m(A[2]), F]];
+      if (A[0] === "∅") return F;
+      return null;
+    }
+    if (t[0] === "⊆") {                                                   // A ⊆ B: every element of A is in B
+      const taken = new Set([...vars(t[1]), ...vars(t[2]), ...(avoid || [])]), x = [..."xyzwuvtsrqpnmkjhgfedcba"].find(l => !taken.has(l)) || "x'";
+      return ["∀", V(x), ["→", ["∈", V(x), t[1]], ["∈", V(x), t[2]]]];
+    }
     if (t[0] === "<") return ["≤", S(t[1]), t[2]];                        // a < b: the next number after a is still at most b
     if (t[0] === "≤") {                                                   // a ≤ b: some number added to a gives b
       // the bound letter: none that either side uses, nor (avoid) any the workshop already speaks about (airetho)
@@ -249,6 +279,11 @@
   /* the connectives a statement can be folded back into, as terms (¬¬A is both A ∨ ⊥ and nothing else) */
   function folds(t) {
     const out = [];
+    const mem = (a, b) => a[0] === "∈" && b[0] === "∈" && same(a[1], b[1]);   // two memberships of the same element
+    if (t[0] === "∨" && mem(t[1], t[2])) out.push(["∈", t[1][1], ["∪", t[1][2], t[2][2]]]);
+    if (t[0] === "∧" && mem(t[1], t[2])) out.push(["∈", t[1][1], ["∩", t[1][2], t[2][2]]]);
+    if (t[0] === "∧" && neg(t[2]) && mem(t[1], t[2][1])) out.push(["∈", t[1][1], ["∖", t[1][2], t[2][1][2]]]);
+    if (t[0] === "∀" && t[2][0] === "→" && mem(t[2][1], t[2][2]) && same(t[2][1][1], t[1]) && !vars(t[2][1][2]).has(t[1][1]) && !vars(t[2][2][2]).has(t[1][1])) out.push(["⊆", t[2][1][2], t[2][2][2]]);
     if (t[0] === "S" && (t[1][0] === "0" || (t[1][0] === "#" && t[1][1] < 20))) out.push(["#", t[1][0] === "0" ? 1 : t[1][1] + 1]);
     if (t[0] === "∧" && t[1][0] === "→" && t[2][0] === "→" && same(t[1][1], t[2][2]) && same(t[1][2], t[2][1])) out.push(["↔", t[1][1], t[1][2]]);
     if (t[0] === "∃" && t[2][0] === "=" && t[2][1][0] === "+" && same(t[2][1][2], t[1]) && !vars(t[2][1][1]).has(t[1][1]) && !vars(t[2][2]).has(t[1][1])) out.push(["≤", t[2][1][1], t[2][2]]);
@@ -271,11 +306,16 @@
   /* ---------- text ---------- */
   function show(t) {
     const wrap = (k, ops) => ((ops.includes(k[0]) && !neg(k)) || (QUANT.includes(k[0]) && ops !== "") ? "(" + show(k) + ")" : show(k));
-    if (neg(t)) return "¬" + wrap(t[1], "=≤<" + CONNECTIVES);
+    if (neg(t)) return "¬" + wrap(t[1], "=≤<∈⊆" + CONNECTIVES);
+    const sw = k => (k[0].length === 1 && SETOPS.includes(k[0]) ? "(" + show(k) + ")" : show(k));   // A ∪ (B ∩ C): always bracketed
     switch (t[0]) {
       case "0": return "0";
       case "#": return String(t[1]);
-      case "v": return t[1];
+      case "v": case "s": return t[1];
+      case "∅": return "∅";
+      case "∈": return show(t[1]) + " ∈ " + show(t[2]);
+      case "⊆": return show(t[1]) + " ⊆ " + show(t[2]);
+      case "∪": case "∩": case "∖": return sw(t[1]) + " " + t[0] + " " + sw(t[2]);
       case "S": return "S(" + show(t[1]) + ")";
       case "+": return wrap(t[1], "+") + "+" + wrap(t[2], "+");
       case "*": return wrap(t[1], "+*") + "·" + wrap(t[2], "+*");
@@ -294,11 +334,12 @@
     throw new Error("bad term");
   }
   function parse(src) {
-    const s = String(src).replace(/\b(forall|all|every)\b/gi, "∀").replace(/\b(exists|some)\b/gi, "∃").replace(/<->|<=>|⇔|\biff\b/gi, "↔").replace(/<=|=</g, "≤").replace(/\band\b/gi, "∧").replace(/\bor\b/gi, "∨").replace(/\bnot\b/gi, "¬").replace(/\bfalse\b/gi, "⊥").replace(/\btrue\b/gi, "⊤")
-      .replace(/\s+/g, "").replace(/->|⇒|=>/g, "→").replace(/[·×]/g, "*").replace(/&+|\/\\/g, "∧").replace(/\|+|\\\//g, "∨").replace(/[~!]/g, "¬");
+    const s = String(src).replace(/\bnotin\b/gi, "∉").replace(/\bin\b/gi, "∈").replace(/\b(subseteq|subset|sub)\b/gi, "⊆").replace(/⊂/g, "⊆").replace(/\b(union|cup)\b/gi, "∪").replace(/\b(intersect|inter|cap)\b/gi, "∩").replace(/\b(setminus|minus)\b/gi, "∖").replace(/\b(emptyset|empty)\b/gi, "∅").replace(/\b(forall|all|every)\b/gi, "∀").replace(/\b(exists|some)\b/gi, "∃").replace(/<->|<=>|⇔|\biff\b/gi, "↔").replace(/<=|=</g, "≤").replace(/\band\b/gi, "∧").replace(/\bor\b/gi, "∨").replace(/\bnot\b/gi, "¬").replace(/\bfalse\b/gi, "⊥").replace(/\btrue\b/gi, "⊤")
+      .replace(/\s+/g, "").replace(/->|⇒|=>/g, "→").replace(/[·×]/g, "*").replace(/&+|\/\\/g, "∧").replace(/\|+|\\\//g, "∨").replace(/\\/g, "∖").replace(/[~!]/g, "¬");
     let i = 0;
     const fail = msg => { throw new Error(msg); };
-    const num = (t, what) => { if (isForm(t)) fail(what + " takes numbers, not statements"); return t; };
+    const num = (t, what) => { if (isForm(t)) fail(what + " takes numbers, not statements"); if (isSet(t)) fail(what + " takes numbers, not sets"); return t; };
+    const set = (t, what) => toSet(t) || fail(what + " takes sets (capital letters, ∅, A ∪ B …), not " + (isForm(t) ? "statements" : "numbers"));
     function atom() {
       const c = s[i];
       if (c === undefined) fail("that ends too early");
@@ -316,6 +357,7 @@
         return n ? ["#", n] : Z;
       }
       if (c === "⊥" || c === "⊤") { i++; return [c]; }
+      if (c === "∅") { i++; return ["∅"]; }
       if (c === "¬") { i++; const e = atom(); if (!isForm(e)) fail("not takes a statement"); return ["→", e, ["⊥"]]; }
       if (c === "∀" || c === "∃") {                                       // ∀a. … : everything to the right, up to a closing bracket
         i++;
@@ -340,8 +382,22 @@
     }
     function pow() { const t = atom(); if (s[i] !== "^") return t; i++; return ["^", num(t, "^"), num(pow(), "^")]; }
     function prod() { let t = pow(); while (s[i] === "*") { i++; t = ["*", num(t, "·"), num(pow(), "·")]; } return t; }
-    function sum() { let t = prod(); while (s[i] === "+") { i++; t = plus(num(t, "+"), num(prod(), "+")); } return t; }
-    function cmp() { const t = sum(), op = s[i]; if (op !== "=" && op !== "≤" && op !== "<") return t; i++; return [op, num(t, op), num(sum(), op)]; }
+    function sum() {
+      let t = prod();
+      while (s[i] === "+") { i++; t = plus(num(t, "+"), num(prod(), "+")); }
+      while (s[i] && SETOPS.includes(s[i])) { const op = s[i]; i++; t = [op, set(t, op), set(prod(), op)]; }
+      return t;
+    }
+    function cmp() {
+      const t = sum(), op = s[i];
+      if (op === "∈" || op === "∉") { i++; const m = ["∈", num(t, "∈ on its left"), set(sum(), "∈ on its right")]; return op === "∈" ? m : ["→", m, ["⊥"]]; }
+      if (op === "⊆") { i++; return ["⊆", set(t, "⊆"), set(sum(), "⊆")]; }
+      if (op !== "=" && op !== "≤" && op !== "<") return t;
+      i++;
+      const r = sum();
+      if (op === "=" && (toSet(t) || toSet(r)) && !(isVar(t) && !upper(t[1])) && !(isVar(r) && !upper(r[1]))) return ["=", set(t, "="), set(r, "=")];   // A = B between sets
+      return [op, num(t, op), num(r, op)];
+    }
     const join = (next, op, word) => function level() {
       let t = next();
       while (s[i] === op) { i++; const r = next(); if (!isForm(t) || !isForm(r)) fail(word + " joins statements, not numbers"); t = [op, t, r]; }
@@ -391,10 +447,10 @@
   const newCtx = (goal, hyps) => ({ goal, hyps, bench: [], kids: null, done: false, closed: false });
   function start(quest, machines, opts) {
     const goal = term(quest.goal), hyps = (quest.given || []).map(term), pin = (opts && opts.pin) || false;   // false | true | "ih"
-    const names = new Set(); [goal, ...hyps].forEach(t => vars(t, names));
+    const names = new Set(), kinds = {}; [goal, ...hyps].forEach(t => { vars(t, names); sorts(t, kinds); });
     const root = newCtx(goal, hyps);
     if (pin === true) root.bench = hyps.map((s, i) => ({ s, deps: [i], pin: true }));
-    return { quest, machines: machines.slice(), root, names, steps: [], pin };
+    return { quest, machines: machines.slice(), root, names, sorts: kinds, steps: [], pin };
   }
   /* what a workshop holds, as the block that starts on its bench (pinned, if this game pins) */
   const heldBlock = (game, s, n, ih) => ({ s, deps: [n], ...(game.pin === true || (ih && game.pin) ? { pin: true } : {}) });
@@ -474,17 +530,23 @@
     if (e.s[0] !== "=" && e.s[0] !== "↔") throw new Error(e.name + " isn't an equality or a ↔, so it can't rewrite");
     return { l: e.s[1], r: e.s[2], slots: e.slots, dep: e.dep, iff: e.s[0] === "↔" };
   }
-  /* a term the player supplies for slot v: right kind, and only about the numbers and statements in play */
-  function supplied(game, v, raw, also = []) {
+  /* the sort of a letter in play: a set if the game says so, else by its case */
+  const sortIn = (game, x) => (game.sorts && game.sorts[x]) || (upper(x) ? "p" : "n");
+  /* a term the player supplies for slot v (of sort want: "n", "p" or "s"): right kind, and only about the numbers,
+     sets and statements in play */
+  function supplied(game, v, raw, also = [], want) {
     if (raw == null || raw === "") throw new Error("give a term for " + v);
-    const t = term(raw);
-    if (upper(v) !== isForm(t)) throw new Error(upper(v) ? v + " stands for a statement" : "give a number for " + v + ", not a statement");
+    want = want || (upper(v) ? "p" : "n");
+    let t = term(raw);
+    if (want === "s" && toSet(t)) t = toSet(t);
+    if (sortOf(t) !== want) throw new Error(want === "s" ? v + " stands for a set" : want === "p" ? v + " stands for a statement" : "give a number for " + v + ", not a " + (isSet(t) ? "set" : "statement"));
+    for (const x of vars(t)) if (sorts(t)[x] !== "pred" && game.names.has(x) && sortIn(game, x) !== sorts(t)[x] && !also.includes(x)) throw new Error(x + " is " + { n: "a number", p: "a statement", s: "a set" }[sortIn(game, x)] + " here");
     for (const x of vars(t)) if ((!game.names.has(x) || OUT.has(x)) && !also.includes(x)) throw new Error(OUT.has(x) ? x + " isn't in play in a base case: this case is about 0" : "there is nothing called " + x + " here");
     return t;
   }
   /* ... or, for a slot that stmt uses as a predicate, the name of a predicate in play */
   function suppliedFor(game, stmt, v, raw, also) {
-    if (!own(preds(stmt), v)) return supplied(game, v, raw, also);
+    if (!own(preds(stmt), v)) return supplied(game, v, raw, also, sorts(stmt)[v]);
     const name = String(raw == null ? "" : raw).trim();
     if (!/^[A-Z]$/.test(name) || !game.names.has(name)) throw new Error(v + " is a predicate here: give the letter of one in play");
     return V(name);
@@ -496,6 +558,10 @@
     return out;
   }
   const asExists = s => { while (s[0] === "≤" || s[0] === "<") s = unfold(s); return s; };
+  const asForall = (s, avoid) => (s[0] === "⊆" ? unfold(s, avoid) : s);
+  /* a term as the connective it is read as: x ∈ A ∪ B as an ∨, x ∈ A ∩ B as an ∧, A ⊆ B as a ∀ (the page's goal
+     buttons and Cases look through these, as Fix and Specialise do) */
+  const look = t => ((t[0] === "∈" && isDef(t)) || t[0] === "⊆" ? unfold(t) : t);
   const inPlay = (game, c) => new Set([...game.names, ...spoken(c)]);
   /* a letter for a new fixed number: the one asked for if this workshop doesn't speak about it, else the first free one */
   const newName = (c, want) => fresh(want && /^[a-z]$/.test(want) ? want : "a", spoken(c));
@@ -504,7 +570,7 @@
   function translate(sub, as, avoid) {
     if (!sub) throw new Error("no such part");
     const to = as ? folds(sub).find(f => f[0] === as) : unfold(sub, avoid);
-    if (!to) throw new Error(as ? "that isn't the definition of " + (as === "#" ? "a numeral" : as) : "only ∧, ∨, ↔, ⊤, ∃, ≤, < and numerals unfold");
+    if (!to) throw new Error(as ? "that isn't the definition of " + (as === "#" ? "a numeral" : as === "∈" ? "a membership" : as) : "only ∧, ∨, ↔, ⊤, ∃, ≤, <, ⊆, x ∈ (a ∪, ∩, ∖ or ∅) and numerals unfold");
     return to;
   }
   /* work out what a step does without doing it: returns a function that applies it */
@@ -515,7 +581,8 @@
     const have = id => game.machines.some(m => m.id === id);
     switch (st.op) {
       case "refl": {
-        const t = term(st.t);
+        let t = term(st.t);
+        if (isForm(t) && toSet(t) && [...vars(toSet(t))].every(v => sortIn(game, v) === "s")) t = toSet(t);   // a set: A = A
         if (isForm(t)) throw new Error("give a term, not an equation");
         for (const v of vars(t)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play in a base case: this case is about 0" : "there is no number called " + v + " here");
         return () => c.bench.push({ s: eq(t, t), deps: [] });
@@ -604,7 +671,7 @@
         if (!have("assume")) throw new Error("you don't have the Assume machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         let g = c.goal;
-        while (DEFS.includes(g[0])) g = unfold(g);
+        while (isDef(g)) g = unfold(g);
         if (g[0] !== "→") throw new Error("Assume needs a goal of the form A → B");
         return () => { c.kids = { kind: "assume", list: [["a", child(g[2], [...c.hyps, g[1]], [...carry(c.bench), heldBlock(game, g[1], c.hyps.length)])]] }; };
       }
@@ -617,7 +684,7 @@
           let s;
           if (h) { s = c.hyps[+h[1]]; if (!s) throw new Error("no such hypothesis"); }
           else { s = block(st.b).s; used = st.b; }
-          while (DEFS.includes(s[0])) s = unfold(s);
+          while (isDef(s)) s = unfold(s);
           if (s[0] !== "→") throw new Error("Apply works backwards from a block of the form P → Q");
           if (!sameDef(s[2], c.goal)) throw new Error("that ends in " + show(s[2]) + ", not in the goal");
           goals = [s[1]];
@@ -629,7 +696,7 @@
           const seen = vars(m.concl);
           for (const p of m.premises) for (const v of vars(p)) if (!seen.has(v) && !(v in bind)) {
             if (!st.fill || st.fill[v] == null || st.fill[v] === "") throw new Error("working backwards, " + m.name + " needs to be told what " + v + " is");
-            bind = { ...bind, [v]: supplied(game, v, st.fill[v]) };
+            bind = { ...bind, [v]: suppliedFor(game, p, v, st.fill[v]) };
           }
           goals = m.premises.map(p => subst(p, bind));
         }
@@ -668,19 +735,20 @@
       case "fix": {
         if (!have("fix")) throw new Error("you don't have the Fix machine yet");
         if (c.kids) throw new Error("this workshop is already split");
-        if (c.goal[0] !== "∀") throw new Error("Fix needs a goal of the form ∀a. …");
-        const v = st.v || newName(c, c.goal[1][1]);
+        const all = asForall(c.goal, inPlay(game, c));                        // a goal A ⊆ B is read as its ∀
+        if (all[0] !== "∀") throw new Error("Fix needs a goal of the form ∀a. … (or A ⊆ B)");
+        const v = st.v || newName(c, all[1][1]);
         if (!/^[a-z]$/.test(v)) throw new Error("name the number with a small letter");
         // the fixed number has to be arbitrary: nothing held, and nothing else in the goal, may speak about it
-        if (c.hyps.some(h => vars(h).has(v)) || vars(c.goal).has(v)) throw new Error("something here already speaks about " + v + ": pick a letter that is new");
-        const goal = subst(c.goal[2], { [c.goal[1][1]]: V(v) });
+        if (c.hyps.some(h => vars(h).has(v)) || vars(all).has(v) || sortIn(game, v) !== "n") throw new Error("something here already speaks about " + v + ": pick a letter that is new");
+        const goal = subst(all[2], { [all[1][1]]: V(v) });
         return () => { game.names.add(v); c.kids = { kind: "fix", v, list: [["f", child(goal, c.hyps, carry(c.bench))]] }; };
       }
       case "spec": {
         if (!have("spec")) throw new Error("you don't have the Specialise machine yet");
-        const b = block(st.b);
-        if (b.s[0] !== "∀") throw new Error("Specialise takes a block of the form ∀a. …");
-        const s = subst(b.s[2], { [b.s[1][1]]: supplied(game, b.s[1][1], st.t) });
+        const b = block(st.b), all = asForall(b.s, inPlay(game, c));
+        if (all[0] !== "∀") throw new Error("Specialise takes a block of the form ∀a. … (or A ⊆ B)");
+        const s = subst(all[2], { [all[1][1]]: supplied(game, all[1][1], st.t) });
         return () => { c.bench = place(c.bench, st.b, [{ s, deps: b.deps }]); };
       }
       case "witness": {
@@ -704,7 +772,7 @@
       }
       case "cases": {
         if (!have("cases")) throw new Error("you don't have the Cases machine yet");
-        const b = block(st.b), s = b.s[0] === "↔" ? unfold(b.s) : b.s;
+        const b = block(st.b), s = b.s[0] === "↔" || (b.s[0] === "∈" && isDef(b.s)) ? unfold(b.s) : b.s;   // x ∈ A ∩ B, x ∈ A ∪ B too
         if (s[0] === "∧") return () => { c.bench = place(c.bench, st.b, [{ s: s[1], deps: b.deps }, { s: s[2], deps: b.deps }]); };
         if (s[0] !== "∨") throw new Error("Cases takes apart a block of the form P ∧ Q, P ∨ Q or P ↔ Q");
         if (c.kids) throw new Error("this workshop is already split");
@@ -763,11 +831,12 @@
    * { step, result, name, rule, others }. `loose` marks rewrites whose pattern is a bare slot (a → a+0): they fit
    * everywhere, so they sort last and the page keeps them behind "more". A move that leaves a slot open (0 → a·0,
    * ⊥ gives P) comes with `open`: the slots, filled in the step with a guess (guess) the player can change. */
-  function guess(game, v, out) {
-    const live = x => !(out && out.has(x));
+  function guess(game, v, out, want) {
+    want = want || (upper(v) ? "p" : "n");
+    const live = x => !(out && out.has(x)) && sortIn(game, x) === want;
     if (game.names.has(v) && live(v)) return v;
-    const pick = [...game.names].filter(live).sort().find(x => upper(x) === upper(v));
-    return pick || (upper(v) ? "⊤" : "0");
+    const pick = [...game.names].filter(live).sort()[0];
+    return pick || { p: "⊤", s: "∅", n: "0" }[want];
   }
   /* the block a step would leave where it acted, without doing it (throws if the step is refused) */
   function preview(game, st) {
@@ -782,8 +851,8 @@
   function options(game, where, b, path) {
     const c = ctxAt(game, where), onGoal = b === "g", blk = onGoal ? (c.kids ? null : { s: c.goal }) : c.bench[b], out = [], seen = new Set();
     if (!blk) return out;
-    const add = (st, info, open) => {
-      if (open.length) st = { ...st, fill: Object.fromEntries(open.map(v => [v, guess(game, v, outOfPlay(game, where))])) };
+    const add = (st, info, open, stmt) => {
+      if (open.length) st = { ...st, fill: Object.fromEntries(open.map(v => [v, guess(game, v, outOfPlay(game, where), sorts(stmt)[v])])) };
       let result;
       try { result = preview(game, st); } catch (e) { return; }
       const key = show(result);
@@ -806,14 +875,14 @@
         ...game.machines].filter(m => m.stmt && !m.premises && m.stmt[0] === kind);
       for (const m of ms) for (const dir of ["lr", "rl"]) {
         const [from, to] = dir === "lr" ? [m.stmt[1], m.stmt[2]] : [m.stmt[2], m.stmt[1]];
-        add(onGoal ? { op: "rwg", at: where || "", path: path || [], m: m.id, dir } : { op: "rw", at: where || "", b, path: path || [], m: m.id, dir }, { name: m.name, from, to, hyp: !!m.hyp, loose: !m.hyp && isVar(from) }, m.hyp ? [] : left(to, [from]));
+        add(onGoal ? { op: "rwg", at: where || "", path: path || [], m: m.id, dir } : { op: "rw", at: where || "", b, path: path || [], m: m.id, dir }, { name: m.name, from, to, hyp: !!m.hyp, loose: !m.hyp && isVar(from) }, m.hyp ? [] : left(to, [from]), m.stmt);
       }
     }
     if (!(path && path.length) && !onGoal) for (const m of [...c.hyps.map((h, i) => heldRule(c, "h" + i)).filter(Boolean), ...c.bench.map((x, i) => (i === b ? null : heldRule(c, "b" + i))).filter(Boolean), ...game.machines.filter(x => x.premises)]) {
       const n = m.premises.length;
       const rest = c.bench.map((_, i) => i).filter(i => i !== b);
       const picks = n === 1 ? [[]] : n === 2 ? rest.map(i => [i]) : n === 3 ? rest.flatMap(i => rest.filter(j => j !== i).map(j => [i, j])) : [];
-      for (const others of picks) add({ op: "rule", at: where || "", b, m: m.id, others }, { name: m.name, rule: m, others, ...(m.held != null ? { hyp: true } : {}) }, m.held != null ? [] : left(m.concl, m.premises));
+      for (const others of picks) add({ op: "rule", at: where || "", b, m: m.id, others }, { name: m.name, rule: m, others, ...(m.held != null ? { hyp: true } : {}) }, m.held != null ? [] : left(m.concl, m.premises), m.concl);
     }
     return out.sort((x, y) => (x.loose ? 1 : 0) - (y.loose ? 1 : 0));
   }
@@ -833,7 +902,7 @@
       const bind = match(m.concl, c.goal, {}, true);
       if (!bind) continue;
       const seen = vars(m.concl), open = [...new Set(m.premises.flatMap(p => [...vars(p)]))].filter(v => !seen.has(v) && !(v in bind)).sort();
-      tryIt({ op: "apply", at: where, m: m.id, ...(open.length ? { fill: Object.fromEntries(open.map(v => [v, guess(game, v, outOfPlay(game, where))])) } : {}) },
+      tryIt({ op: "apply", at: where, m: m.id, ...(open.length ? { fill: Object.fromEntries(open.map(v => [v, guess(game, v, outOfPlay(game, where), sorts(m.premises.reduce((a, p) => ["∧", a, p], m.concl))[v])])) } : {}) },
         { name: m.name, ...(open.length ? { open } : {}), loose: isVar(m.concl) });
     }
     return out.sort((x, y) => (x.loose ? 1 : 0) - (y.loose ? 1 : 0));
@@ -914,9 +983,23 @@
     }
     throw new Error("not a number");
   }
+  /* a set, as a bit mask of its elements (sets live in a finite model: the tests take mod 3, three elements) */
+  function setv(t, env, mod) {
+    switch (t[0]) {
+      case "s": return env[t[1]];
+      case "∅": return 0;
+      case "∪": return setv(t[1], env, mod) | setv(t[2], env, mod);
+      case "∩": return setv(t[1], env, mod) & setv(t[2], env, mod);
+      case "∖": return setv(t[1], env, mod) & ~setv(t[2], env, mod);
+    }
+    throw new Error("not a set");
+  }
   function holds(s, env, mod) {
     const h = x => holds(x, env, mod);
+    if (s[0] === "=" && isSet(s[1])) return setv(s[1], env, mod) === setv(s[2], env, mod);
     if (s[0] === "=") return value(s[1], env, mod) === value(s[2], env, mod);
+    if (s[0] === "∈") { const x = value(s[1], env, mod); if (x > 30n) throw new Error("too big"); return ((setv(s[2], env, mod) >> Number(x)) & 1) === 1; }
+    if (s[0] === "⊆") return (setv(s[1], env, mod) & ~setv(s[2], env, mod)) === 0;
     if (s[0] === "≤") return mod ? true : value(s[1], env) <= value(s[2], env);
     if (s[0] === "<") return mod ? true : value(s[1], env) < value(s[2], env);   // modulo, some number always closes the gap
     if (s[0] === "→") return !h(s[1]) || h(s[2]);
@@ -931,12 +1014,12 @@
       const all = [...Array(mod).keys()].map(k => holds(s[2], { ...env, [s[1][1]]: k }, mod));
       return s[0] === "∀" ? all.every(Boolean) : all.some(Boolean);
     }
-    if (isVar(s) && upper(s[1])) return !!env[s[1]];
+    if (s[0] === "v" && upper(s[1])) return !!env[s[1]];
     throw new Error("not a statement");
   }
 
   root.MathcraftLogic = {
-    Z, S, plus, V, eq, same, vars, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
+    Z, S, plus, V, eq, same, vars, sorts, look, sortOf, isSet, toSet, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
     start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, fits, paths, value, holds, outOfPlay,
   };
 })(typeof window !== "undefined" ? window : globalThis);
