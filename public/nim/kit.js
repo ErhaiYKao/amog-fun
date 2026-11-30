@@ -17,6 +17,7 @@
  *   verdict(s, who, opts)   -> HTML replacing the P/N-position line in the math panel (optional; partizan games)
  *   custom: { placeholder, help, parse(text, opts) -> state or error string }  (optional: "custom start" box)
  *   pending(s)              -> true while the dealt position waits for the player to choose how to start
+ *   choiceMath(s, opts)     -> HTML for "show the math" while it waits: the evaluation and which start wins (#36)
  *                              (optional); render then gets ctx.begin(state, first) to start the game (#36)
  *   inkKey(s)               -> which annotation sheet goes with this board (optional; e.g. the board size)
  * })
@@ -266,6 +267,7 @@
       const ctx = {
         turn, over, opts, last, waiting, begin, locked: over || waiting || turn !== 0,
         hint: hint && !over && !waiting && turn === 0,
+        math: hint,
         isGood: m => hint && !over && !waiting && turn === 0 && good(m) && (!prefWin || cfg.prefer(m, s, 0)),
         play: m => { if (!over && !waiting && turn === 0) doMove(m, 0); },
       };
@@ -288,6 +290,9 @@
         mathEl.innerHTML = cfg.math(s, turn, opts) + (cfg.verdict
           ? `<div class="verdict ${p ? "p" : "n"}">${cfg.verdict(s, turn, opts)}${tail}</div>`
           : `<div class="verdict ${p ? "p" : "n"}">${p ? "P-position: whoever moves now loses with perfect play." : "N-position: whoever moves now can win."}${tail}</div>`);
+        if (window.amogMath) window.amogMath(mathEl);
+      } else if (hint && waiting && cfg.choiceMath) {
+        mathEl.innerHTML = cfg.choiceMath(s, opts);
         if (window.amogMath) window.amogMath(mathEl);
       } else mathEl.innerHTML = "";
       $("nk-log").innerHTML = log.slice(0, 30).map(l => `<li class="${l.who ? "amog" : "you"}">${l.who ? "Amog" : "You"}: ${esc(l.text)}</li>`).join("");

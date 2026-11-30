@@ -110,7 +110,7 @@
   const upper = n => n >= "A" && n <= "Z";
   /* statements (as opposed to numbers) */
   const CONNECTIVES = "→∧∨↔", QUANT = "∀∃", SETOPS = "∪∩∖";
-  const isForm = t => t[0] === "=" || t[0] === "≤" || t[0] === "<" || t[0] === "∈" || t[0] === "⊆" || CONNECTIVES.includes(t[0]) || QUANT.includes(t[0]) || t[0] === "@" || t[0] === "⊥" || t[0] === "⊤" || (t[0] === "v" && upper(t[1]));
+  const isForm = t => t[0] === "=" || t[0] === "≤" || t[0] === "<" || t[0] === "∈" || t[0] === "∉" || t[0] === "⊆" || CONNECTIVES.includes(t[0]) || QUANT.includes(t[0]) || t[0] === "@" || t[0] === "⊥" || t[0] === "⊤" || (t[0] === "v" && upper(t[1]));
   /* sets (#33): a capital letter where a set is wanted, ∅, and A ∪ B, A ∩ B, A ∖ B */
   const isSet = t => t[0] === "s" || t[0] === "∅" || (t[0].length === 1 && SETOPS.includes(t[0]));
   /* the sort of a term: "n" a number (or, in the sets world, an element), "p" a statement, "s" a set */
@@ -246,18 +246,19 @@
   }
 
   /* ---------- definitions ---------- */
-  const DEFS = "∧∨⊤↔∃≤<⊆", F = ["⊥"], isF = t => t[0] === "⊥";
-  /* x ∈ A is a definition only when A is built from other sets: x ∈ A ∪ B is x ∈ A ∨ x ∈ B, and so on */
-  const isDef = t => DEFS.includes(t[0]) || (t[0] === "∈" && t[2][0] !== "s");
+  const DEFS = "∧∨⊤↔∃≤<⊆∉", F = ["⊥"], isF = t => t[0] === "⊥";
+  /* x ∈ A is a definition only when A is built from other sets: x ∈ A ∪ B is x ∈ A ∨ x ∈ B, and so on. x ∈ ∅ is not
+     one: that nothing is in ∅ is an axiom (airetho) */
+  const isDef = t => DEFS.includes(t[0]) || (t[0] === "∈" && SETOPS.includes(t[2][0]));
   function unfold(t, avoid) {
-    if (t[0] === "∈") {                                                   // membership of a union, intersection, difference, ∅
+    if (t[0] === "∈") {                                                   // membership of a union, intersection, difference
       const [x, A] = [t[1], t[2]], m = Y => ["∈", x, Y];
       if (A[0] === "∪") return ["∨", m(A[1]), m(A[2])];
       if (A[0] === "∩") return ["∧", m(A[1]), m(A[2])];
-      if (A[0] === "∖") return ["∧", m(A[1]), ["→", m(A[2]), F]];
-      if (A[0] === "∅") return F;
+      if (A[0] === "∖") return ["∧", m(A[1]), ["∉", x, A[2]]];
       return null;
     }
+    if (t[0] === "∉") return ["→", ["∈", t[1], t[2]], F];              // x ∉ A is ¬(x ∈ A), which may unfold further (airetho)
     if (t[0] === "⊆") {                                                   // A ⊆ B: every element of A is in B
       const taken = new Set([...vars(t[1]), ...vars(t[2]), ...(avoid || [])]), x = [..."xyzwuvtsrqpnmkjhgfedcba"].find(l => !taken.has(l)) || "x'";
       return ["∀", V(x), ["→", ["∈", V(x), t[1]], ["∈", V(x), t[2]]]];
@@ -282,7 +283,7 @@
     const mem = (a, b) => a[0] === "∈" && b[0] === "∈" && same(a[1], b[1]);   // two memberships of the same element
     if (t[0] === "∨" && mem(t[1], t[2])) out.push(["∈", t[1][1], ["∪", t[1][2], t[2][2]]]);
     if (t[0] === "∧" && mem(t[1], t[2])) out.push(["∈", t[1][1], ["∩", t[1][2], t[2][2]]]);
-    if (t[0] === "∧" && neg(t[2]) && mem(t[1], t[2][1])) out.push(["∈", t[1][1], ["∖", t[1][2], t[2][1][2]]]);
+    if (t[0] === "∧" && (neg(t[2]) ? mem(t[1], t[2][1]) : t[2][0] === "∉" && mem(t[1], ["∈", ...t[2].slice(1)]))) out.push(["∈", t[1][1], ["∖", t[1][2], (neg(t[2]) ? t[2][1] : t[2])[2]]]);
     if (t[0] === "∀" && t[2][0] === "→" && mem(t[2][1], t[2][2]) && same(t[2][1][1], t[1]) && !vars(t[2][1][2]).has(t[1][1]) && !vars(t[2][2][2]).has(t[1][1])) out.push(["⊆", t[2][1][2], t[2][2][2]]);
     if (t[0] === "S" && (t[1][0] === "0" || (t[1][0] === "#" && t[1][1] < 20))) out.push(["#", t[1][0] === "0" ? 1 : t[1][1] + 1]);
     if (t[0] === "∧" && t[1][0] === "→" && t[2][0] === "→" && same(t[1][1], t[2][2]) && same(t[1][2], t[2][1])) out.push(["↔", t[1][1], t[1][2]]);
@@ -290,6 +291,7 @@
     if (t[0] === "≤" && (t[1][0] === "S" || t[1][0] === "#")) out.push(["<", t[1][0] === "S" ? t[1][1] : unfold(t[1])[1], t[2]]);
     if (t[0] !== "→") return out;
     const [a, b] = [t[1], t[2]];
+    if (isF(b) && a[0] === "∈") out.push(["∉", a[1], a[2]]);
     if (isF(b) && a[0] === "∀" && neg(a[2])) out.push(["∃", a[1], a[2][1]]);
     if (isF(b) && a[0] === "→" && a[2][0] === "→" && isF(a[2][2])) out.push(["∧", a[1], a[2][1]]);
     if (a[0] === "→" && isF(a[2])) out.push(["∨", a[1], b]);
@@ -306,14 +308,14 @@
   /* ---------- text ---------- */
   function show(t) {
     const wrap = (k, ops) => ((ops.includes(k[0]) && !neg(k)) || (QUANT.includes(k[0]) && ops !== "") ? "(" + show(k) + ")" : show(k));
-    if (neg(t)) return "¬" + wrap(t[1], "=≤<∈⊆" + CONNECTIVES);
+    if (neg(t)) return "¬" + wrap(t[1], "=≤<∈∉⊆" + CONNECTIVES);
     const sw = k => (k[0].length === 1 && SETOPS.includes(k[0]) ? "(" + show(k) + ")" : show(k));   // A ∪ (B ∩ C): always bracketed
     switch (t[0]) {
       case "0": return "0";
       case "#": return String(t[1]);
       case "v": case "s": return t[1];
       case "∅": return "∅";
-      case "∈": return show(t[1]) + " ∈ " + show(t[2]);
+      case "∈": case "∉": return show(t[1]) + " " + t[0] + " " + show(t[2]);
       case "⊆": return show(t[1]) + " ⊆ " + show(t[2]);
       case "∪": case "∩": case "∖": return sw(t[1]) + " " + t[0] + " " + sw(t[2]);
       case "S": return "S(" + show(t[1]) + ")";
@@ -390,7 +392,7 @@
     }
     function cmp() {
       const t = sum(), op = s[i];
-      if (op === "∈" || op === "∉") { i++; const m = ["∈", num(t, "∈ on its left"), set(sum(), "∈ on its right")]; return op === "∈" ? m : ["→", m, ["⊥"]]; }
+      if (op === "∈" || op === "∉") { i++; const m = ["∈", num(t, "∈ on its left"), set(sum(), "∈ on its right")]; return op === "∈" ? m : ["∉", m[1], m[2]]; }
       if (op === "⊆") { i++; return ["⊆", set(t, "⊆"), set(sum(), "⊆")]; }
       if (op !== "=" && op !== "≤" && op !== "<") return t;
       i++;
@@ -517,12 +519,14 @@
   }
   /* a held implication A → B (hypothesis id "hN") is a rule too: it takes a block that says A and gives B, about
      these particular numbers and statements (no slots); what it makes depends on the hypothesis (airetho) */
+  /* x ∉ A is used as the implication it is short for, x ∈ A → ⊥ */
+  const asImp = s => (s && s[0] === "∉" ? unfold(s) : s);
   function heldRule(c, id) {
-    const h = /^h(\d+)$/.exec(id || ""), s = h && c.hyps[+h[1]];
+    const h = /^h(\d+)$/.exec(id || ""), s = asImp(h && c.hyps[+h[1]]);
     if (s) return s[0] === "→" ? { id, name: "that fact", premises: [s[1]], concl: s[2], held: +h[1] } : null;
     // a block A → B is one as well (airetho): about the same things, and what it makes depends on what the block does
-    const bk = /^b(\d+)$/.exec(id || ""), blk = bk && c.bench[+bk[1]];
-    return blk && blk.s[0] === "→" ? { id, name: "that block", premises: [blk.s[1]], concl: blk.s[2], held: -1, deps: blk.deps, block: +bk[1] } : null;
+    const bk = /^b(\d+)$/.exec(id || ""), blk = bk && c.bench[+bk[1]], bs = blk && asImp(blk.s);
+    return blk && bs[0] === "→" ? { id, name: "that block", premises: [bs[1]], concl: bs[2], held: -1, deps: blk.deps, block: +bk[1] } : null;
   }
   /* ... as something that rewrites, { l, r, slots, dep, iff }: an equation (numbers) or a biconditional (statements) */
   function equation(game, c, id) {
@@ -570,7 +574,7 @@
   function translate(sub, as, avoid) {
     if (!sub) throw new Error("no such part");
     const to = as ? folds(sub).find(f => f[0] === as) : unfold(sub, avoid);
-    if (!to) throw new Error(as ? "that isn't the definition of " + (as === "#" ? "a numeral" : as === "∈" ? "a membership" : as) : "only ∧, ∨, ↔, ⊤, ∃, ≤, <, ⊆, x ∈ (a ∪, ∩, ∖ or ∅) and numerals unfold");
+    if (!to) throw new Error(as ? "that isn't the definition of " + (as === "#" ? "a numeral" : as === "∈" ? "a membership" : as) : "only ∧, ∨, ↔, ⊤, ∃, ≤, <, ⊆, ∉, x ∈ (a ∪, ∩ or ∖) and numerals unfold");
     return to;
   }
   /* work out what a step does without doing it: returns a function that applies it */
@@ -998,6 +1002,7 @@
     const h = x => holds(x, env, mod);
     if (s[0] === "=" && isSet(s[1])) return setv(s[1], env, mod) === setv(s[2], env, mod);
     if (s[0] === "=") return value(s[1], env, mod) === value(s[2], env, mod);
+    if (s[0] === "∉") return !holds(["∈", s[1], s[2]], env, mod);
     if (s[0] === "∈") { const x = value(s[1], env, mod); if (x > 30n) throw new Error("too big"); return ((setv(s[2], env, mod) >> Number(x)) & 1) === 1; }
     if (s[0] === "⊆") return (setv(s[1], env, mod) & ~setv(s[2], env, mod)) === 0;
     if (s[0] === "≤") return mod ? true : value(s[1], env) <= value(s[2], env);
@@ -1019,7 +1024,7 @@
   }
 
   root.MathcraftLogic = {
-    Z, S, plus, V, eq, same, vars, sorts, look, sortOf, isSet, toSet, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
+    Z, S, plus, V, eq, same, vars, sorts, look, asImp, sortOf, isSet, toSet, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
     start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, fits, paths, value, holds, outOfPlay,
   };
 })(typeof window !== "undefined" ? window : globalThis);

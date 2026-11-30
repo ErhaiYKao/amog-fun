@@ -54,6 +54,7 @@
     ["quant", { id: "spec", name: "Specialise" }],
     ["quant", { id: "witness", name: "Witness" }],
     ["quant", { id: "obtain", name: "Take a witness" }],
+    ["set", thm("enone", "Nothing in the empty set", "x in empty -> false")],
     ["set", thm("ext", "Extensionality", "(forall x. x in A <-> x in B) -> A = B")],
     ["peano", thm("szero", "Zero comes first", "S(a)=0->false")],
     ["peano", thm("sinj", "Successors cancel", "S(a)=S(b)->a=b")],
@@ -462,8 +463,8 @@
     },
 
     /* ---- sets (airetho, #33): elements and sets are the two kinds of thing, an element has no properties but which
-       sets it is in, x ∈ A is the only basic statement, and ⊆, ∪, ∩, ∖, ∅ are definitions that unfold into logic.
-       One axiom, Extensionality. Written for the pin rules directly. ---- */
+       sets it is in, x ∈ A is the only basic statement, and ⊆, ∪, ∩, ∖, ∉ are definitions that unfold into logic.
+       Two axioms: nothing is in ∅ (airetho), and Extensionality. Written for the pin rules directly. ---- */
     {
       id: "sref", world: "set", after: ["qand"], name: "Inside itself", pay: 2, goal: "A subset A", guide: true, pin: true,
       intro: "A new world with two new kinds of thing. Small letters are <b>elements</b> now and capitals are <b>sets</b>, and an element has no properties except which sets it is in: $x \\in A$, \"$x$ is in $A$\", is the only basic statement. Everything else is a definition, starting with $A \\subseteq B$, \"$A$ is inside $B$\", which is short for $\\forall x.\\ x \\in A \\to x \\in B$. Fix reads a $\\subseteq$ as that $\\forall$.",
@@ -483,10 +484,10 @@
       proof: [fix(""), assume("f"), cases("fa", 0)],
     },
     {
-      id: "sempty", world: "set", name: "Nothing is inside everything", pay: 3, goal: "empty subset A", pin: true,
-      intro: "$\\emptyset$ is the empty set: $x \\in \\emptyset$ is short for $\\bot$. So the empty set is inside every set, because there is nothing in it to check.",
-      hint: "Fix and Assume. You hold $x \\in \\emptyset$, which is $\\bot$, and <i>From false, anything</i> takes it.",
-      proof: [fix(""), assume("f"), rule("fa", 0, "lefq", [], { P: "x in A" })],
+      id: "sempty", world: "set", name: "Nothing is inside everything", pay: 3, needs: ["enone"], goal: "empty subset A", pin: true,
+      intro: "$\\emptyset$ is the empty set, and that is an axiom: <b>Nothing in the empty set</b> says $x \\notin \\emptyset$, which is a rule that takes $x \\in \\emptyset$ and gives $\\bot$. So the empty set is inside every set, because there is nothing in it to check.",
+      hint: "Fix and Assume. <i>Nothing in the empty set</i> turns the $x \\in \\emptyset$ you hold into $\\bot$, and <i>From false, anything</i> takes it.",
+      proof: [fix(""), assume("f"), rule("fa", 0, "enone"), rule("fa", 0, "lefq", [], { P: "x in A" })],
     },
     {
       id: "strans", takes: 2, world: "set", name: "⊆ is transitive", pay: 4, goal: "A subset B -> (B subset C -> A subset C)", pin: true,
@@ -514,15 +515,16 @@
     },
     {
       id: "sdm", world: "set", name: "Taking away a union", pay: 5, goal: "A minus (B cup C) = (A minus B) minus C", pin: true,
-      intro: "$x \\in A \\setminus B$ is short for $x \\in A \\land \\lnot(x \\in B)$: what is in $A$ and not in $B$. Taking $B$ and $C$ away together is taking away $B$, then $C$.",
-      hint: "Apply <i>Extensionality</i> and Fix. Unfold the left side of the goal: <i>De Morgan: not or</i> turns $\\lnot(x \\in B \\cup C)$ into $\\lnot(x \\in B) \\land \\lnot(x \\in C)$, and <i>And associates</i> regroups the right side. Then both sides read the same, and <i>If and only if</i> closes it.",
+      intro: "$x \\in A \\setminus B$ is short for $x \\in A \\land x \\notin B$: what is in $A$ and not in $B$. And $x \\notin B$ is short for $\\lnot(x \\in B)$, so a definition can unfold into another one. Taking $B$ and $C$ away together is taking away $B$, then $C$.",
+      hint: "Apply <i>Extensionality</i> and Fix. Unfold the left side of the goal: <i>De Morgan: not or</i> turns $x \\notin B \\cup C$, which is $\\lnot(x \\in B \\cup C)$, into $\\lnot(x \\in B) \\land \\lnot(x \\in C)$, and <i>And associates</i> regroups the right side. Then both sides read the same, and <i>If and only if</i> closes it.",
       proof: [applyR("", "ext"), fix("1"), unfg("1f", [0]), rwg("1f", [0, 1], "idm"), rwg("1f", [1], "iaa"), make("1f", "ir", { P: "x in A & (not (x in B) & not (x in C))" })],
     },
     {
-      id: "snone", world: "set", name: "Only one empty set", pay: 5, goal: "(forall x. not (x in A)) -> A = empty", pin: true,
+      id: "snone", world: "set", name: "Only one empty set", pay: 5, goal: "(forall x. x notin A) -> A = empty", pin: true,
       intro: "A set with nothing in it is $\\emptyset$: there is only one empty set.",
-      hint: "Assume, Apply <i>Extensionality</i>, Fix and <i>split</i>. One way, Specialise what you hold to $x$: $\\lnot(x \\in A)$ is $x \\in A \\to \\bot$, and $\\bot$ is what $x \\in \\emptyset$ says. The other way starts from $x \\in \\emptyset$, which is $\\bot$.",
-      proof: [assume(""), applyR("a", "ext"), fix("a1"), applyR("a1f", "landi"), spec("a1f1", 0, "x"), make("a1f2", "lefq", { P: "x in A" })],
+      hint: "Assume, Apply <i>Extensionality</i>, Fix and <i>split</i>. One way, Specialise what you hold to $x$: $x \\notin A$ is a rule that takes $x \\in A$ and gives $\\bot$, and <i>From false, anything</i> goes on from there. The other way is <i>Nothing in the empty set</i>, then the same.",
+      proof: [assume(""), applyR("a", "ext"), fix("a1"), applyR("a1f", "landi"), assume("a1f1"), spec("a1f1a", 0, "x"), rule("a1f1a", 1, "b0"), rule("a1f1a", 1, "lefq", [], { P: "x in empty" }),
+        assume("a1f2"), rule("a1f2a", 1, "enone"), rule("a1f2a", 1, "lefq", [], { P: "x in A" })],
     },
     {
       id: "santi", takes: 2, world: "set", name: "Inside each other", pay: 5, goal: "A subset B -> (B subset A -> A = B)", pin: true,
@@ -1027,6 +1029,7 @@
     { id: "spec", gate: true, price: 0, after: ["qa"] },
     { id: "witness", gate: true, price: 0, after: ["qex"] },
     { id: "obtain", gate: true, price: 0, after: ["qzs"] },
+    { id: "enone", gate: true, price: 0, after: ["sinl"] },
     { id: "ext", gate: true, price: 0, after: ["strans"] },
     { id: "szero", gate: true, price: 0, after: ["lefq", "zadd"] },
     { id: "sinj", gate: true, price: 0, after: ["sn01"] },

@@ -139,7 +139,7 @@
       root.setProperty("--amog", s.side === "B" ? "var(--g2)" : "var(--g1)");
       if (ctx.waiting) {
         // nobody has a colour yet: show the towers and the three ways to start
-        el.innerHTML = `<div class="hb">${s.stacks.map(st => `<div class="col"><div class="val"></div><div class="tower">${st.map(c => `<span class="tok ${c}"></span>`).join("")}</div></div>`).join("")}</div>
+        el.innerHTML = `<div class="hb">${s.stacks.map(st => `<div class="col"><div class="val">${ctx.math ? frac(value(st)).replace(/\\tfrac\{(\d+)\}\{(\d+)\}/, "$1/$2") : ""}</div><div class="tower">${st.map(c => `<span class="tok ${c}"></span>`).join("")}</div></div>`).join("")}</div>
           <div class="choose"><span class="nk-label">how do you want to start?</span>
             <button class="btn" data-go="B">play blue, move first</button><button class="btn" data-go="R">play red, move first</button><button class="btn" data-go="2">move second, Amog picks his colour</button></div>`;
         el.onclick = e => {
@@ -164,6 +164,13 @@
     math(s) {
       const vs = s.stacks.filter(st => st.length).map(value), V = total(s);
       return `<p>$V = ${vs.map(frac).join(" + ").replace(/\+ -/g, "- ") || "0"} = ${frac(V)}$</p>`;
+    },
+    // on the "how do you want to start?" screen (#36): the value, and which of the three starts wins
+    choiceMath(s) {
+      const V = total(s);
+      const pick = !V ? `<b>move second</b>: whoever moves first from $V = 0$ loses, whichever colour Amog takes.`
+        : `<b>play ${NAME[V > 0 ? "B" : "R"]}, move first</b>: ${NAME[V > 0 ? "B" : "R"]} wins whoever moves. Moving second loses, because Amog would take ${NAME[V > 0 ? "B" : "R"]}.`;
+      return this.math(s) + `<div class="verdict ${V ? "n" : "p"}">$V ${V > 0 ? "&gt;" : V < 0 ? "&lt;" : "="} 0$, so choose ${pick}</div>`;
     },
     // partizan: the outcome depends on the sign of V, not on who is to move (no P/N here)
     verdict(s, who) {

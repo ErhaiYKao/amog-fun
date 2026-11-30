@@ -23,9 +23,9 @@ test("parse and show round-trip", () => {
     "a^b", "a^b·c", "(a·b)^c", "a^(b+c) = a^b·a^c", "(a^b)^c", "a^(b^c)", "S(a)^S(b)"]) assert.equal(L.show(L.parse(s)), s);
   assert.equal(L.show(L.parse("P<->Q")), "P ↔ Q");
   // sets (#33): capitals where a set is wanted are sets, not statements
-  for (const t of ["x ∈ A", "A ⊆ B", "A ∪ B = B ∪ A", "x ∈ (A ∩ B) ∪ C", "x ∈ A ∖ (B ∪ C)", "x ∈ ∅", "¬(x ∈ A)", "(∀x. x ∈ A ↔ x ∈ B) → A = B", "¬(A ⊆ B)"]) assert.equal(L.show(L.parse(t)), t);
+  for (const t of ["x ∈ A", "A ⊆ B", "A ∪ B = B ∪ A", "x ∈ (A ∩ B) ∪ C", "x ∈ A ∖ (B ∪ C)", "x ∈ ∅", "¬(x ∈ A)", "x ∉ A ∪ B", "¬(x ∉ A)", "x ∈ A ∧ x ∉ B", "(∀x. x ∈ A ↔ x ∈ B) → A = B", "¬(A ⊆ B)"]) assert.equal(L.show(L.parse(t)), t);
   assert.equal(L.show(L.parse("x in A cup B and A subset B \\ C")), "x ∈ A ∪ B ∧ A ⊆ B ∖ C");
-  assert.equal(L.show(L.parse("x notin empty")), "¬(x ∈ ∅)");
+  assert.equal(L.show(L.parse("x notin empty")), "x ∉ ∅");
   assert.deepEqual(L.parse("P=Q"), ["=", ["s", "P"], ["s", "Q"]], "= between capitals is between sets");
   for (const bad of ["A ∈ B", "x ∈ y", "x ⊆ A", "S(A)+0 = 0", "A ∪ b", "x ∈ (P→Q)"]) assert.throws(() => L.parse(bad), bad);
   assert.equal(L.show(L.parse("P -> Q iff not Q -> not P")), "(P → Q) ↔ (¬Q → ¬P)", "↔ binds loosest");
@@ -1074,7 +1074,7 @@ test("sets (#33): elements and sets are sorts, ⊆ ∪ ∩ ∖ ∅ are definitio
   // every unfolding and folding of a set statement says the same thing, in every model with three elements
   const envs = [];
   for (let A = 0; A < 8; A++) for (let B = 0; B < 8; B++) for (let C = 0; C < 8; C += 3) for (let x = 0; x < 3; x++) envs.push({ A, B, C, x });
-  const forms = ["x in A cup B", "x in A cap B", "x in A minus B", "x in empty", "A subset B", "x in A | x in B", "x in A & x in B", "x in A & not (x in B)", "forall y. y in A -> y in B",
+  const forms = ["x in A cup B", "x in A cap B", "x in A minus B", "x in empty", "x notin A", "x notin A cup B", "not (x in A cap B)", "x in A & x notin B", "A subset B", "x in A | x in B", "x in A & x in B", "x in A & not (x in B)", "forall y. y in A -> y in B",
     "x in (A cup B) minus C", "x in A & x in B | x in C", "x in A & (x in B & not (x in C))", "not (x in A) & not (x in B)", "forall y. y in A -> y in A cap B"];
   let n = 0;
   for (const f of forms) {
@@ -1105,10 +1105,25 @@ test("sets (#33): elements and sets are sorts, ⊆ ∪ ∩ ∖ ∅ are definitio
   // x ∈ A ∪ B is read as an ∨ by machines and Cases, x ∈ ∅ as ⊥; a plain x ∈ A is no definition
   const h = L.start({ id: "u", goal: "x in A cup empty -> x in A" }, M, Q.PIN);
   L.step(h, { op: "assume", at: "" }); L.step(h, { op: "cases", at: "a", b: 0 });
+  assert.throws(() => L.step(h, { op: "rule", at: "aq", b: 0, m: "lefq", others: [], fill: { P: "x in A" } }), /don't fit/, "x ∈ ∅ is no definition: nothing is in it by an axiom (airetho)");
+  L.step(h, { op: "rule", at: "aq", b: 0, m: "enone" });
   L.step(h, { op: "rule", at: "aq", b: 0, m: "lefq", others: [], fill: { P: "x in A" } });
   L.closeAll(h);
   assert.ok(h.root.done);
   assert.throws(() => L.step(L.start({ id: "v", goal: "x in A -> x in A" }, M), { op: "unfoldg", at: "", path: [0] }), /unfold/);
+  // x ∉ A is ¬(x ∈ A), and unfolds again from there (airetho); a block x ∉ A is a rule, and Assume takes a goal x ∉ A
+  const nn = L.start({ id: "n", goal: "x notin A cup B -> (x in A -> false)" }, M, Q.PIN);
+  L.step(nn, { op: "assume", at: "" });
+  L.step(nn, { op: "unfold", at: "a", b: 0, path: [] });
+  assert.equal(bench(nn, "a")[0], "¬(x ∈ A ∪ B)");
+  L.step(nn, { op: "unfold", at: "a", b: 0, path: [0] });
+  assert.equal(bench(nn, "a")[0], "¬(x ∈ A ∨ x ∈ B)");
+  L.step(nn, { op: "unfold", at: "a", b: 0, path: [0], as: "∈" }); L.step(nn, { op: "unfold", at: "a", b: 0, path: [], as: "∉" });
+  assert.equal(bench(nn, "a")[0], "x ∉ A ∪ B");
+  const r = L.start({ id: "r", goal: "x notin A -> x notin A cap B" }, M, Q.PIN);
+  L.step(r, { op: "assume", at: "" }); L.step(r, { op: "assume", at: "a" }); L.step(r, { op: "cases", at: "aa", b: 1 });
+  L.step(r, { op: "rule", at: "aa", b: 1, m: "b0" });
+  assert.equal(bench(r, "aa").at(-2), "⊥");
   // an equation between sets rewrites sets, never numbers or statements
   const k = L.start({ id: "w", goal: "A = B -> (x in A -> x in B)" }, M, Q.PIN);
   L.step(k, { op: "assume", at: "" }); L.step(k, { op: "assume", at: "a" });
