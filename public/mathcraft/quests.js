@@ -19,7 +19,8 @@
  * (Symmetry and Transitivity as implications between equations, airetho) after Identity, logic (and, or, false,
  * true) after the third implication quest, equivalence (↔ and the laws of logic, proved by rewriting) after Or
  * commutes, quantifiers (∀, ∃ and predicates) after the Double negation ↔ and Zero on the left,
- * multiplication after Associativity, powers after Associativity of ·, each started by getting its
+ * multiplication after Associativity, powers after Associativity of ·, divisibility (a ∣ b, a definition like
+ * ≤) after Times one and Whoever it is, each started by getting its
  * machines. A world only sees machines from the worlds in SEES (logic sees implication, equivalence sees logic,
  * multiplication sees addition, powers see multiplication, the number worlds see equality); bounties and the
  * playground see everything. A world's quests need
@@ -27,7 +28,8 @@
  * the equality quests sit before Zero on the left.
  *
  * Economy: finishing a quest pays `pay` ∎ (tombstones), plus PAR_BONUS if the best proof is no longer than Amog's;
- * BOUNTIES are optional theorems that pay once, each open once the machines its reference proof uses are there. ∎ buys the SHOP: `gate` machines (axioms, Induction, Assume, Modus
+ * BOUNTIES are optional theorems that pay once, each open once the machines its reference proof uses are there; each
+ * has a `home` world, whose quest list it is shown in (airetho), though it may use any finished quest. ∎ buys the SHOP: `gate` machines (axioms, Induction, Assume, Modus
  * ponens; each appears once the quests in its `after` are finished, i.e. when there is a quest it helps with) and
  * convenience upgrades. Nothing is stored as a balance: `balance` derives it from what is done and owned, so it
  * can't be farmed or drift. `canBuy` looks ahead (`alive`) and refuses any purchase after which some quest could no longer be
@@ -54,7 +56,6 @@
     ["quant", { id: "spec", name: "Specialise" }],
     ["quant", { id: "witness", name: "Witness" }],
     ["quant", { id: "obtain", name: "Take a witness" }],
-    ["set", thm("enone", "Nothing in the empty set", "x in empty -> false")],
     ["set", thm("ext", "Extensionality", "(forall x. x in A <-> x in B) -> A = B")],
     ["peano", thm("szero", "Zero comes first", "S(a)=0->false")],
     ["peano", thm("sinj", "Successors cancel", "S(a)=S(b)->a=b")],
@@ -63,8 +64,8 @@
     ["pow", L.machine({ id: "pow0", name: "Power zero", stmt: "a^0=1" })],
     ["pow", L.machine({ id: "powS", name: "Power of a successor", stmt: "a^S(b)=a^b*a" })],
   ].map(([w, m]) => ({ ...m, w }));
-  const WORLDS = [["add", "Addition"], ["prop", "Implication"], ["eq", "Equality"], ["logic", "Logic"], ["iff", "Equivalence"], ["quant", "Quantifiers"], ["set", "Sets"], ["peano", "Successors"], ["ord", "Order"], ["mul", "Multiplication"], ["pow", "Powers"]];
-  const SEES = { add: ["add", "eq"], prop: ["prop"], eq: ["eq", "prop"], logic: ["prop", "logic"], iff: ["prop", "logic", "iff", "eq"], quant: ["prop", "logic", "iff", "add", "eq", "quant"], set: ["prop", "logic", "iff", "quant", "set"], peano: ["add", "eq", "prop", "logic", "iff", "peano"], ord: ["add", "eq", "prop", "logic", "iff", "quant", "peano", "ord"], mul: ["add", "mul", "eq"], pow: ["add", "mul", "eq", "pow"] };
+  const WORLDS = [["add", "Addition"], ["prop", "Implication"], ["eq", "Equality"], ["logic", "Logic"], ["iff", "Equivalence"], ["quant", "Quantifiers"], ["set", "Sets"], ["peano", "Successors"], ["ord", "Order"], ["mul", "Multiplication"], ["pow", "Powers"], ["div", "Divisibility"]];
+  const SEES = { add: ["add", "eq"], prop: ["prop"], eq: ["eq", "prop"], logic: ["prop", "logic"], iff: ["prop", "logic", "iff", "eq"], quant: ["prop", "logic", "iff", "add", "eq", "quant"], set: ["prop", "logic", "iff", "quant", "set"], peano: ["add", "eq", "prop", "logic", "iff", "peano"], ord: ["add", "eq", "prop", "logic", "iff", "quant", "peano", "ord"], mul: ["add", "mul", "eq"], pow: ["add", "mul", "eq", "pow"], div: ["add", "mul", "eq", "pow", "prop", "logic", "iff", "quant", "div"] };
   /* does a quest in `world` see things from world w? (no world = bounties and the playground: everything) */
   const sees = (world, w) => !world || w === "any" || SEES[world].includes(w);
   /* tactics open workshops instead of stating something */
@@ -386,6 +387,30 @@
       proof: [make("", "idn", { P: "P" }), rw("", [0, 0, 1], "idn", "rl")],
     },
     {
+      id: "iotr", world: "iff", name: "Or with true", pay: 3, goal: "P|true<->true",
+      intro: "More simplification laws (airetho). $\\top$ swallows an $\\lor$: once one side is true, so is the whole.",
+      hint: "Apply <i>And: make</i> for the two directions. One way, the goal is $\\top$ in the end: Assume reads it as $\\bot \\to \\bot$. The other way, an <i>Or</i> machine puts $\\top$ into an $\\lor$.",
+      proof: [applyR("", "landi"), assume("1"), assume("1a"), assume("2"), rule("2a", 0, "lre", [], { P: "P" })],
+    },
+    {
+      id: "iafl", world: "iff", name: "And with false", pay: 3, goal: "P&false<->false",
+      intro: "And $\\bot$ swallows an $\\land$.",
+      hint: "Apply <i>And: make</i>. One way, take the $\\land$ apart with Cases. The other way, $\\bot$ gives anything.",
+      proof: [applyR("", "landi"), assume("1"), cases("1a", 0), make("2", "lefq", { P: "P&false" })],
+    },
+    {
+      id: "ioid", world: "iff", name: "Or with itself", pay: 3, goal: "P|P<->P",
+      intro: "Saying the same thing twice with an $\\lor$ says it once.",
+      hint: "Apply <i>And: make</i>. One way, Cases on $P \\lor P$: both cases hold what you need. The other way, <i>Or: from the left</i>.",
+      proof: [applyR("", "landi"), assume("1"), cases("1a", 0), assume("2"), rule("2a", 0, "le", [], { Q: "P" })],
+    },
+    {
+      id: "iaid", world: "iff", name: "And with itself", pay: 3, goal: "P&P<->P",
+      intro: "And the same for $\\land$.",
+      hint: "Apply <i>And: make</i>. One way is Cases. The other way, the goal $P \\land P$ can be worked backwards too.",
+      proof: [applyR("", "landi"), assume("1"), cases("1a", 0), assume("2"), applyR("2a", "landi")],
+    },
+    {
       id: "idist", world: "iff", name: "Distributivity", pay: 6, goal: "P&(Q|R)<->(P&Q)|(P&R)",
       intro: "The law that ties $\\land$ to $\\lor$, and the longest craft in logic.",
       hint: "Apply <i>And: make</i> for the two directions and Assume in each. Left to right: take $P \\land (Q \\lor R)$ apart, then the $\\lor$; in each case make the $\\land$ you can and put it into an $\\lor$ with <i>Or: from the left</i> or <i>from the right</i>. Right to left: take the $\\lor$ apart first, then the $\\land$ in each case.",
@@ -484,7 +509,13 @@
       proof: [fix(""), assume("f"), cases("fa", 0)],
     },
     {
-      id: "sempty", world: "set", name: "Nothing is inside everything", pay: 3, needs: ["enone"], goal: "empty subset A", pin: true,
+      id: "enone", world: "set", name: "Nothing in the empty set", pay: 2, goal: "x in empty -> false", pin: true,
+      intro: "$\\emptyset$ is the set with nothing in it. It is a definition now: $\\emptyset$ is $\\lbrace x \\mid \\bot \\rbrace$, the elements for which false holds, so $x \\in \\emptyset$ is short for $\\bot$. That nothing is in it, which used to be an axiom, is now this theorem.",
+      hint: "Assume. Unfold what you hold.",
+      proof: [assume("")],
+    },
+    {
+      id: "sempty", world: "set", name: "Nothing is inside everything", pay: 3, goal: "empty subset A", pin: true,
       intro: "$\\emptyset$ is the empty set, and that is an axiom: <b>Nothing in the empty set</b> says $x \\notin \\emptyset$, which is a rule that takes $x \\in \\emptyset$ and gives $\\bot$. So the empty set is inside every set, because there is nothing in it to check.",
       hint: "Fix and Assume. <i>Nothing in the empty set</i> turns the $x \\in \\emptyset$ you hold into $\\bot$, and <i>From false, anything</i> takes it.",
       proof: [fix(""), assume("f"), rule("fa", 0, "enone"), rule("fa", 0, "lefq", [], { P: "x in A" })],
@@ -522,8 +553,8 @@
     {
       id: "snone", world: "set", name: "Only one empty set", pay: 5, goal: "(forall x. x notin A) -> A = empty", pin: true,
       intro: "A set with nothing in it is $\\emptyset$: there is only one empty set.",
-      hint: "Assume, Apply <i>Extensionality</i>, Fix and <i>split</i>. One way, Specialise what you hold to $x$: $x \\notin A$ is a rule that takes $x \\in A$ and gives $\\bot$, and <i>From false, anything</i> goes on from there. The other way is <i>Nothing in the empty set</i>, then the same.",
-      proof: [assume(""), applyR("a", "ext"), fix("a1"), applyR("a1f", "landi"), assume("a1f1"), spec("a1f1a", 0, "x"), rule("a1f1a", 1, "b0"), rule("a1f1a", 1, "lefq", [], { P: "x in empty" }),
+      hint: "Assume, Apply <i>Extensionality</i>, Fix and <i>split</i>. One way, Specialise what you hold to $x$: $x \\notin A$ is a rule that takes $x \\in A$ and gives $\\bot$, and $x \\in \\emptyset$ is short for $\\bot$. The other way is <i>Nothing in the empty set</i>, then <i>From false, anything</i>.",
+      proof: [assume(""), applyR("a", "ext"), fix("a1"), applyR("a1f", "landi"), assume("a1f1"), spec("a1f1a", 0, "x"), rule("a1f1a", 1, "b0"),
         assume("a1f2"), rule("a1f2a", 1, "enone"), rule("a1f2a", 1, "lefq", [], { P: "x in A" })],
     },
     {
@@ -531,6 +562,18 @@
       intro: "Two sets inside each other are equal. This is how most equations between sets are proved in practice: one $\\subseteq$ each way.",
       hint: "Assume twice, Apply <i>Extensionality</i>, Fix and <i>split</i>. Each half is one of the assumptions, specialised to $x$.",
       proof: [assume(""), assume("a"), applyR("aa", "ext"), fix("aa1"), applyR("aa1f", "landi"), spec("aa1f1", 0, "x"), spec("aa1f2", 1, "x")],
+    },
+    {
+      id: "scomp", world: "set", name: "Comprehension", pay: 3, goal: "y in {x | P(x)} <-> P(y)", pin: true,
+      intro: "$\\lbrace x \\mid P(x) \\rbrace$ is the set of the elements with $P$ (type <code>{x | …}</code>). It is a definition: $y \\in \\lbrace x \\mid P(x) \\rbrace$ is short for $P(y)$. In set theory that is the axiom of comprehension, and with no limits it is Russell's paradox: $\\lbrace x \\mid x \\notin x \\rbrace$. Here $x \\in x$ can't even be written, because elements and sets are different sorts. That is the way of type theory, and there comprehension is safe. So it is not an axiom but a theorem, and a machine: it rewrites a membership into the statement it stands for.",
+      hint: "Unfolded, the two sides read the same. Which theorem says a statement is equivalent to itself?",
+      proof: [make("", "ir", { P: "y in {x | P(x)}" })],
+    },
+    {
+      id: "sbuild", world: "set", name: "Built from its elements", pay: 3, goal: "{x | x in A} = A", pin: true,
+      intro: "Every set is a set-builder: $A$ is the set of the elements of $A$. Two sets are equal when they have the same elements.",
+      hint: "Apply <i>Extensionality</i> and Fix. Unfolded, the two sides read the same.",
+      proof: [applyR("", "ext"), fix("1"), make("1f", "ir", { P: "x in A" })],
     },
 
     /* ---- successors (airetho): the two Peano axioms that tell numbers apart. Nothing before them can craft 0 ≠ 1. ---- */
@@ -770,6 +813,51 @@
         refl("b", "(a^b)^0"), rw("b", [1], "pow0"), rw("b", [1], "pow0", "rl", { a: "a" }), rw("b", [1, 1], "mul0", "rl", { a: "b" }),
         refl("s", "(a^b)^S(c)"), rw("s", [1], "powS"), rw("s", [1, 0], "h0"), rw("s", [1], "padd", "rl"), rw("s", [1, 1], "mulS", "rl")],
     },
+
+    /* ---- divisibility (#33): a ∣ b is a definition like ≤, ∃c. a·c = b, so Witness and Take a witness work on it.
+       Everything about multiplication is here, and Times one from Powers. ---- */
+    {
+      id: "dself", world: "div", after: ["t1", "qo"], name: "Divides itself", pay: 3, goal: "a divides a", guide: true,
+      intro: "Number theory starts with one definition. $a \\mid b$, \"$a$ divides $b$\", is short for $\\exists c.\\ a \\cdot c = b$: some number times $a$ is $b$. Type it as <code>a divides b</code>. Witness and Take a witness read it as that $\\exists$, just as they do $\\le$.",
+      hint: "Witness: which number times $a$ is $a$?",
+      proof: [witness("", "1"), refl("w", "a*1"), rw("w", [1], "t1")],
+    },
+    {
+      id: "done", world: "div", name: "One divides everything", pay: 3, goal: "1 divides a",
+      intro: "$1$ divides every number.",
+      hint: "Witness $a$. <i>Times one</i> has the $1$ on the other side.",
+      proof: [witness("", "a"), refl("w", "1*a"), rw("w", [1], "mcomm"), rw("w", [1], "t1")],
+    },
+    {
+      id: "dzero", world: "div", name: "Everything divides zero", pay: 3, goal: "a divides 0",
+      intro: "And every number divides $0$.",
+      hint: "Witness $0$.",
+      proof: [witness("", "0"), refl("w", "a*0"), rw("w", [1], "mul0")],
+    },
+    {
+      id: "dzr", world: "div", name: "Zero divides only zero", pay: 4, goal: "0 divides a -> a=0",
+      intro: "Using a $\\mid$ you hold: Take a witness gives the number it speaks of a name.",
+      hint: "Assume and take a witness: you hold $0 \\cdot c = a$. <i>Zero times</i> turns $0 \\cdot c$ into $0$.",
+      proof: [assume(""), obtain("a", 0), refl("ao", "a"), { ...rw("ao", [1], "h1", "rl"), b: 1 }, { ...rw("ao", [1], "mz"), b: 1 }],
+    },
+    {
+      id: "dmul", takes: 1, world: "div", name: "Divides a multiple", pay: 5, goal: "a divides b -> a divides b*c",
+      intro: "If $a$ divides $b$, it divides every multiple of $b$.",
+      hint: "Assume and take a witness: $a \\cdot d = b$. What should $a$ be multiplied by to give $b \\cdot c$? Brackets move with <i>Associativity of ·</i>.",
+      proof: [assume(""), obtain("a", 0), witness("ao", "d*c"), refl("aow", "a*(d*c)"), { ...rw("aow", [1], "massoc", "rl"), b: 1 }, { ...rw("aow", [1, 0], "h1"), b: 1 }],
+    },
+    {
+      id: "dsum", takes: 2, world: "div", name: "Divides a sum", pay: 5, goal: "a divides b -> (a divides c -> a divides b+c)",
+      intro: "If $a$ divides two numbers, it divides their sum.",
+      hint: "Assume twice and take a witness from each. <i>Distributivity</i> splits $a \\cdot (d + e)$.",
+      proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0), witness("aaoo", "d+e"), refl("aaoow", "a*(d+e)"), ...[[[1], "mdist"], [[1, 0], "h2"], [[1, 1], "h3"]].map(([p, m]) => ({ ...rw("aaoow", p, m), b: 2 }))],
+    },
+    {
+      id: "dtrans", takes: 2, world: "div", name: "Divisors chain", pay: 6, goal: "a divides b -> (b divides c -> a divides c)",
+      intro: "Divisibility is transitive, like $\\le$: a divisor of a divisor is a divisor.",
+      hint: "Assume twice and take a witness from each: $a \\cdot d = b$ and $b \\cdot e = c$. Multiply the witnesses.",
+      proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0), witness("aaoo", "d*e"), refl("aaoow", "a*(d*e)"), ...[[[1], "massoc", "rl"], [[1, 0], "h2"], [[1], "h3"]].map(([p, m, d]) => ({ ...rw("aaoow", p, m, d), b: 2 }))],
+    },
   ].map(q => ({ world: "add", ...q }));
 
   /* Stamping (the Block press) turns refl t followed by one rewrite of the right side into one step, which beats
@@ -896,39 +984,47 @@
 
   /* optional theorems that pay once; they use every quest finished so far */
   const BOUNTIES = [
-    { id: "b11", name: "One plus one", goal: "1+1=2", pay: 1,
+    { id: "b11", home: "add", name: "One plus one", goal: "1+1=2", pay: 1,
       proof: [refl("", "1+1"), rw("", [1], "addS"), rw("", [1, 0], "add0")] },
-    { id: "b22", name: "Two plus two", goal: "2+2=4", pay: 2,
+    { id: "b22", home: "add", name: "Two plus two", goal: "2+2=4", pay: 2,
       proof: [refl("", "2+2"), rw("", [1], "addS"), rw("", [1, 0], "addS"), rw("", [1, 0, 0], "add0")] },
-    { id: "bss", name: "Two successors", goal: "S(a)+S(b)=S(S(a+b))", pay: 2,
+    { id: "bss", home: "add", name: "Two successors", goal: "S(a)+S(b)=S(S(a+b))", pay: 2,
       proof: [refl("", "S(a)+S(b)"), rw("", [1], "addS"), rw("", [1, 0], "sadd")] },
-    { id: "bswap", name: "Swap the front", goal: "a+(b+c)=b+(a+c)", pay: 3,
+    { id: "bswap", home: "add", name: "Swap the front", goal: "a+(b+c)=b+(a+c)", pay: 3,
       proof: [refl("", "a+(b+c)"), rw("", [1], "assoc", "rl"), rw("", [1, 0], "comm"), rw("", [1], "assoc")] },
-    { id: "bmid", name: "Middle four", goal: "(a+b)+(c+d)=(a+c)+(b+d)", pay: 5,
+    { id: "bmid", home: "add", name: "Middle four", goal: "(a+b)+(c+d)=(a+c)+(b+d)", pay: 5,
       proof: [refl("", "(a+b)+(c+d)"), rw("", [1], "assoc"), rw("", [1, 1], "assoc", "rl"), rw("", [1, 1, 0], "comm"), rw("", [1, 1], "assoc"), rw("", [1], "assoc", "rl")] },
-    { id: "ln", name: "Triple negation", goal: "(((P->false)->false)->false)->(P->false)", pay: 4, worlds: ["prop"],
+    { id: "ln", home: "prop", name: "Triple negation", goal: "(((P->false)->false)->false)->(P->false)", pay: 4, worlds: ["prop"],
       intro: "$\\lnot\\lnot\\lnot P \\to \\lnot P$, with implication only: no Double negation axiom and nothing from logic.",
       proof: [assume(""), assume("a"), make("aa", "mp", { P: "P", Q: "false" }), rule("aa", 2, "pswap"), mp("aa", 2, 1), mp("aa", 0, 1)] },
-    { id: "bdbl", name: "Doubling", goal: "a*2=a+a", pay: 3,
+    { id: "bdbl", home: "mul", name: "Doubling", goal: "a*2=a+a", pay: 3,
       proof: [refl("", "a*2"), rw("", [1], "mulS"), rw("", [1, 0], "mulS"), rw("", [1, 0, 0], "mul0"), rw("", [1, 0], "zadd")] },
-    { id: "b2x2", name: "Two times two", goal: "2*2=4", pay: 3,
+    { id: "b2x2", home: "mul", name: "Two times two", goal: "2*2=4", pay: 3,
       proof: [refl("", "2*2"), rw("", [1], "mulS"), rw("", [1, 0], "mulS"), rw("", [1, 0, 0], "mul0"), rw("", [1, 0], "zadd"), rw("", [1], "addS"), rw("", [1, 0], "addS"), rw("", [1, 0, 0], "add0")] },
-    { id: "brd", name: "Distributing from the right", goal: "(a+b)*c=a*c+b*c", pay: 3,
+    { id: "brd", home: "mul", name: "Distributing from the right", goal: "(a+b)*c=a*c+b*c", pay: 3,
       proof: [refl("", "(a+b)*c"), rw("", [1], "mcomm"), rw("", [1], "mdist"), rw("", [1, 0], "mcomm"), rw("", [1, 1], "mcomm")] },
-    { id: "bz", name: "Zero to a power", goal: "0^S(a)=0", pay: 2,
+    { id: "bz", home: "pow", name: "Zero to a power", goal: "0^S(a)=0", pay: 2,
       proof: [refl("", "0^S(a)"), rw("", [1], "powS"), rw("", [1], "mul0")] },
-    { id: "bsq", name: "Squaring", goal: "a^2=a*a", pay: 2,
+    { id: "bsq", home: "pow", name: "Squaring", goal: "a^2=a*a", pay: 2,
       proof: [refl("", "a^2"), rw("", [1], "powS"), rw("", [1, 0], "pone")] },
-    { id: "bic", name: "Intersections commute", goal: "A cap B = B cap A", pay: 2,
+    { id: "bic", home: "set", name: "Intersections commute", goal: "A cap B = B cap A", pay: 2,
       proof: [applyR("", "ext"), fix("1"), make("1f", "iac", { P: "x in A", Q: "x in B" })] },
-    { id: "bimp", name: "Implication as or", goal: "(P->Q)<->(not P|Q)", pay: 3,
+    { id: "bimp", home: "iff", name: "Implication as or", goal: "(P->Q)<->(not P|Q)", pay: 3,
       proof: [make("", "ir", { P: "P->Q" }), rw("", [1, 0], "idn", "rl")] },
-    { id: "bcontra", name: "A contradiction is false", goal: "P&not P<->false", pay: 3,
+    { id: "bcontra", home: "iff", name: "A contradiction is false", goal: "P&not P<->false", pay: 3,
       proof: [applyR("", "landi"), assume("1"), cases("1a", 0), mp("1a", 1, 0), make("2", "lefq", { P: "P&not P" })] },
-    { id: "bdist", name: "The other distributivity", goal: "P|(Q&R)<->(P|Q)&(P|R)", pay: 5,
+    { id: "bdist", home: "iff", name: "The other distributivity", goal: "P|(Q&R)<->(P|Q)&(P|R)", pay: 5,
       intro: "$\\lor$ distributes over $\\land$ too. No cases needed: it is <i>Distributivity</i> seen through De Morgan's laws.",
       proof: [make("", "ir", { P: "P|(Q&R)" }), rw("", [1], "idn", "rl"), rw("", [1, 0], "idm"), rw("", [1, 0, 1], "idm2"), rw("", [1, 0], "idist"),
         rw("", [1, 0, 0], "idm", "rl"), rw("", [1, 0, 1], "idm", "rl"), rw("", [1, 0], "idm2", "rl"), rw("", [1], "idn")] },
+    { id: "babs", home: "iff", name: "Absorption", goal: "P&(P|Q)<->P", pay: 3,
+      proof: [applyR("", "landi"), assume("1"), cases("1a", 0), assume("2"), applyR("2a", "landi"), rule("2a2", 0, "le", [], { Q: "Q" })] },
+    { id: "bnil", home: "set", name: "Nothing, built", goal: "{x | false} = empty", pay: 2, pin: true,
+      proof: [applyR("", "ext"), fix("1"), make("1f", "ir", { P: "false" })] },
+    { id: "bdab", home: "div", name: "A divisor of its multiples", goal: "a divides a*b", pay: 2,
+      proof: [witness("", "b"), refl("w", "a*b")] },
+    { id: "bdsq", home: "div", name: "A divisor of its square", goal: "a divides a^2", pay: 3,
+      proof: [witness("", "a"), refl("w", "a^2"), { ...rw("w", [0], "powS"), path: [0] }, { ...rw("w", [0, 0], "pone"), path: [0, 0] }] },
   ].map(b => ({ ...b, bounty: true }));
 
   const EVERY = [...GATES, ...QUESTS.map(L.questMachine)], PIN = { pin: "ih" }, PIN_ALL = { pin: true };
@@ -1029,7 +1125,6 @@
     { id: "spec", gate: true, price: 0, after: ["qa"] },
     { id: "witness", gate: true, price: 0, after: ["qex"] },
     { id: "obtain", gate: true, price: 0, after: ["qzs"] },
-    { id: "enone", gate: true, price: 0, after: ["sinl"] },
     { id: "ext", gate: true, price: 0, after: ["strans"] },
     { id: "szero", gate: true, price: 0, after: ["lefq", "zadd"] },
     { id: "sinj", gate: true, price: 0, after: ["sn01"] },

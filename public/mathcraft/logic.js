@@ -13,6 +13,10 @@
  * just write A → ⊥ as ¬A, as notation (#33), so ¬(P → ¬Q) is how the definition of P ∧ Q reads.
  * Order (#33): ["≤", a, b] between numbers is a definition too, ∃c. a + c = b (c the first letter from c on that a
  * and b don't use). Witness and Take a witness read a ≤ as that ∃; Unfold shows it. ["<", a, b] is S(a) ≤ b.
+ * Divisibility (#33): ["∣", a, b] is a definition the same way, ∃c. a·c = b.
+ * Set-builder (#33): ["{", ["v", "x"], P] is the set of the elements x with P, a binder like ∀. y ∈ {x | P} is a
+ * definition, P with y for x (comprehension; safe here because elements and sets are different sorts), and so is
+ * y ∈ ∅, which is ⊥: ∅ is {x | ⊥}, so that nothing is in it is a theorem, not an axiom (airetho).
  * Definitions (#33): A ∨ B is ¬A → B, A ∧ B is ¬(A → ¬B), ⊤ is ⊥ → ⊥, A ↔ B is (A → B) ∧ (B → A) (`unfold`,
  * `folds`). The engine sees through them one way only: wherever a pattern wants an implication (modus ponens,
  * Assume, Apply, any → in a machine), a ∧ / ∨ / ⊤ / ↔ is read as its definition, and where it wants an ∧ so is a
@@ -110,16 +114,17 @@
   const upper = n => n >= "A" && n <= "Z";
   /* statements (as opposed to numbers) */
   const CONNECTIVES = "→∧∨↔", QUANT = "∀∃", SETOPS = "∪∩∖";
-  const isForm = t => t[0] === "=" || t[0] === "≤" || t[0] === "<" || t[0] === "∈" || t[0] === "∉" || t[0] === "⊆" || CONNECTIVES.includes(t[0]) || QUANT.includes(t[0]) || t[0] === "@" || t[0] === "⊥" || t[0] === "⊤" || (t[0] === "v" && upper(t[1]));
+  const BIND = "∀∃{";                                                   // the binders: the quantifiers, and {x | P}
+  const isForm = t => t[0] === "=" || t[0] === "≤" || t[0] === "<" || t[0] === "∣" || t[0] === "∈" || t[0] === "∉" || t[0] === "⊆" || CONNECTIVES.includes(t[0]) || QUANT.includes(t[0]) || t[0] === "@" || t[0] === "⊥" || t[0] === "⊤" || (t[0] === "v" && upper(t[1]));
   /* sets (#33): a capital letter where a set is wanted, ∅, and A ∪ B, A ∩ B, A ∖ B */
-  const isSet = t => t[0] === "s" || t[0] === "∅" || (t[0].length === 1 && SETOPS.includes(t[0]));
+  const isSet = t => t[0] === "s" || t[0] === "∅" || t[0] === "{" || (t[0].length === 1 && SETOPS.includes(t[0]));
   /* the sort of a term: "n" a number (or, in the sets world, an element), "p" a statement, "s" a set */
   const sortOf = t => (isForm(t) ? "p" : isSet(t) ? "s" : "n");
   /* a capital letter read as a set instead of a statement (null if t is neither a set nor a capital letter) */
   const toSet = t => (isSet(t) ? t : t[0] === "v" && upper(t[1]) ? ["s", t[1]] : null);
   /* the parts of a term, which is what paths count: a quantifier has one (its body, not the variable it binds), a
      predicate P(a, b) has its arguments (not its name) */
-  const off = t => (QUANT.includes(t[0]) || t[0] === "@" ? 2 : 1);
+  const off = t => (BIND.includes(t[0]) || t[0] === "@" ? 2 : 1);
   const kids = t => (isVar(t) || t[0] === "0" || t[0] === "#" || t[0] === "∅" ? [] : t.slice(off(t)));
   const rebuild = (t, f) => [...t.slice(0, off(t)), ...kids(t).map(f)];
   /* ¬A, i.e. A → ⊥ */
@@ -131,7 +136,7 @@
     if (a[0] !== b[0] || a.length !== b.length) return false;
     if (a[0] === "#") return a[1] === b[1];
     if (isVar(a)) { const i = ea.lastIndexOf(a[1]), j = eb.lastIndexOf(b[1]); return i === j && (i >= 0 || a[1] === b[1]); }
-    if (QUANT.includes(a[0])) return same(a[2], b[2], [...ea, a[1][1]], [...eb, b[1][1]]);
+    if (BIND.includes(a[0])) return same(a[2], b[2], [...ea, a[1][1]], [...eb, b[1][1]]);
     if (a[0] === "@" && a[1][1] !== b[1][1]) return false;
     for (let i = off(a); i < a.length; i++) if (!same(a[i], b[i], ea, eb)) return false;
     return true;
@@ -139,7 +144,7 @@
   /* the free variables of a term: letters for numbers, capitals for statements and for predicates (P in P(a)) */
   function vars(t, out = new Set(), bound = []) {
     if (isVar(t)) { if (!bound.includes(t[1])) out.add(t[1]); }
-    else if (QUANT.includes(t[0])) vars(t[2], out, [...bound, t[1][1]]);
+    else if (BIND.includes(t[0])) vars(t[2], out, [...bound, t[1][1]]);
     else { if (t[0] === "@") out.add(t[1][1]); for (const k of kids(t)) vars(k, out, bound); }
     return out;
   }
@@ -147,7 +152,7 @@
   function sorts(t, out = {}, bound = []) {
     if (t[0] === "v") { if (!bound.includes(t[1])) out[t[1]] = upper(t[1]) ? "p" : "n"; }
     else if (t[0] === "s") out[t[1]] = "s";
-    else if (QUANT.includes(t[0])) sorts(t[2], out, [...bound, t[1][1]]);
+    else if (BIND.includes(t[0])) sorts(t[2], out, [...bound, t[1][1]]);
     else { if (t[0] === "@") out[t[1][1]] = "pred"; for (const k of kids(t)) sorts(k, out, bound); }
     return out;
   }
@@ -164,7 +169,7 @@
   /* the variables bound around the part at path (by the quantifiers on the way down to it) */
   function boundAt(t, path) {
     const out = [];
-    for (const i of path) { if (QUANT.includes(t[0])) out.push(t[1][1]); t = kids(t)[i]; if (!t) break; }
+    for (const i of path) { if (BIND.includes(t[0])) out.push(t[1][1]); t = kids(t)[i]; if (!t) break; }
     return out;
   }
   function put(t, path, sub) {
@@ -180,7 +185,7 @@
   function subst(t, b) {
     if (isVar(t)) return own(b, t[1]) && !b[t[1]].lam ? b[t[1]] : t;
     if (t[0] === "0" || t[0] === "#") return t;
-    if (QUANT.includes(t[0])) {
+    if (BIND.includes(t[0])) {
       const x = t[1][1], inner = {}, incoming = new Set();
       for (const k of vars(t[2])) if (k !== x && own(b, k)) { inner[k] = b[k]; vars(b[k].lam ? b[k].body : b[k], incoming, b[k].lam || []); }
       if (!Object.keys(inner).length) return t;
@@ -240,22 +245,26 @@
     }
     if (pat[0] !== t[0] || pat.length !== t.length) return null;
     if (pat[0] === "#") return pat[1] === t[1] ? b : null;
-    if (QUANT.includes(pat[0])) return match(pat[2], t[2], b, slots, [...ep, pat[1][1]], [...et, t[1][1]]);
+    if (BIND.includes(pat[0])) return match(pat[2], t[2], b, slots, [...ep, pat[1][1]], [...et, t[1][1]]);
     for (let i = 1; i < pat.length && b; i++) b = match(pat[i], t[i], b, slots, ep, et);
     return b;
   }
 
   /* ---------- definitions ---------- */
-  const DEFS = "∧∨⊤↔∃≤<⊆∉", F = ["⊥"], isF = t => t[0] === "⊥";
-  /* x ∈ A is a definition only when A is built from other sets: x ∈ A ∪ B is x ∈ A ∨ x ∈ B, and so on. x ∈ ∅ is not
-     one: that nothing is in ∅ is an axiom (airetho) */
-  const isDef = t => DEFS.includes(t[0]) || (t[0] === "∈" && SETOPS.includes(t[2][0]));
+  const DEFS = "∧∨⊤↔∃≤<⊆∉∣", F = ["⊥"], isF = t => t[0] === "⊥";
+  /* x ∈ A is a definition only when A is not a plain set letter: x ∈ A ∪ B is x ∈ A ∨ x ∈ B, and so on; x ∈ {y | P}
+     is P about x, and x ∈ ∅ is ⊥ (∅ is {y | ⊥}) */
+  const isDef = t => DEFS.includes(t[0]) || (t[0] === "∈" && (SETOPS.includes(t[2][0]) || t[2][0] === "{" || t[2][0] === "∅"));
+  /* a bound letter for an unfolded ≤ or ∣: the first from c on that neither side uses, nor anything in `avoid` */
+  const boundFor = (t, avoid) => { const taken = new Set([...vars(t[1]), ...vars(t[2]), ...(avoid || [])]); return [..."cdefghijklmnopqrstuvwxyzab"].find(l => !taken.has(l)) || "c'"; };
   function unfold(t, avoid) {
     if (t[0] === "∈") {                                                   // membership of a union, intersection, difference
       const [x, A] = [t[1], t[2]], m = Y => ["∈", x, Y];
       if (A[0] === "∪") return ["∨", m(A[1]), m(A[2])];
       if (A[0] === "∩") return ["∧", m(A[1]), m(A[2])];
       if (A[0] === "∖") return ["∧", m(A[1]), ["∉", x, A[2]]];
+      if (A[0] === "{") return subst(A[2], { [A[1][1]]: x });           // comprehension: x ∈ {y | P} is P about x
+      if (A[0] === "∅") return F;                                         // ∅ is {y | ⊥}
       return null;
     }
     if (t[0] === "∉") return ["→", ["∈", t[1], t[2]], F];              // x ∉ A is ¬(x ∈ A), which may unfold further (airetho)
@@ -264,6 +273,7 @@
       return ["∀", V(x), ["→", ["∈", V(x), t[1]], ["∈", V(x), t[2]]]];
     }
     if (t[0] === "<") return ["≤", S(t[1]), t[2]];                        // a < b: the next number after a is still at most b
+    if (t[0] === "∣") { const x = boundFor(t, avoid); return ["∃", V(x), eq(["*", t[1], V(x)], t[2])]; }   // a ∣ b: a times something is b
     if (t[0] === "≤") {                                                   // a ≤ b: some number added to a gives b
       // the bound letter: none that either side uses, nor (avoid) any the workshop already speaks about (airetho)
       const taken = new Set([...vars(t[1]), ...vars(t[2]), ...(avoid || [])]), x = [..."cdefghijklmnopqrstuvwxyzab"].find(l => !taken.has(l)) || "c'";
@@ -288,6 +298,7 @@
     if (t[0] === "S" && (t[1][0] === "0" || (t[1][0] === "#" && t[1][1] < 20))) out.push(["#", t[1][0] === "0" ? 1 : t[1][1] + 1]);
     if (t[0] === "∧" && t[1][0] === "→" && t[2][0] === "→" && same(t[1][1], t[2][2]) && same(t[1][2], t[2][1])) out.push(["↔", t[1][1], t[1][2]]);
     if (t[0] === "∃" && t[2][0] === "=" && t[2][1][0] === "+" && same(t[2][1][2], t[1]) && !vars(t[2][1][1]).has(t[1][1]) && !vars(t[2][2]).has(t[1][1])) out.push(["≤", t[2][1][1], t[2][2]]);
+    if (t[0] === "∃" && t[2][0] === "=" && t[2][1][0] === "*" && same(t[2][1][2], t[1]) && !vars(t[2][1][1]).has(t[1][1]) && !vars(t[2][2]).has(t[1][1])) out.push(["∣", t[2][1][1], t[2][2]]);
     if (t[0] === "≤" && (t[1][0] === "S" || t[1][0] === "#")) out.push(["<", t[1][0] === "S" ? t[1][1] : unfold(t[1])[1], t[2]]);
     if (t[0] !== "→") return out;
     const [a, b] = [t[1], t[2]];
@@ -325,6 +336,8 @@
       case "=": return show(t[1]) + " = " + show(t[2]);
       case "≤": return show(t[1]) + " ≤ " + show(t[2]);
       case "<": return show(t[1]) + " < " + show(t[2]);
+      case "∣": return show(t[1]) + " ∣ " + show(t[2]);
+      case "{": return "{" + t[1][1] + " | " + show(t[2]) + "}";
       case "→": return wrap(t[1], "→↔") + " → " + wrap(t[2], "→↔");
       case "↔": return wrap(t[1], "→↔") + " ↔ " + wrap(t[2], "→↔");
       case "∧": return wrap(t[1], CONNECTIVES) + " ∧ " + wrap(t[2], CONNECTIVES);
@@ -336,7 +349,7 @@
     throw new Error("bad term");
   }
   function parse(src) {
-    const s = String(src).replace(/\bnotin\b/gi, "∉").replace(/\bin\b/gi, "∈").replace(/\b(subseteq|subset|sub)\b/gi, "⊆").replace(/⊂/g, "⊆").replace(/\b(union|cup)\b/gi, "∪").replace(/\b(intersect|inter|cap)\b/gi, "∩").replace(/\b(setminus|minus)\b/gi, "∖").replace(/\b(emptyset|empty)\b/gi, "∅").replace(/\b(forall|all|every)\b/gi, "∀").replace(/\b(exists|some)\b/gi, "∃").replace(/<->|<=>|⇔|\biff\b/gi, "↔").replace(/<=|=</g, "≤").replace(/\band\b/gi, "∧").replace(/\bor\b/gi, "∨").replace(/\bnot\b/gi, "¬").replace(/\bfalse\b/gi, "⊥").replace(/\btrue\b/gi, "⊤")
+    const s = String(src).replace(/\b(divides|dvd)\b/gi, "∣").replace(/\bnotin\b/gi, "∉").replace(/\bin\b/gi, "∈").replace(/\b(subseteq|subset|sub)\b/gi, "⊆").replace(/⊂/g, "⊆").replace(/\b(union|cup)\b/gi, "∪").replace(/\b(intersect|inter|cap)\b/gi, "∩").replace(/\b(setminus|minus)\b/gi, "∖").replace(/\b(emptyset|empty)\b/gi, "∅").replace(/\b(forall|all|every)\b/gi, "∀").replace(/\b(exists|some)\b/gi, "∃").replace(/<->|<=>|⇔|\biff\b/gi, "↔").replace(/<=|=</g, "≤").replace(/\band\b/gi, "∧").replace(/\bor\b/gi, "∨").replace(/\bnot\b/gi, "¬").replace(/\bfalse\b/gi, "⊥").replace(/\btrue\b/gi, "⊤")
       .replace(/\s+/g, "").replace(/->|⇒|=>/g, "→").replace(/[·×]/g, "*").replace(/&+|\/\\/g, "∧").replace(/\|+|\\\//g, "∨").replace(/\\/g, "∖").replace(/[~!]/g, "¬");
     let i = 0;
     const fail = msg => { throw new Error(msg); };
@@ -360,6 +373,19 @@
       }
       if (c === "⊥" || c === "⊤") { i++; return [c]; }
       if (c === "∅") { i++; return ["∅"]; }
+      if (c === "{") {                                                    // set-builder: {x | P} (the | arrives here as ∨)
+        i++;
+        const x = s[i];
+        if (!x || !/[a-z]/.test(x)) fail("write a set as {x | …}, with a small letter");
+        i++;
+        if (s[i] !== "∨" && s[i] !== ":") fail("write a set as {x | …}");
+        i++;
+        const e = iff();
+        if (!isForm(e)) fail("{" + x + " | …} needs a statement about " + x);
+        if (s[i] !== "}") fail("missing }");
+        i++;
+        return ["{", V(x), e];
+      }
       if (c === "¬") { i++; const e = atom(); if (!isForm(e)) fail("not takes a statement"); return ["→", e, ["⊥"]]; }
       if (c === "∀" || c === "∃") {                                       // ∀a. … : everything to the right, up to a closing bracket
         i++;
@@ -394,7 +420,7 @@
       const t = sum(), op = s[i];
       if (op === "∈" || op === "∉") { i++; const m = ["∈", num(t, "∈ on its left"), set(sum(), "∈ on its right")]; return op === "∈" ? m : ["∉", m[1], m[2]]; }
       if (op === "⊆") { i++; return ["⊆", set(t, "⊆"), set(sum(), "⊆")]; }
-      if (op !== "=" && op !== "≤" && op !== "<") return t;
+      if (op !== "=" && op !== "≤" && op !== "<" && op !== "∣") return t;
       i++;
       const r = sum();
       if (op === "=" && (toSet(t) || toSet(r)) && !(isVar(t) && !upper(t[1])) && !(isVar(r) && !upper(r[1]))) return ["=", set(t, "="), set(r, "=")];   // A = B between sets
@@ -561,7 +587,7 @@
     for (const t of [...c.hyps, c.goal, ...c.bench.map(b => b.s)]) vars(t, out);
     return out;
   }
-  const asExists = s => { while (s[0] === "≤" || s[0] === "<") s = unfold(s); return s; };
+  const asExists = s => { while (s[0] === "≤" || s[0] === "<" || s[0] === "∣") s = unfold(s); return s; };
   const asForall = (s, avoid) => (s[0] === "⊆" ? unfold(s, avoid) : s);
   /* a term as the connective it is read as: x ∈ A ∪ B as an ∨, x ∈ A ∩ B as an ∧, A ⊆ B as a ∀ (the page's goal
      buttons and Cases look through these, as Fix and Specialise do) */
@@ -574,7 +600,7 @@
   function translate(sub, as, avoid) {
     if (!sub) throw new Error("no such part");
     const to = as ? folds(sub).find(f => f[0] === as) : unfold(sub, avoid);
-    if (!to) throw new Error(as ? "that isn't the definition of " + (as === "#" ? "a numeral" : as === "∈" ? "a membership" : as) : "only ∧, ∨, ↔, ⊤, ∃, ≤, <, ⊆, ∉, x ∈ (a ∪, ∩ or ∖) and numerals unfold");
+    if (!to) throw new Error(as ? "that isn't the definition of " + (as === "#" ? "a numeral" : as === "∈" ? "a membership" : as) : "only ∧, ∨, ↔, ⊤, ∃, ≤, <, ∣, ⊆, ∉, x ∈ (a ∪, ∩, ∖, ∅ or {y | …}) and numerals unfold");
     return to;
   }
   /* work out what a step does without doing it: returns a function that applies it */
@@ -759,7 +785,7 @@
         if (!have("witness")) throw new Error("you don't have the Witness machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         const ex = asExists(c.goal);                                        // a ≤ b and a < b are read as their ∃
-        if (ex[0] !== "∃") throw new Error("Witness needs a goal of the form ∃a. … (or a ≤ b)");
+        if (ex[0] !== "∃") throw new Error("Witness needs a goal of the form ∃a. … (or a ≤ b, a ∣ b)");
         const goal = subst(ex[2], { [ex[1][1]]: supplied(game, ex[1][1], st.t) });
         return () => { c.kids = { kind: "witness", list: [["w", child(goal, c.hyps, carry(c.bench))]] }; };
       }
@@ -767,7 +793,7 @@
         if (!have("obtain")) throw new Error("you don't have the Take a witness machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         const b = block(st.b), ex = asExists(b.s);                           // a ≤ b and a < b are read as their ∃
-        if (ex[0] !== "∃") throw new Error("Take a witness takes a block of the form ∃a. … (or a ≤ b)");
+        if (ex[0] !== "∃") throw new Error("Take a witness takes a block of the form ∃a. … (or a ≤ b, a ∣ b)");
         const v = st.v || newName(c, ex[1][1]);
         // the witness is a number nothing else is known about: a letter this workshop doesn't speak about
         if (!/^[a-z]$/.test(v) || spoken(c).has(v)) throw new Error("the witness needs a letter that is new here");
@@ -995,6 +1021,12 @@
       case "∪": return setv(t[1], env, mod) | setv(t[2], env, mod);
       case "∩": return setv(t[1], env, mod) & setv(t[2], env, mod);
       case "∖": return setv(t[1], env, mod) & ~setv(t[2], env, mod);
+      case "{": {                                                         // the elements of the model where P holds
+        if (!mod) throw new Error("a set needs a finite model");
+        let m = 0;
+        for (let k = 0; k < mod; k++) if (holds(t[2], { ...env, [t[1][1]]: k }, mod)) m |= 1 << k;
+        return m;
+      }
     }
     throw new Error("not a set");
   }
@@ -1007,6 +1039,12 @@
     if (s[0] === "⊆") return (setv(s[1], env, mod) & ~setv(s[2], env, mod)) === 0;
     if (s[0] === "≤") return mod ? true : value(s[1], env) <= value(s[2], env);
     if (s[0] === "<") return mod ? true : value(s[1], env) < value(s[2], env);   // modulo, some number always closes the gap
+    if (s[0] === "∣") {                                                   // some c with a·c = b: in ℕ by remainders, modulo by trying them all
+      const a = value(s[1], env, mod), b = value(s[2], env, mod);
+      if (!mod) return a === 0n ? b === 0n : b % a === 0n;
+      for (let k = 0n; k < BigInt(mod); k++) if ((a * k) % BigInt(mod) === b) return true;
+      return false;
+    }
     if (s[0] === "→") return !h(s[1]) || h(s[2]);
     if (s[0] === "∧") return h(s[1]) && h(s[2]);
     if (s[0] === "∨") return h(s[1]) || h(s[2]);

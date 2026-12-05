@@ -369,7 +369,7 @@ test("the goal can be scanned, translated and rewritten", () => {
   assert.equal(L.show(g.root.goal), "(¬P → Q) → (¬Q → P)");
   L.step(g, { op: "unfoldg", at: "", path: [0], as: "∨" });
   assert.equal(L.show(g.root.goal), "P ∨ Q → (¬Q → P)");
-  assert.throws(() => L.step(g, { op: "unfoldg", at: "", path: [0, 0] }), /only ∧, ∨, ↔, ⊤, ∃, ≤, <, ⊆, .* and numerals unfold/);
+  assert.throws(() => L.step(g, { op: "unfoldg", at: "", path: [0, 0] }), /only ∧, ∨, ↔, ⊤, ∃, ≤, <, ∣, ⊆, .* and numerals unfold/);
   assert.equal(L.count(g.steps), 0);
   const r = L.start(Q.QUESTS[idx("comm")], everything());
   assert.ok(L.options(r, "", "g", [1]).some(x => x.step.op === "rwg" && x.step.m === "comm"), "rewrites on a part of the goal");
@@ -663,6 +663,63 @@ test("the four quantifier tactics, and what they refuse", () => {
   assert.throws(() => L.holds(L.parse("forall a. a=a"), {}), /finite model/);
 });
 
+test("divisibility: a ∣ b is ∃c. a·c = b, read by Witness and Take a witness, true to ℕ and to the integers mod 5", () => {
+  const P = L.parse, show = L.show;
+  assert.equal(show(P("a divides b*c")), "a ∣ b·c");
+  assert.equal(show(L.unfold(P("a divides b"))), "∃c. a·c = b");
+  assert.equal(show(L.unfold(P("c divides a"))), "∃d. c·d = a", "the bound letter is one neither side uses");
+  for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) assert.equal(L.holds(L.unfold(P("a divides b")), { a, b }, 5), L.holds(P("a divides b"), { a, b }, 5), "the definition is true to the model");
+  assert.deepEqual(L.folds(P("exists d. a*d=b")).map(show), ["a ∣ b"]);
+  assert.deepEqual(L.folds(P("exists d. a*d=d")), [], "not when the letter is on both sides");
+  for (let a = 0; a < 7; a++) for (let b = 0; b < 13; b++) {
+    let some = false;
+    for (let c = 0; c <= b; c++) if (a * c === b) some = true;
+    assert.equal(L.holds(P("a divides b"), { a, b }), some, a + " ∣ " + b);
+    let m5 = false;
+    for (let c = 0; c < 5; c++) if ((a * c) % 5 === b % 5) m5 = true;
+    assert.equal(L.holds(P("a divides b"), { a, b }, 5), m5);
+  }
+  const all = everything(), g = L.start({ goal: "a divides b -> a divides b*b" }, all, Q.PIN);
+  L.step(g, { op: "assume", at: "" });
+  L.step(g, { op: "obtain", at: "a", b: 0 });
+  assert.deepEqual(bench(g, "ao").slice(-1), ["a·c = b"]);
+  L.step(g, { op: "witness", at: "ao", t: "c*b" });
+  assert.equal(show(L.ctxAt(g, "aow").goal), "a·(c·b) = b·b");
+  assert.throws(() => L.step(L.start({ goal: "a divides b" }, all, Q.PIN), { op: "witness", at: "", t: "z" }), /nothing called z/);
+});
+
+test("set-builder: {x | P} is a binder, y ∈ {x | P} is P about y, and ∅ is {x | ⊥}", () => {
+  const P = L.parse, show = L.show;
+  for (const t of ["{x | x ∈ A}", "y ∈ {x | x ∈ A ∧ P(x)}", "{x | x ∈ A ∨ x ∈ B} = A ∪ B", "y ∈ {x | ∀z. R(x, z)}"]) assert.equal(show(P(t)), t);
+  assert.equal(show(P("{x | x in A | x in B}")), "{x | x ∈ A ∨ x ∈ B}", "the first bar is the set's, the next is or");
+  assert.throws(() => P("{x | 0}"), /statement/);
+  assert.throws(() => P("{A | x in A}"), /small letter/);
+  assert.equal(L.sortOf(P("{x | x in A}")), "s");
+  assert.ok(L.same(P("{x | x in A}"), P("{y | y in A}")));
+  assert.equal(show(L.unfold(P("y in {x | x in A & R(x, y)}"))), "y ∈ A ∧ R(y, y)");
+  assert.equal(show(L.subst(P("{x | R(x, y)}"), { y: P("x") })), "{a | R(a, x)}", "never captures");
+  assert.deepEqual([...L.vars(P("y in {x | x in A}"))].sort(), ["A", "y"]);
+  // the definition is true to the model: every membership of a set-builder agrees with its unfolding, mod 3
+  const goals = ["y in {x | x in A & x in B}", "y in {x | x notin A}", "y in {x | false}", "y in {x | x in A -> x in B}", "y in empty"];
+  for (const t of goals) for (let A = 0; A < 8; A++) for (let B = 0; B < 8; B++) for (let y = 0; y < 3; y++) {
+    const env = { A, B, y };
+    assert.equal(L.holds(P(t), env, 3), L.holds(L.unfold(P(t)), env, 3), t);
+  }
+  assert.ok(L.holds(P("{x | x in A} = A"), { A: 5 }, 3) && L.holds(P("{x | false} = empty"), {}, 3));
+});
+
+test("every bounty lives in a world (airetho), and a world it can use", () => {
+  const ids = Q.WORLDS.map(w => w[0]);
+  for (const b of Q.BOUNTIES) assert.ok(ids.includes(b.home), b.id + " has a home");
+  // what a bounty needs is in its world or in a world that one builds on, so it shows where it can be solved
+  for (const b of Q.BOUNTIES) for (const id of b.tools) {
+    const q = Q.QUESTS.find(x => x.id === id), w = q ? q.world : Q.gate(id).w;
+    assert.ok(w === "any" || Q.sees(b.home, w), `${b.id} (in ${b.home}) uses ${id} from ${w}`);
+  }
+  assert.ok(!Q.GATES.some(g => g.id === "enone"), "nothing in ∅ is a theorem now, not an axiom");
+  assert.equal(Q.par(Q.QUESTS[idx("enone")]), 1);
+});
+
 test("a world only sees the machines of the worlds it builds on", () => {
   const all = allDone(Q.QUESTS.length), ids = id => Q.machinesFor(idx(id), all).map(m => m.id);
   assert.ok(ids("massoc").includes("comm") && ids("massoc").includes("mul0") && !ids("massoc").includes("assume") && !ids("massoc").includes("pid"));
@@ -830,7 +887,12 @@ test("random play only ever makes true statements", () => {
     [{ id: "strap2", world: "set", trap: true, goal: "x in A cup B -> x in A" }, setM],
     [{ id: "strap3", world: "set", trap: true, goal: "x in A -> A subset B cup A minus B" }, setM],
     [{ id: "strap4", world: "set", trap: true, goal: "x in A -> forall x. x in A" }, setM],
-    [{ id: "strap5", world: "set", trap: true, goal: "A subset B -> A = B" }, setM]];
+    [{ id: "strap5", world: "set", trap: true, goal: "A subset B -> A = B" }, setM],
+    [{ id: "smix4", world: "set", goal: "(y in {x | x in A & x notin B}) -> ({x | x in A} subset C -> y in C cup empty)" }, setM],
+    [{ id: "strap6", world: "set", trap: true, goal: "y in {x | x in A | x in B} -> y in A" }, setM],
+    [{ id: "dmix", world: "ord", goal: "a divides b -> (b divides c -> (a divides c*d | a*b divides 0))" }, everything()],
+    [{ id: "dtrap1", world: "ord", trap: true, goal: "a divides b -> b divides a" }, everything()],
+    [{ id: "dtrap2", world: "ord", trap: true, goal: "a divides b+c -> a divides b" }, everything()]];
   for (const [q, machines] of items) {
     const mod = q.world === "quant" ? 5 : q.world === "set" ? 3 : undefined, pr = L.preds(L.term(q.goal));
     const letters = [...L.vars(L.term(q.goal))].filter(n => !L.upper(n)).concat(["a", "b", "x"]);
@@ -1102,12 +1164,11 @@ test("sets (#33): elements and sets are sorts, ⊆ ∪ ∩ ∖ ∅ are definitio
   assert.equal(L.show(L.ctxAt(g, "aaf").goal), "x ∈ A → x ∈ C");
   L.step(g, { op: "spec", at: "aaf", b: 0, t: "x" });
   assert.equal(bench(g, "aaf")[0], "x ∈ A → x ∈ B");
-  // x ∈ A ∪ B is read as an ∨ by machines and Cases, x ∈ ∅ as ⊥; a plain x ∈ A is no definition
+  // x ∈ A ∪ B is read as an ∨ by machines and Cases, x ∈ ∅ as ⊥ (∅ is {y | ⊥}, airetho); a plain x ∈ A is no definition
   const h = L.start({ id: "u", goal: "x in A cup empty -> x in A" }, M, Q.PIN);
   L.step(h, { op: "assume", at: "" }); L.step(h, { op: "cases", at: "a", b: 0 });
-  assert.throws(() => L.step(h, { op: "rule", at: "aq", b: 0, m: "lefq", others: [], fill: { P: "x in A" } }), /don't fit/, "x ∈ ∅ is no definition: nothing is in it by an axiom (airetho)");
-  L.step(h, { op: "rule", at: "aq", b: 0, m: "enone" });
   L.step(h, { op: "rule", at: "aq", b: 0, m: "lefq", others: [], fill: { P: "x in A" } });
+  assert.equal(L.show(L.unfold(L.parse("x in empty"))), "⊥");
   L.closeAll(h);
   assert.ok(h.root.done);
   assert.throws(() => L.step(L.start({ id: "v", goal: "x in A -> x in A" }, M), { op: "unfoldg", at: "", path: [0] }), /unfold/);

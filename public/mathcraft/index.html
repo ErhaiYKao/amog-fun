@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=26"></script>
-<script src="/mathcraft/quests.js?v=26"></script>
+<script src="/mathcraft/logic.js?v=27"></script>
+<script src="/mathcraft/quests.js?v=27"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -57,6 +57,7 @@
   .quests .chips button.done { color: var(--g3); }
   .quests .chips button.own { border-style: dashed; }
   .quests .chips button.bounty { border-color: #f5c04a55; }
+  .quests .chips .bnote { align-self: center; margin: 0 2px 0 8px; color: #f5c04a; }
   .quests .chips button.on { border-color: var(--g1); color: var(--ink); }
   .quests .chips button:disabled { opacity: .35; cursor: default; }
   .quests .chips button.g-long { color: #e0a070; }
@@ -282,7 +283,7 @@
     ["undo", () => game.steps.length >= 4 && !game.root.done, "<b>undo</b> takes back one step at a time (so does Ctrl or ⌘ + Z) and <b>redo</b> puts it back (⇧ as well), and ✕ on a block throws it away for free."],
     ["shop", () => "zz" in save.done && !Q.SHOP.some(x => !x.gate && up(x.id)), `∎ also buys conveniences. See <a href="#store">Upgrades</a> at the bottom of the page: Autofill types for you, and the Scanner lists every machine that fits a part you tap.`],
     ["worlds", () => "zz" in save.done && !("pid" in save.done), "the quest list at the top has more than one world. Implication is open next to Addition: switch whenever you like. Each world needs machines of its own."],
-    ["bounty", () => Q.BOUNTIES.some(b => !finished(b) && openB(b)), "a <b>bounty</b> has opened at the end of the quest list. Bounties are optional theorems that pay ∎ once."],
+    ["bounty", () => Q.BOUNTIES.some(b => !finished(b) && openB(b)), "a <b>bounty</b> has opened: it is listed after the quests of its world, marked with ∎. Bounties are optional theorems that pay ∎ once."],
     ["dragm", () => "refl0" in save.done && L.ctxAt(game, where).bench.length > 0 && !game.root.done, "you can drag a machine from the floor onto the part of a block it should change. It runs there, whichever way round fits."],
     ["drag", () => has("mp") && L.ctxAt(game, where).bench.length > 1, "with Modus ponens you can also drag a block by its ⠿ handle onto another block, or into a machine, instead of opening the machine."],
     ["pinme", () => game.pin && !game.root.done && (c => !c.kids && !c.done && c.hyps.some(h => !c.bench.some(b => L.same(b.s, h))))(L.ctxAt(game, where)), "something this workshop held has been used up. <b>undo</b> brings it back, and ⚲ on a block pins it: a pinned block is never used up, so pin first when you need a block twice."],
@@ -348,6 +349,10 @@
       if ("zadd" in s.done) s.owned.push("addS", "induct");
     }
     if (s.owned.includes("mp") && !("mp" in s.done)) s.done.mp = 1;             // Modus ponens was bought; now it is a one-step quest (#33): keep it
+    if (!s.empty0) {                                                             // so was Nothing in the empty set, an axiom given out after Out of an intersection:
+      if ("sinl" in s.done && !("enone" in s.done)) s.done.enone = 1;           // now ∅ is {x | ⊥} and it is a quest. Once, for saves from before (#33)
+      s.empty0 = 1;
+    }
     if (!s.pin) s.pin = {};
     if (!s.pinB) s.pinB = {};
     if (!s.best || typeof s.best !== "object") s.best = {};                     // the steps of each best proof, to look through
@@ -395,7 +400,8 @@
   const has = id => !!game && game.machines.some(m => m.id === id);
   const canApply = () => has("apply");
   /* a workshop about sets (#33): small letters are elements there, not numbers */
-  const setWorld = () => !!game && Object.values(game.sorts || {}).includes("s");
+  // small letters are elements wherever sets are about, also in a goal with no set letter in it ({x | P(x)}, ∅)
+  const setWorld = () => !!game && (Object.values(game.sorts || {}).includes("s") || (!!item && (item.world === "set" || item.home === "set" || /[∅{]/.test(L.show(L.term(item.goal))))));
   const bal = () => Q.balance(save.done, ownedSet());
   const unlocked = q => q.id in save.done || Q.isOpen(q, save.done);
   const openB = b => b.id in save.done || Q.bountyOpen(b, save.done, ownedSet());
@@ -442,12 +448,13 @@
     else if (t[0] === "+") inner = kid(0, "+") + " + " + kid(1, "+");
     else if (t[0] === "*") inner = kid(0, "+*") + "·" + kid(1, "+*");
     else if (t[0] === "^") inner = kid(0, "+*^") + "<sup>" + kid(1, "") + "</sup>";
-    else if (t[0] === "=" || t[0] === "≤" || t[0] === "<") inner = kid(0, "") + sign(t[0] === "<" ? "&lt;" : t[0]) + kid(1, "");
+    else if (t[0] === "=" || t[0] === "≤" || t[0] === "<" || t[0] === "∣") inner = kid(0, "") + sign(t[0] === "<" ? "&lt;" : t[0]) + kid(1, "");
     else if (t[0] === "s") inner = `<i${o.slot ? ' class="slot"' : ""}>${esc(t[1])}</i>`;   // a set (#33)
     else if (t[0] === "∅") inner = "∅";
+    else if (t[0] === "{") inner = `{<i>${esc(t[1][1])}</i> | ` + kid(0, null) + "}";   // set-builder: the set of the x with P
     else if (t[0] === "∈" || t[0] === "∉" || t[0] === "⊆") inner = kid(0, "") + sign(t[0]) + kid(1, "");
     else if (t[0] === "∪" || t[0] === "∩" || t[0] === "∖") inner = kid(0, "∪∩∖") + ` ${t[0]} ` + kid(1, "∪∩∖");   // A ∪ (B ∩ C): always bracketed
-    else if (neg(t)) inner = (o.live && top ? `<span class="neg ${cls("")}" data-p="" title="the whole block">¬</span>` : "¬") + kid(0, "=≤<∈∉⊆→∧∨↔");   // A → ⊥, written ¬A
+    else if (neg(t)) inner = (o.live && top ? `<span class="neg ${cls("")}" data-p="" title="the whole block">¬</span>` : "¬") + kid(0, "=≤<∣∈∉⊆→∧∨↔");   // A → ⊥, written ¬A
     else if (t[0] === "→" || t[0] === "↔") inner = kid(0, "→↔") + sign(t[0]) + kid(1, "→↔");
     else if (t[0] === "∧" || t[0] === "∨") inner = kid(0, "→∧∨↔") + sign(t[0]) + kid(1, "→∧∨↔");
     else if (t[0] === "∀" || t[0] === "∃") inner = handle(`${t[0]}<i>${esc(t[1][1])}</i>.`, "neg") + " " + kid(0, null);
@@ -723,7 +730,7 @@
   const ALL = new Set(Q.QUESTS.map(q => q.id));
   const refMachines = () => (item.bounty ? Q.playMachines(ALL, undefined, item.worlds) : Q.machinesFor(Q.QUESTS.indexOf(item), ALL));
   const sm = t => st(t, {}, "small");
-  const asEx = t => { while (t[0] === "≤" || t[0] === "<") t = L.unfold(t); return t; };
+  const asEx = t => { while (t[0] === "≤" || t[0] === "<" || t[0] === "∣") t = L.unfold(t); return t; };
   const mref = id => { const h = /^h(\d+)$/.exec(id); if (h) return "the " + hypName(+h[1]); if (/^b\d+$/.test(id)) return "block " + (+id.slice(1) + 1); const m = mach(id); return `<i>${esc(m ? m.name : id)}</i>`; };
   const isTerm = (text, t) => { try { return L.same(L.term(text), t); } catch (e) { return false; } };
   const keyed = t => { const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∀/g, "forall ").replace(/∃/g, "exists ").replace(/∉/g, "notin").replace(/∈/g, "in").replace(/⊆/g, "subset").replace(/∪/g, "cup").replace(/∩/g, "cap").replace(/∖/g, "minus").replace(/∅/g, "empty"); return a === b ? "" : ` (type <b>${esc(b)}</b>)`; };
@@ -892,8 +899,8 @@
   /* ---------- drawing ---------- */
   /* The quest list as a map (#33): worlds in the order they open, each with its progress; the one that is open lists
      its quests underneath. With "step colours" on, finished quests are coloured by how they compare with Amog. */
-  const MAP = [["add", "mul", "pow"], ["prop", "logic", "iff", "quant", "set"]], SUB = ["eq", "peano", "ord"];
-  const tabOf = it => (!it ? "own" : it.bounty ? "bounty" : it.own ? "own" : it.world);
+  const MAP = [["add", "mul", "pow", "div"], ["prop", "logic", "iff", "quant", "set"]], SUB = ["eq", "peano", "ord"];
+  const tabOf = it => (!it ? "own" : it.bounty ? it.home : it.own ? "own" : it.world);
   const grade = q => { const n = save.done[q.id], par = Q.par(q); return n < par ? "beat" : n === par ? "par" : "long"; };
   const colours = () => save.cmp && save.moves;                         // step colours only mean something against Amog
   /* settings (#33): the switches that used to be scattered over the page, and the two ways to show step counts */
@@ -926,16 +933,16 @@
       return `<button class="wnode ${cur === w ? "on" : ""} ${n === qs.length ? "done" : ""}" data-w="${w}" ${open ? "" : "disabled"}><b>${Q.WORLDS.find(x => x[0] === w)[1]}</b><span>${open ? `${n} of ${qs.length}${n === qs.length ? " ✓" : ""}` : "after " + esc(after)}</span></button>`;
     };
     const extra = (w, name, text) => `<button class="wnode ${cur === w ? "on" : ""}" data-w="${w}"><b>${name}</b><span>${text}</span></button>`;
-    const bopen = Q.BOUNTIES.filter(openB);
-    const list = cur === "bounty" ? Q.BOUNTIES.map(q => chip(q.id, `${esc(q.name)}${finished(q) ? "" : ` <span class="coin">∎${q.pay}</span>`}`, "bounty", !openB(q), "opens once you have " + and(q.tools.map(tool)))).join("")
-      : cur === "own" ? lemmas().map(q => chip(q.id, esc(q.name), "own")).join("") + `<button data-id="new" class="own ${item ? "" : "on"}">+ your own</button>`
-      : Q.QUESTS.filter(q => q.world === cur).map((q, k) => chip(q.id, `${cur === "add" ? k : k + 1}. ${esc(q.name)}`, "", !unlocked(q), "", colours() && finished(q) ? grade(q) : "")).join("");
+    // a world's bounties (airetho): optional theorems, listed after its quests, open once their machines are there
+    const bchip = q => chip(q.id, `${esc(q.name)}${finished(q) ? "" : ` <span class="coin">∎${q.pay}</span>`}`, "bounty", !openB(q), "opens once you have " + and(q.tools.map(tool)));
+    const homeB = Q.BOUNTIES.filter(q => q.home === cur), bnote = homeB.length ? `<span class="meta bnote" title="optional theorems: each pays once, the first time you craft it">bounties</span>` + homeB.map(bchip).join("") : "";
+    const list = cur === "own" ? lemmas().map(q => chip(q.id, esc(q.name), "own")).join("") + `<button data-id="new" class="own ${item ? "" : "on"}">+ your own</button>`
+      : Q.QUESTS.filter(q => q.world === cur).map((q, k) => chip(q.id, `${cur === "add" ? k : k + 1}. ${esc(q.name)}`, "", !unlocked(q), "", colours() && finished(q) ? grade(q) : "")).join("") + bnote;
     const top = `<div class="top">` + (fresh() ? "" : `<span class="bal" title="tombstones: earned by finishing crafts, spent on upgrades">∎ ${bal()}</span><span class="meta">to spend</span>`) + `<span class="spacer"></span>` +
       (colours() ? `<span class="legend">finished in <b style="color:#e0a070">more steps than Amog ✓</b> · <b style="color:var(--g3)">as many ✓</b> · <b style="color:var(--g1)">fewer ★</b></span>` : "") +
       `<button class="mini tiny ${setOpen ? "on" : ""}" data-do="set" aria-expanded="${setOpen}">⚙ settings</button></div>` + (setOpen ? settingsHtml() : "");
     if (fresh()) return put($("quests"), top);                           // the first level: no map yet
-    const side = (bopen.length || Q.BOUNTIES.some(finished) ? extra("bounty", "Bounties", `${Q.BOUNTIES.filter(finished).length} of ${Q.BOUNTIES.length}${bopen.some(b => !finished(b)) ? " · open" : ""}`) : "") +
-      ("zadd" in save.done || lemmas().length || !item ? extra("own", "Playground", lemmas().length ? `${lemmas().length} of your own` : "your own conjectures") : "");
+    const side = ("zadd" in save.done || lemmas().length || !item ? extra("own", "Playground", lemmas().length ? `${lemmas().length} of your own` : "your own conjectures") : "");
     put($("quests"), top +
       `<div class="map"><div class="rows">` + MAP.map(r => `<div class="mrow">` + r.map((w, i) => (i ? `<span class="arr">→</span>` : "") + node(w)).join("") + `</div>`).join("") +
       `<div class="mrow sub"><span class="arr">↳</span>` + SUB.map(node).join("") + `</div></div>` +
@@ -965,7 +972,7 @@
     const list = (vs, word) => (vs.length ? [`${word}${vs.length > 1 ? "s" : ""} ${and(vs.map(v => `<i>${v}</i>`))}`] : []);
     // "for any …": what the goal leaves free (not the numbers fixed on the way, nor letters a quantifier binds)
     const goalT = L.term(q.goal), free = [...L.vars(goalT)].sort(), ps = L.preds(goalT);
-    const ks = L.sorts(goalT), hasSets = Object.values(ks).includes("s");
+    const ks = L.sorts(goalT), hasSets = Object.values(ks).includes("s") || setWorld();
     const any = [...list(free.filter(v => ks[v] === "n"), hasSets ? "element" : "number"), ...list(free.filter(v => ks[v] === "s"), "set"), ...list(free.filter(v => ks[v] === "p"), "statement"), ...list(free.filter(v => v in ps), "predicate")];
     const forAny = q.given || !any.length ? "" : "for any " + any.join(" and ");
     const chain = quest ? Q.QUESTS.filter(x => x.world === q.world) : [], k = chain.indexOf(q), wname = quest ? Q.WORLDS.find(w => w[0] === q.world)[1] : "";
@@ -1203,7 +1210,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
   /* what the goal of a bounty or lemma is about: statements (logic), numbers (num) */
   function goalKind() {
     const goal = L.term(item.goal), text = L.show(goal);
-    return { logic: /[→∧∨↔⊥⊤∀∃≤<∈∉⊆]/.test(text) || [...L.vars(goal)].some(L.upper), num: /[=≤<]/.test(text), ord: /[≤<]/.test(text), set: /[∈∉⊆∪∩∖∅]/.test(text) };
+    return { logic: /[→∧∨↔⊥⊤∀∃≤<∣∈∉⊆]/.test(text) || [...L.vars(goal)].some(L.upper), num: /[=≤<∣]/.test(text), ord: /[≤<]/.test(text), set: /[∈∉⊆∪∩∖∅{]/.test(text), div: /∣/.test(text) };
   }
   /* A → B written as such (¬A counts: to prove not A, assume A), not an ∧ / ∨ / ↔ that only unfolds to one. The assume
      button on the goal is for these only (airetho); the Assume machine itself still takes the others. */
