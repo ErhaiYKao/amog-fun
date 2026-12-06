@@ -548,7 +548,7 @@ test("numerals are definitions: 2 is S(1), seen through by S(…) patterns, fold
 test("Amog's proof is the natural one; where a trick is shorter it is kept as the best known", () => {
   const all = allDone(Q.QUESTS.length);
   const shorts = Q.QUESTS.filter(q => q.short);
-  assert.deepEqual(shorts.filter(q => !/Block press/.test(q.short.hint)).map(q => q.id), ["lnn", "lcp", "lre", "lk", "iaa", "sn10", "sn01", "snself", "oadd", "onil", "oltt"]);
+  assert.deepEqual(shorts.filter(q => !/Block press/.test(q.short.hint)).map(q => q.id), ["lnn", "lcp", "lre", "lk", "lpeirce", "iaa", "ioid", "iaid", "sn10", "sn01", "snself", "oadd", "onil", "oltt", "mdist", "done", "dzr", "dsum"]);
   // stamping saves a step wherever refl is followed by one rewrite (airetho): those are best known, never the par
   assert.ok(["zz", "zadd", "comm", "assoc", "qex", "mz", "massoc", "p1", "ppow"].every(id => /Block press/.test(Q.QUESTS[idx(id)].short.hint)));
   assert.equal(L.count(Q.QUESTS[idx("p1")].short.proof), 5, "airetho's 1^a = 1 in five");
@@ -1195,4 +1195,21 @@ test("sets (#33): elements and sets are sorts, ⊆ ∪ ∩ ∖ ∅ are definitio
   assert.deepEqual(Q.QUESTS[idx("sref")].after, ["qand"]);
   const seen = Q.machinesFor(idx("santi"), allDone(idx("santi"))).map(m => m.id);
   assert.ok(seen.includes("ext") && seen.includes("idist") && seen.includes("fix") && !seen.includes("add0") && !seen.includes("induct"));
+});
+
+test("a machine never writes one letter bound twice, one inside the other (airetho)", () => {
+  assert.equal(L.show(L.tidy(L.parse("forall x. x in {x | x in A} <-> x in A"))), "∀y. y ∈ {x | x ∈ A} ↔ y ∈ A");
+  assert.equal(L.show(L.tidy(L.parse("forall x. x in A"))), "∀x. x ∈ A");
+  assert.equal(L.show(L.tidy(L.parse("(forall a. P(a)) -> forall a. Q(a)"))), "(∀a. P(a)) → (∀a. Q(a))", "side by side is fine");
+  for (const t of ["forall x. x in {x | x in A} <-> x in A", "forall a. P(a) -> forall a. exists a. Q(a)", "forall y. y in {y | z in {y | y in A}}"]) assert.ok(L.same(L.tidy(L.parse(t)), L.parse(t)), t);
+  const i = idx("sbuild"), g = L.start(Q.QUESTS[i], Q.machinesFor(i, allDone(i)), Q.PIN);
+  L.step(g, { op: "apply", at: "", m: "ext" });
+  assert.equal(L.show(L.ctxAt(g, "1").goal), "∀y. y ∈ {x | x ∈ A} ↔ y ∈ A");
+});
+
+test("Divisibility 2 is true of the natural numbers, and comes after Order and Divisibility", () => {
+  const qs = Q.QUESTS.filter(q => q.world === "div2");
+  assert.equal(qs.length, 7);
+  for (const q of qs) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) for (let c = 0; c < 8; c++) assert.ok(L.holds(L.term(q.goal), { a, b, c }), `${q.id} at ${a}, ${b}, ${c}`);
+  assert.ok(["dtrans", "otri", "comm", "idn"].every(id => before(qs[0]).has(id)));
 });

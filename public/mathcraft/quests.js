@@ -64,8 +64,8 @@
     ["pow", L.machine({ id: "pow0", name: "Power zero", stmt: "a^0=1" })],
     ["pow", L.machine({ id: "powS", name: "Power of a successor", stmt: "a^S(b)=a^b*a" })],
   ].map(([w, m]) => ({ ...m, w }));
-  const WORLDS = [["add", "Addition"], ["prop", "Implication"], ["eq", "Equality"], ["logic", "Logic"], ["iff", "Equivalence"], ["quant", "Quantifiers"], ["set", "Sets"], ["peano", "Successors"], ["ord", "Order"], ["mul", "Multiplication"], ["pow", "Powers"], ["div", "Divisibility"]];
-  const SEES = { add: ["add", "eq"], prop: ["prop"], eq: ["eq", "prop"], logic: ["prop", "logic"], iff: ["prop", "logic", "iff", "eq"], quant: ["prop", "logic", "iff", "add", "eq", "quant"], set: ["prop", "logic", "iff", "quant", "set"], peano: ["add", "eq", "prop", "logic", "iff", "peano"], ord: ["add", "eq", "prop", "logic", "iff", "quant", "peano", "ord"], mul: ["add", "mul", "eq"], pow: ["add", "mul", "eq", "pow"], div: ["add", "mul", "eq", "pow", "prop", "logic", "iff", "quant", "div"] };
+  const WORLDS = [["add", "Addition"], ["prop", "Implication"], ["eq", "Equality"], ["logic", "Logic"], ["iff", "Equivalence"], ["quant", "Quantifiers"], ["set", "Sets"], ["peano", "Successors"], ["ord", "Order"], ["mul", "Multiplication"], ["pow", "Powers"], ["div", "Divisibility"], ["div2", "Divisibility 2"]];
+  const SEES = { add: ["add", "eq"], prop: ["prop"], eq: ["eq", "prop"], logic: ["prop", "logic"], iff: ["prop", "logic", "iff", "eq"], quant: ["prop", "logic", "iff", "add", "eq", "quant"], set: ["prop", "logic", "iff", "quant", "set"], peano: ["add", "eq", "prop", "logic", "iff", "peano"], ord: ["add", "eq", "prop", "logic", "iff", "quant", "peano", "ord"], mul: ["add", "mul", "eq"], pow: ["add", "mul", "eq", "pow"], div: ["add", "mul", "eq", "pow", "prop", "logic", "iff", "quant", "div"], div2: ["add", "mul", "eq", "pow", "prop", "logic", "iff", "quant", "peano", "ord", "div", "div2"] };
   /* does a quest in `world` see things from world w? (no world = bounties and the playground: everything) */
   const sees = (world, w) => !world || w === "any" || SEES[world].includes(w);
   /* tactics open workshops instead of stating something */
@@ -87,10 +87,11 @@
   const byc = at => ({ op: "byc", at });
   const fix = at => ({ op: "fix", at });
   const spec = (at, b, t) => ({ op: "spec", at, b, t });
+  const rwg = (at, path, m, dir = "lr") => ({ op: "rwg", at, path, m, dir });
+  const reflg = at => ({ op: "reflg", at });
   const witness = (at, t) => ({ op: "witness", at, t });
   const obtain = (at, b) => ({ op: "obtain", at, b });
   const unfg = (at, path) => ({ op: "unfoldg", at, path });
-  const rwg = (at, path, m, dir = "lr") => ({ op: "rwg", at, path, m, dir });
   const both = (m, a, b) => [make("", m, a), make("", m, b), rule("", 0, "landi", [1])];   // each direction stamped, then And: make
 
   const QUESTS = [
@@ -186,8 +187,8 @@
     },
     {
       id: "pdist", takes: 2, world: "prop", name: "Distributing an assumption", pay: 5, goal: "(P->(Q->R))->((P->Q)->(P->R))",
-      intro: "The last one for implication: $P$ gets used twice, and a rule uses up what it is fed, so you need a copy (⧉ on a block, one step).",
-      hint: "Assume three times and copy $P$. Use $P$ on both implications, then combine what comes out.",
+      intro: "The last one for implication: $P$ gets used twice, and a rule uses up what it is fed. Pin it first (⚲ on the block, free): a pinned block is never used up.",
+      hint: "Assume three times and pin $P$. Use $P$ on both implications, then combine what comes out.",
       proof: [assume(""), assume("a"), assume("aa"), dup("aaa", 2), mp("aaa", 0, 2), mp("aaa", 1, 2), mp("aaa", 0, 1)],
     },
 
@@ -246,7 +247,7 @@
     {
       id: "lore", world: "logic", name: "Or: by cases", pay: 5, needs: ["byc"], goal: "(P->R)->((Q->R)->(P|Q->R))",
       intro: "If $P$ gives $R$ and $Q$ gives $R$, then $P \\lor Q$ gives $R$. The longest craft in logic, and a new machine for it: <b>Contradiction</b>. Applying Double negation and then assuming $\\lnot P$ is what you did in both $\\land$ proofs. That is proof by contradiction, and the tactic does it in one step: on a goal $P$ you get a workshop that holds $\\lnot P$, with the goal $\\bot$.",
-      hint: "Assume three times, then Contradiction: you hold $\\lnot R$ and the goal is $\\bot$. Keep a copy of $\\lnot R$, then work backwards: $\\lnot R$, then $Q \\to R$, then $P \\lor Q$ leave the goal $\\lnot P$.",
+      hint: "Assume three times, then Contradiction: you hold $\\lnot R$ and the goal is $\\bot$. Pin $\\lnot R$ so that it isn't used up, then work backwards: $\\lnot R$, then $Q \\to R$, then $P \\lor Q$ leave the goal $\\lnot P$.",
       proof: [assume(""), assume("a"), assume("aa"), byc("aaa"), dup("aaax", 3), applyB("aaax", 3), applyB("aaax1", 1), applyB("aaax11", 1), assume("aaax111"), mp("aaax111a", 0, 2), mp("aaax111a", 1, 0)],
     },
     {
@@ -296,8 +297,9 @@
     {
       id: "lpeirce", world: "logic", name: "Peirce's law", pay: 5, goal: "((P->Q)->P)->P",
       intro: "A law with no $\\lnot$ in it that still needs the classical axiom.",
-      hint: "Assume, then Contradiction: you hold $\\lnot P$ and the goal is $\\bot$. Keep a copy of $\\lnot P$. Apply $\\lnot P$, then the assumption: the goal becomes $P \\to Q$.",
+      hint: "Assume, then Contradiction: you hold $\\lnot P$ and the goal is $\\bot$. Pin $\\lnot P$ so that it isn't used up. Apply $\\lnot P$, then the assumption: the goal becomes $P \\to Q$.",
       proof: [assume(""), byc("a"), dup("ax", 1), applyB("ax", 1), applyB("ax1", 0), assume("ax11"), mp("ax11a", 0, 1), rule("ax11a", 0, "lefq", [], { P: "Q" })],
+      short: { pin: true, hint: "chaining $\\lnot P$ with a stamp instead of assuming $P$", proof: [assume(""), byc("a"), { op: "pin", at: "ax", b: 1 }, applyB("ax", 1), applyB("ax1", 0), make("ax11", "lefq", { P: "Q" }), rule("ax11", 0, "pchain", [1])] },
     },
 
     /* ---- equivalence (airetho): A ↔ B is (A → B) ∧ (B → A), and a proved ↔ rewrites statements the way an equation
@@ -388,7 +390,7 @@
     },
     {
       id: "iotr", world: "iff", name: "Or with true", pay: 3, goal: "P|true<->true",
-      intro: "More simplification laws (airetho). $\\top$ swallows an $\\lor$: once one side is true, so is the whole.",
+      intro: "More simplification laws. $\\top$ swallows an $\\lor$: once one side is true, so is the whole.",
       hint: "Apply <i>And: make</i> for the two directions. One way, the goal is $\\top$ in the end: Assume reads it as $\\bot \\to \\bot$. The other way, an <i>Or</i> machine puts $\\top$ into an $\\lor$.",
       proof: [applyR("", "landi"), assume("1"), assume("1a"), assume("2"), rule("2a", 0, "lre", [], { P: "P" })],
     },
@@ -403,12 +405,14 @@
       intro: "Saying the same thing twice with an $\\lor$ says it once.",
       hint: "Apply <i>And: make</i>. One way, Cases on $P \\lor P$: both cases hold what you need. The other way, <i>Or: from the left</i>.",
       proof: [applyR("", "landi"), assume("1"), cases("1a", 0), assume("2"), rule("2a", 0, "le", [], { Q: "P" })],
+      short: { pin: true, hint: "unfolding $P \\lor P$ in your head and stamping a law you know from Logic", proof: [applyR("", "landi"), make("1", "lpeirce", { P: "P", Q: "false" }), make("2", "le", { P: "P", Q: "P" })] },
     },
     {
       id: "iaid", world: "iff", name: "And with itself", pay: 3, goal: "P&P<->P",
       intro: "And the same for $\\land$.",
       hint: "Apply <i>And: make</i>. One way is Cases. The other way, the goal $P \\land P$ can be worked backwards too.",
       proof: [applyR("", "landi"), assume("1"), cases("1a", 0), assume("2"), applyR("2a", "landi")],
+      short: { pin: true, hint: "stamping one of the two directions", proof: [applyR("", "landi"), make("1", "landl", { P: "P", Q: "P" }), assume("2"), applyR("2a", "landi")] },
     },
     {
       id: "idist", world: "iff", name: "Distributivity", pay: 6, goal: "P&(Q|R)<->(P&Q)|(P&R)",
@@ -553,9 +557,8 @@
     {
       id: "snone", world: "set", name: "Only one empty set", pay: 5, goal: "(forall x. x notin A) -> A = empty", pin: true,
       intro: "A set with nothing in it is $\\emptyset$: there is only one empty set.",
-      hint: "Assume, Apply <i>Extensionality</i>, Fix and <i>split</i>. One way, Specialise what you hold to $x$: $x \\notin A$ is a rule that takes $x \\in A$ and gives $\\bot$, and $x \\in \\emptyset$ is short for $\\bot$. The other way is <i>Nothing in the empty set</i>, then <i>From false, anything</i>.",
-      proof: [assume(""), applyR("a", "ext"), fix("a1"), applyR("a1f", "landi"), assume("a1f1"), spec("a1f1a", 0, "x"), rule("a1f1a", 1, "b0"),
-        assume("a1f2"), rule("a1f2a", 1, "enone"), rule("a1f2a", 1, "lefq", [], { P: "x in A" })],
+      hint: "Assume, Apply <i>Extensionality</i>, Fix, and Specialise what you hold to $x$. Now <i>split</i>. One way is what you hold, since $x \\in \\emptyset$ is short for $\\bot$ and $x \\notin A$ is short for $x \\in A \\to \\bot$. The other way is <i>From false, anything</i>, stamped.",
+      proof: [assume(""), applyR("a", "ext"), fix("a1"), spec("a1f", 0, "x"), applyR("a1f", "landi"), make("a1f2", "lefq", { P: "x in A" })],
     },
     {
       id: "santi", takes: 2, world: "set", name: "Inside each other", pay: 5, goal: "A subset B -> (B subset A -> A = B)", pin: true,
@@ -573,7 +576,7 @@
       id: "sbuild", world: "set", name: "Built from its elements", pay: 3, goal: "{x | x in A} = A", pin: true,
       intro: "Every set is a set-builder: $A$ is the set of the elements of $A$. Two sets are equal when they have the same elements.",
       hint: "Apply <i>Extensionality</i> and Fix. Unfolded, the two sides read the same.",
-      proof: [applyR("", "ext"), fix("1"), make("1f", "ir", { P: "x in A" })],
+      proof: [applyR("", "ext"), fix("1"), make("1f", "ir", { P: "y in A" })],
     },
 
     /* ---- successors (airetho): the two Peano axioms that tell numbers apart. Nothing before them can craft 0 ≠ 1. ---- */
@@ -759,6 +762,8 @@
       proof: [induct("c"),
         refl("b", "a*b+a*0"), rw("b", [0, 1], "mul0"), rw("b", [0], "add0"), rw("b", [0, 1], "add0", "rl"),
         refl("s", "a*(b+S(c))"), rw("s", [1, 1], "addS"), rw("s", [1], "mulS"), rw("s", [1, 0], "h0"), rw("s", [1], "assoc"), rw("s", [1, 1], "mulS", "rl")],
+      short: { pin: true, hint: "ending on a stamp of <i>Associativity of +</i>", proof: [induct("c"), rwg("b", [1, 1], "mul0"), rwg("b", [1], "add0"), rwg("b", [1, 1], "add0", "rl"), reflg("b"),
+        rwg("s", [0, 1], "addS"), rwg("s", [0], "mulS"), rwg("s", [0, 0], "h0"), rwg("s", [1, 1], "mulS"), make("s", "assoc", { a: "a*b", b: "a*c", c: "a" })] },
     },
     {
       id: "mcomm", world: "mul", name: "Commutativity of ·", pay: 4, goal: "a*b=b*a",
@@ -827,6 +832,7 @@
       intro: "$1$ divides every number.",
       hint: "Witness $a$. <i>Times one</i> has the $1$ on the other side.",
       proof: [witness("", "a"), refl("w", "1*a"), rw("w", [1], "mcomm"), rw("w", [1], "t1")],
+      short: { pin: true, hint: "stamping <i>Commutativity of ·</i>", proof: [witness("", "a"), make("w", "mcomm", { a: "1", b: "a" }), rw("w", [1], "t1")] },
     },
     {
       id: "dzero", world: "div", name: "Everything divides zero", pay: 3, goal: "a divides 0",
@@ -839,6 +845,7 @@
       intro: "Using a $\\mid$ you hold: Take a witness gives the number it speaks of a name.",
       hint: "Assume and take a witness: you hold $0 \\cdot c = a$. <i>Zero times</i> turns $0 \\cdot c$ into $0$.",
       proof: [assume(""), obtain("a", 0), refl("ao", "a"), { ...rw("ao", [1], "h1", "rl"), b: 1 }, { ...rw("ao", [1], "mz"), b: 1 }],
+      short: { pin: true, hint: "changing what you hold instead of the goal", proof: [assume(""), obtain("a", 0), rw("ao", [0], "mz"), rule("ao", 0, "sym")] },
     },
     {
       id: "dmul", takes: 1, world: "div", name: "Divides a multiple", pay: 5, goal: "a divides b -> a divides b*c",
@@ -851,12 +858,64 @@
       intro: "If $a$ divides two numbers, it divides their sum.",
       hint: "Assume twice and take a witness from each. <i>Distributivity</i> splits $a \\cdot (d + e)$.",
       proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0), witness("aaoo", "d+e"), refl("aaoow", "a*(d+e)"), ...[[[1], "mdist"], [[1, 0], "h2"], [[1, 1], "h3"]].map(([p, m]) => ({ ...rw("aaoow", p, m), b: 2 }))],
+      short: { pin: true, hint: "stamping <i>Distributivity</i>", proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0), witness("aaoo", "d+e"), make("aaoow", "mdist", { a: "a", b: "d", c: "e" }), { ...rw("aaoow", [1, 0], "b0"), b: 2 }, { ...rw("aaoow", [1, 1], "b1"), b: 2 }] },
     },
     {
       id: "dtrans", takes: 2, world: "div", name: "Divisors chain", pay: 6, goal: "a divides b -> (b divides c -> a divides c)",
       intro: "Divisibility is transitive, like $\\le$: a divisor of a divisor is a divisor.",
-      hint: "Assume twice and take a witness from each: $a \\cdot d = b$ and $b \\cdot e = c$. Multiply the witnesses.",
-      proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0), witness("aaoo", "d*e"), refl("aaoow", "a*(d*e)"), ...[[[1], "massoc", "rl"], [[1, 0], "h2"], [[1], "h3"]].map(([p, m, d]) => ({ ...rw("aaoow", p, m, d), b: 2 }))],
+      hint: "Assume twice and take a witness from each: $a \\cdot d = b$ and $b \\cdot e = c$. Multiply the witnesses, move the brackets, and use the first equation on the goal: what is left is the second.",
+      pin: true, proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0), witness("aaoo", "d*e"), rwg("aaoow", [0], "massoc", "rl"), rwg("aaoow", [0, 0], "b0")],
+    },
+    /* ---- divisibility 2 (airetho, #33): what divisibility owes to order and to the successor axioms. Cancelling a
+       factor leans on Order (one of the two numbers is at most the other), and so does a ∣ b ∣ a. ---- */
+    {
+      id: "d2zp", takes: 1, world: "div2", after: ["dtrans", "otri"], name: "No zero divisors", pay: 5, goal: "a*b=0 -> a=0|b=0", pin: true,
+      intro: "A product is $0$ only if one of its factors is. This world uses everything you know about numbers: addition, multiplication, order and divisibility.",
+      hint: "Induct on $b$. Base: the right side of the $\\lor$ reads $0 = 0$. Step: $a \\cdot S(b)$ is $a \\cdot b + a$, and <i>Nothing adds up to zero</i> says what that makes $a$.",
+      proof: [induct("b"), assume("b"), applyR("ba", "lre"), reflg("ba1"), assume("s"), { ...rw("sa", [0], "mulS"), b: 1 }, rule("sa", 1, "szsum"), applyR("sa", "le")],
+    },
+    {
+      id: "d2cl", takes: 2, world: "div2", name: "Cancelling, in order", pay: 7, goal: "b<=c -> (S(a)*b=S(a)*c -> b=c)", pin: true,
+      intro: "Cancelling a factor from both sides is division, and nothing here divides. Writing the factor $S(a)$ makes sure it isn't $0$. This quest does it when $b \\le c$, the next one in general.",
+      hint: "Assume twice and take a witness: $b + d = c$. Put $b + d$ for $c$ in the other equation and multiply out: $S(a) \\cdot b$ plus something is $S(a) \\cdot b$ again. <i>Adding nothing</i>, then <i>No zero divisors</i>.",
+      proof: [assume(""), assume("a"), obtain("aa", 0), rw("aao", [1, 1], "b1", "rl"), rw("aao", [1], "mdist"), rule("aao", 0, "sym"), rule("aao", 0, "onil"), rule("aao", 0, "d2zp"), cases("aao", 0),
+        rule("aaop", 1, "szero"), rule("aaop", 1, "lefq", [], { P: "b=c" }), rw("aaoq", [0, 1], "b1"), rw("aaoq", [0], "add0")],
+    },
+    {
+      id: "d2can", takes: 1, world: "div2", name: "Cancelling a factor", pay: 5, goal: "S(a)*b=S(a)*c -> b=c", pin: true,
+      intro: "Now for any $b$ and $c$.",
+      hint: "Stamp <i>One way or the other</i> for $b$ and $c$, and take it apart with Cases. One case is the last quest; the other is the last quest with the equation turned round.",
+      proof: [assume(""), make("a", "ototal", { a: "b", b: "c" }), cases("a", 1), rule("ap", 1, "d2cl", [0]), rule("aq", 0, "sym"), rule("aq", 1, "d2cl", [0]), rule("aq", 0, "sym")],
+    },
+    {
+      id: "d2len", takes: 1, world: "div2", name: "Zero or no bigger", pay: 7, goal: "a divides b -> b=0|a<=b", pin: true,
+      intro: "A divisor is no bigger than what it divides, unless that is $0$, which everything divides.",
+      hint: "Assume and take a witness: $a \\cdot c = b$. Is $c$ zero or a successor? Stamp <i>Zero or a successor</i>, Specialise it to $c$ and use Cases. If $c = S(d)$, then $b$ is $a \\cdot d + a$, and that shows the gap from $a$ to $b$.",
+      proof: [assume(""), obtain("a", 0), make("ao", "qzs", {}), spec("ao", 1, "c"), cases("ao", 1),
+        rw("aop", [0, 1], "b1"), rw("aop", [0], "mul0"), rule("aop", 0, "sym"), applyR("aop", "le"),
+        obtain("aoq", 1), rw("aoqo", [0, 1], "b1"), rw("aoqo", [0], "mulS"), rw("aoqo", [0], "comm"), applyR("aoqo", "lre"), witness("aoqo1", "a*d")],
+    },
+    {
+      id: "d2le", takes: 1, world: "div2", name: "Divisors are no bigger", pay: 4, goal: "a divides S(b) -> a<=S(b)", pin: true,
+      intro: "So a successor has only finitely many divisors: all of them are among the numbers up to it.",
+      hint: "The last quest gives two cases, and one of them is impossible.",
+      proof: [assume(""), rule("a", 0, "d2len"), cases("a", 0), rule("ap", 0, "szero"), rule("ap", 0, "lefq", [], { P: "a<=S(b)" })],
+    },
+    {
+      id: "d2anti", takes: 2, world: "div2", name: "Dividing each other", pay: 8, goal: "a divides b -> (b divides a -> a=b)", pin: true,
+      intro: "Two numbers that divide each other are equal, just as with $\\le$ and $\\subseteq$.",
+      hint: "Assume twice and pin both. Use <i>Zero or no bigger</i> on each and take the results apart with Cases. If one of the numbers is $0$, <i>Zero divides only zero</i> settles it. Otherwise each is no bigger than the other: <i>Squeezed</i>.",
+      proof: [assume(""), assume("a"), { op: "pin", at: "aa", b: 0 }, { op: "pin", at: "aa", b: 1 }, rule("aa", 0, "d2len"), cases("aa", 1),
+        { ...rw("aap", [0], "b2"), b: 1 }, rule("aap", 2, "dzr"), rwg("aap", [1], "b3"),
+        rule("aaq", 1, "d2len"), cases("aaq", 2),
+        rw("aaqp", [0], "b3"), rule("aaqp", 1, "dzr"), rwg("aaqp", [0], "b4"), rule("aaqp", 1, "sym"),
+        rule("aaqq", 2, "oanti", [3])],
+    },
+    {
+      id: "d2one", takes: 1, world: "div2", name: "Only one divides one", pay: 4, goal: "a divides 1 -> a=1", pin: true,
+      intro: "The only divisor of $1$ is $1$.",
+      hint: "$1$ divides everything, so here $a$ and $1$ divide each other.",
+      proof: [assume(""), make("a", "done", { a: "a" }), rule("a", 0, "d2anti", [1])],
     },
   ].map(q => ({ world: "add", ...q }));
 
@@ -873,6 +932,8 @@
     qex: [["a", { a: "0" }]],
     ole: [["w", { a: "a" }]],
     ozero: [["w", { a: "a" }]],
+    dself: [["w", { a: "a" }]],
+    dzero: [["w", { a: "a" }]],
     mz: [["b", { a: "0" }], ["s", { a: "0", b: "a" }]],
     ms: [["b", { a: "S(a)" }], ["s", { a: "S(a)", b: "b" }]],
     mcomm: [["b", { a: "a" }], ["s", { a: "a", b: "b" }]],
@@ -904,6 +965,13 @@
     pk: "An implication inside an implication: assume more than once.",
     pchain: "Assume everything you can, then walk from $P$ to $R$.",
     pswap: "Assume until the goal is $R$. You then hold all you need.",
+    d2zp: "Induction. A sum that is $0$ came up in Successors.",
+    d2cl: "Take the witness for the gap, and show that the gap is $0$.",
+    d2can: "Any two numbers compare one way or the other.",
+    d2len: "Take the witness. What you multiply by is either $0$ or comes after some number.",
+    d2le: "You have just proved almost this.",
+    d2anti: "You know a theorem like this about $\\le$. What stands in the way is $0$.",
+    d2one: "What else do you know about $1$ and $a$?",
     pdist: "Assume until the goal is $R$. One of the things you hold is needed twice.",
     lnn: "Remember what $\\lnot$ is short for. The goal is two implications deep.",
     lefq: "You need $P$ from nothing useful. The only way to conjure a statement is the new axiom, so aim for $\\lnot\\lnot P$.",
@@ -1097,7 +1165,7 @@
     return proof;
   }
   for (const q of [...QUESTS, ...BOUNTIES]) q.proof = goalFirst(q, q.pin ? q.proof : modern(q, q.proof));   // `pin: true`: written for the new rules already
-  for (const q of QUESTS) if (q.short) q.short.proof = modern(q, q.short.proof);
+  for (const q of QUESTS) if (q.short && !q.short.pin) q.short.proof = modern(q, q.short.proof);
   /* a workshop finishes only when the player says so (a qed step, free): add those to the reference proofs */
   for (const q of [...QUESTS, ...BOUNTIES]) q.proof = L.withQed(q, EVERY, q.proof, PIN);
   for (const q of QUESTS) if (q.short) q.short.proof = L.withQed(q, EVERY, q.short.proof, PIN);

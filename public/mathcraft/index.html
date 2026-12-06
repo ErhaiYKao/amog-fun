@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=27"></script>
-<script src="/mathcraft/quests.js?v=27"></script>
+<script src="/mathcraft/logic.js?v=28"></script>
+<script src="/mathcraft/quests.js?v=28"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -67,19 +67,20 @@
   .quests .bal { font-family: var(--mono); font-size: 15px; color: #f5c04a; border: 1px solid #f5c04a66; border-radius: 999px; padding: 5px 14px; margin-right: 6px; }
   .quests .spacer { flex: 1; }
   /* the map: worlds in the order they open */
-  .map { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; align-items: start; }
-  .map .rows { display: grid; gap: 6px; }
-  .map .mrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .map .mrow.sub { padding-left: 28px; }
-  .map .arr { font-family: var(--mono); color: var(--faint); }
+  .map { overflow-x: auto; padding: 2px; }
+  .map .dag { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(3, 60px); min-width: 860px; }
+  .map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .map svg path { fill: none; stroke: var(--line-2); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .map svg path.lit { stroke: var(--faint); }
+  .map .wnode { position: relative; align-self: center; width: 86%; min-width: 0; padding: 6px 9px; }
+  .map .wnode b, .map .wnode span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wnode { display: grid; gap: 1px; text-align: left; min-width: 118px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--ink); cursor: pointer; }
   .wnode b { font-family: var(--display); font-weight: 400; font-size: 17px; line-height: 1.15; }
   .wnode span { font-family: var(--mono); font-size: 11px; color: var(--muted); }
   .wnode.on { border-color: var(--g1); box-shadow: 0 0 0 1px var(--g1); }
   .wnode.done span { color: var(--g3); }
-  .wnode:disabled { opacity: .45; cursor: default; border-style: dashed; }
-  .map .side { display: grid; gap: 6px; }
-  @media (max-width: 700px) { .map { grid-template-columns: minmax(0, 1fr); } .map .side { display: flex; flex-wrap: wrap; } .wnode { min-width: 0; } }
+  .wnode:disabled { color: var(--faint); cursor: default; border-style: dashed; }
+  .wnode:disabled span { color: var(--faint); }
   .card svg { touch-action: none; }
   .mghost { position: fixed; z-index: 60; pointer-events: none; opacity: .92; transform: translate(-50%, -60%); box-shadow: 0 8px 24px #0008; background: var(--bg); }
   .t.drop { outline: 2px dashed var(--g3); outline-offset: 2px; background: color-mix(in srgb, var(--g3) 14%, transparent); }
@@ -687,10 +688,9 @@
   function achievements() {
     if (!window.AmogAch) return;
     AmogAch.unlock("mc.first");
-    const add = Q.QUESTS.filter(q => q.world === "add");
-    if (add.every(finished)) {
+    if (Q.QUESTS.every(q => finished(q) && save.done[q.id] <= Q.par(q))) AmogAch.unlock("mc.par");   // every theorem, not only addition's (airetho)
+    if (Q.QUESTS.filter(q => q.world === "add").every(finished)) {
       AmogAch.unlock("mc.addition");
-      if (add.every(q => save.done[q.id] <= Q.par(q))) AmogAch.unlock("mc.par");
     }
   }
   function addLemma(text) {
@@ -899,7 +899,20 @@
   /* ---------- drawing ---------- */
   /* The quest list as a map (#33): worlds in the order they open, each with its progress; the one that is open lists
      its quests underneath. With "step colours" on, finished quests are coloured by how they compare with Amog. */
-  const MAP = [["add", "mul", "pow", "div"], ["prop", "logic", "iff", "quant", "set"]], SUB = ["eq", "peano", "ord"];
+  /* The map is a DAG (airetho): each world stands to the right of every world it needs, as [column, row], and the
+     lines between them are read off what its first quest comes `after` (without the ones that follow from others). */
+  const MAP = { add: [0, 1], prop: [1, 0], mul: [1, 2], logic: [2, 0], eq: [2, 1], pow: [2, 2], iff: [3, 0], peano: [3, 1], quant: [4, 0], set: [5, 0], ord: [5, 1], div: [5, 2], div2: [6, 1], own: [6, 0] };
+  const EDGES = (() => {
+    const worldOf = id => Q.QUESTS.find(q => q.id === id).world, into = {};
+    for (const [w] of Q.WORLDS) into[w] = [...new Set((Q.QUESTS.find(q => q.world === w).after || []).map(worldOf))].filter(v => v !== w);
+    const above = w => new Set(into[w].flatMap(v => [v, ...above(v)]));
+    return Object.keys(into).flatMap(w => into[w].filter(v => !into[w].some(u => u !== v && above(u).has(v))).map(v => [v, w]));
+  })();
+  const mapLines = () => `<svg viewBox="0 0 700 300" preserveAspectRatio="none" aria-hidden="true">` + EDGES.map(([v, w]) => {
+    const [x0, y0] = [MAP[v][0] * 100 + 86, MAP[v][1] * 100 + 50], [x1, y1] = [MAP[w][0] * 100, MAP[w][1] * 100 + 50], m = Math.min(14, x1 - x0) / 2;
+    // level until the gap before the target's column, then across to its row
+    return `<path class="${Q.QUESTS.filter(q => q.world === w).some(unlocked) ? "lit" : ""}" d="M${x0} ${y0}H${x1 - 2 * m}C${x1 - m} ${y0} ${x1 - m} ${y1} ${x1} ${y1}"/>`;
+  }).join("") + `</svg>`;
   const tabOf = it => (!it ? "own" : it.bounty ? it.home : it.own ? "own" : it.world);
   const grade = q => { const n = save.done[q.id], par = Q.par(q); return n < par ? "beat" : n === par ? "par" : "long"; };
   const colours = () => save.cmp && save.moves;                         // step colours only mean something against Amog
@@ -927,12 +940,13 @@
     const cur = tab || tabOf(item);
     const chip = (id, label, cls, off, why = "", g = "") => `<button data-id="${id}" class="${cls} ${item && item.id === id ? "on" : ""} ${id in save.done ? "done" : ""} ${g ? "g-" + g : ""}" ${off ? `disabled title="${esc(why)}"` : ""}>${label}${id in save.done ? (g === "beat" ? " ★" : " ✓") : ""}</button>`;
     const tool = id => (Q.gate(id) || Q.QUESTS.find(q => q.id === id)).name;
+    const place = w => `style="grid-column:${MAP[w][0] + 1};grid-row:${MAP[w][1] + 1}"`;
     const node = w => {
       const qs = Q.QUESTS.filter(q => q.world === w), n = qs.filter(finished).length, open = qs.some(unlocked);
       const after = and((qs[0].after || []).map(id => Q.QUESTS.find(q => q.id === id).name));
-      return `<button class="wnode ${cur === w ? "on" : ""} ${n === qs.length ? "done" : ""}" data-w="${w}" ${open ? "" : "disabled"}><b>${Q.WORLDS.find(x => x[0] === w)[1]}</b><span>${open ? `${n} of ${qs.length}${n === qs.length ? " ✓" : ""}` : "after " + esc(after)}</span></button>`;
+      return `<button class="wnode ${cur === w ? "on" : ""} ${n === qs.length ? "done" : ""}" data-w="${w}" ${place(w)} ${open ? "" : `title="opens after ${esc(after)}"`} ${open ? "" : "disabled"}><b>${Q.WORLDS.find(x => x[0] === w)[1]}</b><span>${open ? `${n} of ${qs.length}${n === qs.length ? " ✓" : ""}` : "after " + esc(after)}</span></button>`;
     };
-    const extra = (w, name, text) => `<button class="wnode ${cur === w ? "on" : ""}" data-w="${w}"><b>${name}</b><span>${text}</span></button>`;
+    const extra = (w, name, text) => `<button class="wnode ${cur === w ? "on" : ""}" data-w="${w}" ${place(w)}><b>${name}</b><span>${text}</span></button>`;
     // a world's bounties (airetho): optional theorems, listed after its quests, open once their machines are there
     const bchip = q => chip(q.id, `${esc(q.name)}${finished(q) ? "" : ` <span class="coin">∎${q.pay}</span>`}`, "bounty", !openB(q), "opens once you have " + and(q.tools.map(tool)));
     const homeB = Q.BOUNTIES.filter(q => q.home === cur), bnote = homeB.length ? `<span class="meta bnote" title="optional theorems: each pays once, the first time you craft it">bounties</span>` + homeB.map(bchip).join("") : "";
@@ -943,11 +957,12 @@
       `<button class="mini tiny ${setOpen ? "on" : ""}" data-do="set" aria-expanded="${setOpen}">⚙ settings</button></div>` + (setOpen ? settingsHtml() : "");
     if (fresh()) return put($("quests"), top);                           // the first level: no map yet
     const side = ("zadd" in save.done || lemmas().length || !item ? extra("own", "Playground", lemmas().length ? `${lemmas().length} of your own` : "your own conjectures") : "");
-    put($("quests"), top +
-      `<div class="map"><div class="rows">` + MAP.map(r => `<div class="mrow">` + r.map((w, i) => (i ? `<span class="arr">→</span>` : "") + node(w)).join("") + `</div>`).join("") +
-      `<div class="mrow sub"><span class="arr">↳</span>` + SUB.map(node).join("") + `</div></div>` +
-      `<div class="side">${side}</div></div>` +
+    const was = document.querySelector("#quests .map"), x = was ? was.scrollLeft : null;
+    put($("quests"), top + `<div class="map"><div class="dag">${mapLines()}${Q.WORLDS.map(w => node(w[0])).join("")}${side}</div></div>` +
       `<div class="chips">${list}</div>`);
+    // on a narrow screen the map scrolls sideways: stay where it was, or start at the open world
+    const map = document.querySelector("#quests .map"), on = map.querySelector(".wnode.on");
+    map.scrollLeft = x != null ? x : on ? on.offsetLeft - map.clientWidth / 2 + on.offsetWidth / 2 : 0;
   }
   /* slots the open machine's current direction can't work out from the part it is fed (0 → a·0 needs an a) */
   const slotsFor = (m, d) => { const [from, to] = d === "lr" ? [m.stmt[1], m.stmt[2]] : [m.stmt[2], m.stmt[1]]; return [...L.vars(to)].filter(v => !L.vars(from).has(v)).sort(); };
@@ -1105,7 +1120,7 @@
     const onGoal = sel.b === "g", c = L.ctxAt(game, where), b = onGoal ? { s: c.goal } : c.bench[sel.b], whole = !sel.path.length;
     shown = L.options(game, where, sel.b, sel.path).filter(o => o.step.op !== "rwg" || up("goalrw"));
     const pairs = shown.map((o, i) => [o, i]), tight = pairs.filter(x => !x[0].loose), loose = pairs.filter(x => x[0].loose);
-    let h = `<p class="label">Scanner</p><div class="row" style="margin-bottom:10px"><span class="meta">selected</span>${whole ? `<span class="meta">${onGoal ? "the whole goal" : `the whole of block ${sel.b + 1}`}</span>` : st(L.at(b.s, sel.path), {}, "small")}${onGoal ? `<span class="meta">of the goal</span>` : ""}
+    let h = `<p class="label">Scanner<button class="mini tiny widen" style="display:inline-block" data-do="close" title="close the Scanner (so does Esc, or a click on the background)">✕</button></p><div class="row" style="margin-bottom:10px"><span class="meta">selected</span>${whole ? `<span class="meta">${onGoal ? "the whole goal" : `the whole of block ${sel.b + 1}`}</span>` : st(L.at(b.s, sel.path), {}, "small")}${onGoal ? `<span class="meta">of the goal</span>` : ""}
       <button class="mini tiny" data-do="widen" ${whole ? "disabled" : ""}>widen</button></div><div class="opts">`;
     if (!tight.length) h += `<p class="empty">${onGoal ? (up("goalrw") ? "Nothing unfolds or rewrites this part of the goal." : "Nothing unfolds this part of the goal. Rewriting the goal needs the Goal lever.") : whole ? "No rule does anything to this block." : "Nothing fits this part exactly."}</p>`;
     h += tight.map(x => optHtml(x[0], x[1])).join("");
@@ -1629,6 +1644,11 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
   });
   document.addEventListener("pointercancel", mdragEnd);
   document.addEventListener("keydown", e => { if (game && (e.metaKey || e.ctrlKey) && e.target.tagName !== "INPUT" && (e.key.toLowerCase() === "z" || e.key === "y")) { e.preventDefault(); if (e.shiftKey || e.key === "y") redoStep(false); else undo(); } });
+
+  /* the Scanner closes on Esc and on a click on the background (airetho): anywhere that isn't a part, a block or a control */
+  const closeScan = () => { if (sel) { sel = null; msg = ""; draw(); } };
+  document.addEventListener("click", e => { if (sel && !e.target.closest("button, a, input, summary, details, label, .t, .block, [data-goal], #panel, #tour")) closeScan(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && e.target.tagName !== "INPUT") closeScan(); });
 
   migrateEq();
   migrate();

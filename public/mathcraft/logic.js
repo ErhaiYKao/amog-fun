@@ -200,6 +200,26 @@
     }
     return rebuild(t, k => subst(k, b));
   }
+  /* every letter a binder binds somewhere in t */
+  function binders(t, out = new Set()) {
+    if (BIND.includes(t[0])) out.add(t[1][1]);
+    for (const k of kids(t)) binders(k, out);
+    return out;
+  }
+  /* The same statement with no letter bound twice, one inside the other (airetho): ∀x. x ∈ {x | x ∈ A} is correct and
+     unreadable, ∀y. y ∈ {x | x ∈ A} says the same. The outer one changes, to a letter the statement doesn't use. */
+  function tidy(t) {
+    const used = new Set([...binders(t), ...vars(t)]);
+    return (function walk(u) {
+      if (!kids(u).length) return u;
+      const r = rebuild(u, walk);
+      if (!BIND.includes(r[0]) || !binders(r[2]).has(r[1][1])) return r;
+      const x = r[1][1], i = LETTERS.indexOf(x), y = [...LETTERS.slice(i + 1), ...LETTERS.slice(0, i)].find(l => !used.has(l));
+      if (!y) return r;
+      used.add(y);
+      return [r[0], V(y), subst(r[2], { [x]: V(y) })];
+    })(t);
+  }
   /* Match a pattern against a term. With slots, the pattern's free variables bind, consistently: letters to numbers,
      capitals to statements, and a predicate P(x) whose arguments are variables the pattern binds takes whatever
      stands there, as a statement about x ({ lam, body }); P(…) elsewhere is then checked against that. Without
@@ -635,7 +655,7 @@
         // a ↔ can also stamp one direction of itself (airetho), so it can stand in for the one-way theorems
         if (st.one && e.s[0] !== "↔") throw new Error("only a ↔ stamps one way");
         const s = !st.one ? e.s : st.one === "lr" ? ["→", e.s[1], e.s[2]] : ["→", e.s[2], e.s[1]];
-        return () => c.bench.push({ s: subst(s, fill), deps: [] });
+        return () => c.bench.push({ s: tidy(subst(s, fill)), deps: [] });
       }
       case "rw": case "rwg": {
         const goal = st.op === "rwg";
@@ -728,7 +748,7 @@
             if (!st.fill || st.fill[v] == null || st.fill[v] === "") throw new Error("working backwards, " + m.name + " needs to be told what " + v + " is");
             bind = { ...bind, [v]: suppliedFor(game, p, v, st.fill[v]) };
           }
-          goals = m.premises.map(p => subst(p, bind));
+          goals = m.premises.map(p => tidy(subst(p, bind)));
         }
         const rest = used < 0 ? c.bench : without(c.bench, used);
         const f = () => { c.kids = { kind: "apply", list: goals.map((g, k) => [String(k + 1), child(g, c.hyps, carry(rest))]) }; };
@@ -1063,6 +1083,6 @@
 
   root.MathcraftLogic = {
     Z, S, plus, V, eq, same, vars, sorts, look, asImp, sortOf, isSet, toSet, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
-    start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, fits, paths, value, holds, outOfPlay,
+    start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, fits, paths, value, holds, tidy, outOfPlay,
   };
 })(typeof window !== "undefined" ? window : globalThis);
