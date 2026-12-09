@@ -41,6 +41,10 @@
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .meta { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
   .what { font-size: 16px; color: #d3cfc5; margin: 8px 0; }
+  .defs { border-collapse: collapse; margin: 4px 0 12px; font-size: 16px; color: #d3cfc5; }
+  .defs td { padding: 3px 0; vertical-align: baseline; white-space: nowrap; }
+  .defs td:first-child { text-align: right; color: var(--ink); }
+  .defs .is { padding: 0 12px; font-family: var(--mono); font-size: 12px; color: var(--faint); }
   .msg { color: var(--g2); font-family: var(--mono); font-size: 12.5px; margin: 8px 0 0; }
   .msg:empty { display: none; }
   .coin { color: #f5c04a; font-family: var(--mono); }
@@ -537,6 +541,24 @@
   }
   /* machines with a lever: they rewrite a part of a block (numbers for an equation, statements for a ↔) */
   const rewrites = m => !!m && !m.locked && ["eq", "iff", "hyp"].includes(m.kind);
+  /* the Unfold panel's table: [world, short, long], shown for the worlds the open quest sees */
+  const DEFS = (() => {
+    const V = v => `<i>${v}</i>`, A = V("A"), B = V("B"), a = V("a"), b = V("b"), c = V("c"), x = V("x"), y = V("y");
+    return [
+    ["logic", `${A} ∨ ${B}`, `¬${A} → ${B}`], ["logic", `${A} ∧ ${B}`, `¬(${A} → ¬${B})`], ["logic", "⊤", "¬⊥"],
+    ["iff", `${A} ↔ ${B}`, `(${A} → ${B}) ∧ (${B} → ${A})`],
+    ["add", "2", "S(1)"], ["add", "1", "S(0)"],
+    ["quant", `∃${a}. ${A}`, `¬∀${a}. ¬${A}`],
+    ["ord", `${a} ≤ ${b}`, `∃${c}. ${a} + ${c} = ${b}`], ["ord", `${a} &lt; ${b}`, `S(${a}) ≤ ${b}`],
+    ["div", `${a} ∣ ${b}`, `∃${c}. ${a} · ${c} = ${b}`],
+    ["set", `${A} ⊆ ${B}`, `∀${x}. ${x} ∈ ${A} → ${x} ∈ ${B}`], ["set", `${x} ∈ ${A} ∪ ${B}`, `${x} ∈ ${A} ∨ ${x} ∈ ${B}`],
+    ["set", `${x} ∈ ${A} ∩ ${B}`, `${x} ∈ ${A} ∧ ${x} ∈ ${B}`], ["set", `${x} ∈ ${A} ∖ ${B}`, `${x} ∈ ${A} ∧ ${x} ∉ ${B}`],
+    ["set", `${x} ∉ ${A}`, `¬(${x} ∈ ${A})`], ["set", `${y} ∈ {${x} | ${V("P")}(${x})}`, `${V("P")}(${y})`], ["set", `${y} ∈ ∅`, "⊥"],
+  ]; })();
+  const defsHtml = () => {
+    const w = item && !item.bounty && !item.own ? item.world : null, rows = DEFS.filter(d => Q.sees(w, d[0]));
+    return rows.length ? `<table class="defs">${rows.map(d => `<tr><td>${d[1]}</td><td class="is">is</td><td>${d[2]}</td></tr>`).join("")}</table>` : "";
+  };
   const BLURB = {
     refl: "Anything equals itself. When the two sides of the goal read the same, refl closes it. Its Block press stamps the block <i>t</i> = <i>t</i> for any term <i>t</i> you feed it.",
     induct: "Feed it a letter from the goal. It splits the workshop in two: craft the goal for 0, then craft it for S(<i>n</i>) while holding it for <i>n</i> as a fact. Anything this workshop holds about the letter goes back into the goal first, as <i>A</i> → …",
@@ -554,7 +576,7 @@
     fact: "A statement you have proved, with slots. Fill them in and it puts the block on the bench.",
     apply: "Works backwards. When the goal is <i>Q</i>, tap a block <i>P</i> → <i>Q</i> (it is used up) or drag it onto the goal, and the goal becomes <i>P</i>. A rule that concludes the goal leaves one goal for each thing it takes.",
     have: "A lemma in the middle of a proof: type a statement about what is in play. You craft it in a workshop of its own, then carry on with it on the bench. Nothing on the bench is lost.",
-    unfold: "∨, ∧, ↔ and ⊤ are definitions: <i>A</i> ∨ <i>B</i> is ¬<i>A</i> → <i>B</i>, <i>A</i> ∧ <i>B</i> is ¬(<i>A</i> → ¬<i>B</i>), <i>A</i> ↔ <i>B</i> is (<i>A</i> → <i>B</i>) ∧ (<i>B</i> → <i>A</i>), and ⊤ is ¬⊥. (¬<i>A</i> is just how <i>A</i> → ⊥ is written.) Numerals are definitions too: 2 is S(1) and 1 is S(0). So is order: <i>a</i> ≤ <i>b</i> is ∃<i>c</i>. <i>a</i> + <i>c</i> = <i>b</i>, and <i>a</i> &lt; <i>b</i> is S(<i>a</i>) ≤ <i>b</i>. And sets: <i>A</i> ⊆ <i>B</i> is ∀<i>x</i>. <i>x</i> ∈ <i>A</i> → <i>x</i> ∈ <i>B</i>, <i>x</i> ∈ <i>A</i> ∪ <i>B</i> is <i>x</i> ∈ <i>A</i> ∨ <i>x</i> ∈ <i>B</i>, <i>x</i> ∈ <i>A</i> ∩ <i>B</i> is <i>x</i> ∈ <i>A</i> ∧ <i>x</i> ∈ <i>B</i>, <i>x</i> ∈ <i>A</i> ∖ <i>B</i> is <i>x</i> ∈ <i>A</i> ∧ <i>x</i> ∉ <i>B</i>, and <i>x</i> ∉ <i>B</i> is ¬(<i>x</i> ∈ <i>B</i>). (That nothing is in ∅ is an axiom, not a definition.) Tap a part of a block or of the goal to unfold it, or fold it back. Free: it takes no step.",
+    unfold: "Tap a part of a block or of the goal: a definition unfolds into what it is short for, and back. Free.",
     byc: "Proof by contradiction: suppose the goal is false and reach ⊥. It opens a workshop that holds ¬<i>P</i>, with the goal ⊥. It is Apply Double negation followed by Assume, in one step.",
   };
 
@@ -1172,7 +1194,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
       } else if (m.kind === "have") {
         h += `<p class="what">${BLURB.have}</p><div class="row"><input class="term" id="lemma" value="${esc(lemmaText)}" placeholder="a statement, like a+0 = 0+a" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the lemma to craft"><button class="mini" data-do="have">open a workshop</button></div>`;
       } else if (m.kind === "unfold") {
-        h += `<p class="what">${BLURB.unfold}</p><div class="row"><span class="meta">¬<i>P</i> is only a way of writing <i>P</i> → ⊥:</span><button class="mini tiny ${save.plain ? "on" : ""}" data-do="plain">${save.plain ? "showing P → ⊥ everywhere" : "show ¬P as P → ⊥"}</button></div>`;
+        h += `<p class="what">${BLURB.unfold}</p>${defsHtml()}<div class="row"><span class="meta">¬<i>P</i> is only a way of writing <i>P</i> → ⊥:</span><button class="mini tiny ${save.plain ? "on" : ""}" data-do="plain">${save.plain ? "showing P → ⊥ everywhere" : "show ¬P as P → ⊥"}</button></div>`;
       } else if (m.kind === "obtain") {
         h += `<p class="what">${BLURB.obtain}</p><div class="row"><input class="term" id="wname" maxlength="1" value="${esc(wname)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="a letter for the witness"><span class="meta">a name for the number, if you like (blank: one is picked), then tap the block</span></div>`;
       } else if (m.kind === "cases") {
