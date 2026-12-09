@@ -13,6 +13,7 @@ const PAGES = {
   "": { title: "amog.fun · Math Games, Puzzles & Trinkets", name: "amog.fun" },
   "mathcraft": { title: "Mathcraft: Prove Theorems by Crafting · amog.fun", name: "Mathcraft" },
   "vertex": { title: "VERTEX: First-Person Shotgun Platformer · amog.fun", name: "VERTEX" },
+  "ordinals": { title: "Ordinal Calculator: Veblen, Buchholz ψ & Fundamental Sequences · amog.fun", name: "Ordinal Calculator" },
   "cgt": { title: "CGT Playground: Combinatorial Game Theory · amog.fun", name: "CGT Playground" },
   "coefficient-game": { title: "The Coefficient Choosing Game · amog.fun", name: "The Coefficient Choosing Game" },
   "fermimac": { title: "Fermimac: Estimation Game & Fermi Questions · amog.fun", name: "Fermimac" },

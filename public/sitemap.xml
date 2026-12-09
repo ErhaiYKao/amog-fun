@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://amog.fun/</loc><lastmod>2026-11-27</lastmod></url>
-  <url><loc>https://amog.fun/mathcraft/</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://amog.fun/mathcraft/</loc><lastmod>2026-12-06</lastmod></url>
   <url><loc>https://amog.fun/vertex/</loc><lastmod>2026-11-22</lastmod></url>
+  <url><loc>https://amog.fun/ordinals/</loc></url>
   <url><loc>https://amog.fun/cgt/</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://amog.fun/coefficient-game/</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://amog.fun/fermimac/</loc><lastmod>2026-11-27</lastmod></url>
@@ -11,8 +12,8 @@
   <url><loc>https://amog.fun/palinode/</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://amog.fun/alchemy/</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://amog.fun/coin-flips/</loc><lastmod>2026-11-27</lastmod></url>
-  <url><loc>https://amog.fun/blog/</loc><lastmod>2026-11-27</lastmod></url>
-  <url><loc>https://amog.fun/blog/induction/</loc></url>
+  <url><loc>https://amog.fun/blog/</loc><lastmod>2026-11-29</lastmod></url>
+  <url><loc>https://amog.fun/blog/induction/</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://amog.fun/blog/dirichlet/</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://amog.fun/blog/linear-algebra/</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://amog.fun/blog/mobius/</loc><lastmod>2026-11-27</lastmod></url>
@@ -24,7 +25,7 @@
   <url><loc>https://amog.fun/nim/staircase/</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://amog.fun/nim/northcott/</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://amog.fun/nim/subtraction/</loc><lastmod>2026-11-27</lastmod></url>
-  <url><loc>https://amog.fun/nim/hackenbush/</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://amog.fun/nim/hackenbush/</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://amog.fun/whack-a-moni/</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://amog.fun/amog-space-program/</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://amog.fun/axis-order-incremental/</loc><lastmod>2026-11-27</lastmod></url>

@@ -1,5 +1,17 @@
 [
   {
+    "slug": "ordinals",
+    "title": "Ordinal Calculator",
+    "signature": "ordinals : Notation → On",
+    "blurb": "Count past infinity in cells: ordinal arithmetic, $\\varepsilon$, $\\zeta$, $\\eta$ and $\\Gamma$ numbers, the Veblen hierarchy, Buchholz's $\\psi$ up to $\\psi_0(\\Omega_\\omega)$, comparisons, fundamental sequences and your own variables.",
+    "tags": [
+      "math",
+      "tool"
+    ],
+    "group": "etc",
+    "short": "Add, compare and climb ordinals, from ω to ψ₀(Ω_ω)."
+  },
+  {
     "slug": "mathcraft",
     "title": "Mathcraft",
     "signature": "mathcraft : Axioms → Theorems",

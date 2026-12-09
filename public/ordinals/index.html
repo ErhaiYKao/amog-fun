@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ordinal Calculator: Veblen, Buchholz ψ &amp; Fundamental Sequences · amog.fun</title>
+<meta name="description" content="An ordinal calculator: add, multiply and exponentiate ordinals, epsilon, zeta, eta and Gamma numbers, the Veblen hierarchy (finitary and extended), Buchholz's psi functions and Madore's psi, comparisons, fundamental sequences and your own variables, in cells like a graphing calculator.">
+<!-- seo -->
+<link rel="canonical" href="https://amog.fun/ordinals/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Magnussen Institute for Applied Fun">
+<meta property="og:url" content="https://amog.fun/ordinals/">
+<meta property="og:title" content="Ordinal Calculator">
+<meta property="og:description" content="An ordinal calculator: add, multiply and exponentiate ordinals, epsilon, zeta, eta and Gamma numbers, the Veblen hierarchy (finitary and extended), Buchholz's psi functions and Madore's psi, comparisons, fundamental sequences and your own variables, in cells like a graphing calculator.">
+<meta property="og:image" content="https://amog.fun/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"amog.fun","item":"https://amog.fun/"},{"@type":"ListItem","position":2,"name":"Ordinal Calculator","item":"https://amog.fun/ordinals/"}]}</script>
+<!-- /seo -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230a0a0f'/><text x='32' y='46' font-size='40' text-anchor='middle' font-family='Georgia,serif' font-style='italic' fill='%234fd6e8'>ω</text></svg>">
+<link rel="stylesheet" href="/assets/amog.css">
+<script src="/assets/ach.js" defer></script>
+<script src="/assets/ink.js" defer></script>
+<script src="/assets/math.js" defer></script>
+<script src="/ordinals/ord.js?v=1"></script>
+<style>
+  .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
+  .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(40px, 7vw, 68px); line-height: 1; margin: 6px 0 10px; }
+  .head p { margin: 0 0 20px; color: #d3cfc5; max-width: 72ch; }
+  .meta { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+  .mini { font-family: var(--mono); font-size: 12.5px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--bg-3); color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .mini:hover { border-color: var(--muted); }
+  .mini.on { border-color: var(--g1); color: var(--g1); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .card { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px 18px; margin-bottom: 18px; }
+  .card h2 { font-family: var(--display); font-weight: 400; font-size: 30px; margin: 0 0 4px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  /* the notebook: one cell per line, like a graphing calculator without the graph */
+  .cells { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); margin: 12px 0 10px; }
+  .cell { display: grid; grid-template-columns: 34px minmax(0, 1fr) 30px; border-top: 1px solid var(--line); }
+  .cell:first-child { border-top: 0; }
+  .cell.focus { background: #4fd6e80a; }
+  .cell .num { font-family: var(--mono); font-size: 11px; color: var(--faint); padding: 12px 0 0; text-align: center; border-right: 1px solid var(--line); }
+  .cell.focus .num { color: var(--g1); border-right-color: #4fd6e866; }
+  .cell .body { padding: 6px 10px 8px; min-width: 0; }
+  .src { width: 100%; font-family: var(--mono); font-size: 15px; padding: 5px 2px; border: 0; background: transparent; color: var(--ink); outline: none; }
+  .src::placeholder { color: var(--faint); }
+  .out { overflow-x: auto; overflow-y: hidden; padding: 1px 0; min-height: 0; }
+  .out:empty { display: none; }
+  .out .katex { font-size: 1.12em; }
+  .eq { color: var(--muted); }
+  .err { color: var(--g2); font-family: var(--mono); font-size: 12.5px; }
+  .bool { font-family: var(--mono); font-size: 12px; padding: 1px 9px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 2px; }
+  .bool.t { color: var(--g3); border-color: #c8f04a66; } .bool.f { color: var(--g2); border-color: #ff5a5f66; }
+  .sub { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+  .sub .psi { overflow-wrap: anywhere; }
+  .sub button { font: inherit; color: var(--muted); background: none; border: 0; border-bottom: 1px dashed var(--line-2); padding: 0; cursor: pointer; }
+  .sub button:hover, .sub button.on { color: var(--g1); border-bottom-color: var(--g1); }
+  .fs { margin-top: 6px; padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--line-2); font-size: 15px; }
+  .fs .meta { margin-bottom: 4px; }
+  .fs ol { margin: 0; padding-left: 0; list-style: none; }
+  .fs li { overflow-x: auto; overflow-y: hidden; padding: 1px 0; }
+  .x { border: 0; background: none; color: var(--faint); font-size: 18px; cursor: pointer; padding: 8px 0 0; align-self: start; }
+  .x:hover { color: var(--g2); }
+
+  .ref h3 { font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--g1); margin: 14px 0 4px; }
+  .ref h3:first-of-type { margin-top: 8px; }
+  .ref p { font-size: 15px; margin: 0 0 4px; color: #d3cfc5; line-height: 1.55; }
+  .ref code { font-family: var(--mono); font-size: 12.5px; color: var(--ink); background: var(--bg-3); border: 1px solid var(--line-2); border-radius: 6px; padding: 0 5px; cursor: pointer; white-space: nowrap; }
+  .ref code:hover { border-color: var(--g1); }
+  .theory { max-width: 76ch; margin: 30px 0 10px; }
+  .theory h2 { font-family: var(--display); font-weight: 400; font-size: 34px; margin: 0 0 8px; }
+  .theory p { color: #d3cfc5; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--bg-3); border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 14px; font-family: var(--mono); font-size: 12.5px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 40; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar"><a class="brand" href="/">amog<span class="dot">.</span>fun<span class="circ">∘</span></a><nav><a href="/#objects">← all objects</a></nav></header>
+  <div class="head">
+    <div class="sig">ordinals : Notation → On</div>
+    <h1>Ordinal Calculator</h1>
+    <p>Counting past infinity, one cell at a time. Type an ordinal in any cell: $\omega^\omega + 1$, $\varepsilon_0$, $\varphi(1, 0, 0)$, $\psi_0(\Omega_2)$. Amog puts it in normal form, compares it with others, and shows how to approach it from below. Name things with <span class="mono">a = …</span> or <span class="mono">f(x) = …</span>, and use them in any other cell.</p>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Notebook</h2>
+      <div class="meta">Enter adds a cell, Backspace on an empty cell removes it, ↑ ↓ move between cells. The small line is Buchholz's ψ form; <span style="color:var(--muted)">[n]</span> shows the fundamental sequence.</div>
+      <div class="cells" id="cells"></div>
+      <div class="row"><button class="mini" id="add">+ cell</button><button class="mini" id="share">copy share link</button><button class="mini" id="examples">examples</button><button class="mini" id="clear">clear all</button></div>
+    </section>
+
+    <section class="card ref" id="ref">
+      <h2>What to type</h2>
+      <div class="meta">Click anything to add it as a new cell. Greek letters work too (ω Ω ε ζ η Γ φ ψ).</div>
+      <h3>Arithmetic</h3>
+      <p><code>w</code> is $\omega$. Then <code>+</code>, <code>*</code> and <code>^</code> (right to left): <code>(w+1)*w</code>, <code>w*(w+1)</code>, <code>2^w</code>, <code>w^w^w</code>. Ordinals don't commute: <code>1 + w == w</code>.</p>
+      <h3>Fixed points</h3>
+      <p>$\varepsilon_\alpha$, $\zeta_\alpha$, $\eta_\alpha$, $\Gamma_\alpha$: <code>e_0</code>, <code>e_{w+1}</code>, <code>e_(e_0)</code>, <code>z_0</code>, <code>eta_0</code>, <code>G_0</code>.</p>
+      <h3>Veblen</h3>
+      <p><code>phi(a, b)</code> is $\varphi_a(b)$; more arguments give the finitary hierarchy, <code>phi(1, 0, 0)</code> $= \Gamma_0$. Put an argument at any position with @: <code>phi(1@w)</code> is the small Veblen ordinal, <code>phi(1@O)</code> the large one.</p>
+      <h3>Collapsing functions</h3>
+      <p><code>O</code>, <code>O_2</code>, <code>O_w</code> are $\Omega = \Omega_1$, $\Omega_2$, $\Omega_\omega$. Buchholz's <code>psi_0(O)</code> $= \varepsilon_0$, <code>psi_0(O_2)</code>, <code>psi_1(O_2)</code>, up to <code>psi_0(O_w)</code>. Madore's one-$\Omega$ <code>psi(O^O)</code> $= \Gamma_0$, <code>psi(psi_1(O_2))</code>.</p>
+      <h3>Big names</h3>
+      <p><code>SVO</code>, <code>LVO</code>, <code>BHO</code>, <code>TFBO</code>: small and large Veblen, Bachmann–Howard, Takeuti–Feferman–Buchholz.</p>
+      <h3>Fundamental sequences</h3>
+      <p><code>e_0[3]</code> or <code>fs(e_0, 3)</code> is the 3rd step up to $\varepsilon_0$, <code>dom(x)</code> how long the sequence is ($\omega$, or $\Omega_k$ for things like <code>O[e_0]</code>).</p>
+      <h3>Compare and name</h3>
+      <p><code>e_0 < z_0</code>, <code><=</code>, <code>></code>, <code>>=</code>, <code>==</code>, <code>!=</code>, <code>max(a, b)</code>. Definitions: <code>a = z_0 + 1</code>, <code>f(x) = phi(x, 0)</code>, then <code>f(f(a))</code>.</p>
+    </section>
+  </div>
+
+  <section class="theory">
+    <h2>How Amog counts past infinity</h2>
+    <p>Every ordinal below $\omega^{\omega^{\cdots}}$ has a Cantor normal form $\omega^{\alpha_1} c_1 + \dots + \omega^{\alpha_k} c_k$ with $\alpha_1 &gt; \dots &gt; \alpha_k$, and that's what arithmetic works on: $1 + \omega = \omega$ but $\omega + 1 &gt; \omega$, $2^\omega = \omega$, $(\omega + 1)\cdot\omega = \omega^2$. It runs out at $\varepsilon_0$, the first $\alpha$ with $\omega^\alpha = \alpha$.</p>
+    <p>The Veblen functions keep going: $\varphi(0, \beta) = \omega^\beta$, and $\varphi(\alpha, \cdot)$ enumerates the common fixed points of every $\varphi(\gamma, \cdot)$ with $\gamma &lt; \alpha$. So $\varepsilon_\beta = \varphi(1, \beta)$, $\zeta_\beta = \varphi(2, \beta)$, $\eta_\beta = \varphi(3, \beta)$. More arguments push further: $\Gamma_0 = \varphi(1, 0, 0)$ is the first $\alpha$ with $\varphi(\alpha, 0) = \alpha$, and with arguments at transfinite positions you reach the small and large Veblen ordinals.</p>
+    <p>Past that you need uncountable help. Buchholz's $\psi_\nu(\alpha)$ is the least ordinal you can't build from below $\Omega_\nu$ using $+$ and the $\psi$'s applied to arguments below $\alpha$; the $\Omega$'s inside only leave traces behind. $\psi_0(\Omega) = \varepsilon_0$, $\psi_0(\Omega^\Omega) = \Gamma_0$, $\psi_0(\Omega_2)$ is the Bachmann–Howard ordinal and $\psi_0(\Omega_\omega)$ the Takeuti–Feferman–Buchholz ordinal. Every value here lives in that system, in Buchholz's standard form, so two ordinals are equal exactly when their forms agree and comparing is reading left to right. The small line under each cell shows it.</p>
+    <p>\begin{example}$\psi_0(\varepsilon_0 + 1) = \varepsilon_0$: to build $\varepsilon_0$ you need $\psi_0(\Omega)$, and $\Omega$ is too big an argument. Amog rewrites it to the standard $\psi_0(\Omega)$, which is how inputs like <span class="mono">e_(z_0)</span> collapse to $\zeta_0$.\end{example}</p>
+    <p>A limit ordinal $\alpha$ has a fundamental sequence $\alpha[0] &lt; \alpha[1] &lt; \cdots$ climbing to it: $\varepsilon_0[n]$ is a tower of $n + 1$ omegas. Amog uses Buchholz's sequences. Some ordinals, like $\Omega$, can't be reached in $\omega$ steps, and then the index is any smaller ordinal: $\Omega[\alpha] = \alpha$.</p>
+  </section>
+
+  <footer class="footer"><span>amog.fun/ordinals</span><span>every ordinal is the set of the ones before it</span></footer>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  "use strict";
+  const O = window.Ord, $ = id => document.getElementById(id), KEY = "amog.ordinals.v1";
+  const EXAMPLES = ["w^w + 1", "(w + 1)*w", "e_0 == w^e_0", "a = phi(2, 0)", "a < G_0", "e_0[3]", "f(x) = phi(x, 0)", "f(f(1))", "psi_0(O_2)", ""];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  let cells = [], open = new Set(), focusAt = -1, timer = 0;
+
+  function load() {
+    const h = location.hash.match(/^#c=(.*)$/);
+    if (h) { try { const c = JSON.parse(decodeURIComponent(h[1])); if (Array.isArray(c) && c.every(x => typeof x === "string")) { history.replaceState(null, "", location.pathname); return c.slice(0, 200); } } catch {} }
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.cells) && s.cells.length) return s.cells; } catch {}
+    return EXAMPLES.slice();
+  }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ cells })); } catch {} };
+
+  // KaTeX once math.js has loaded it; plain text until then
+  let pending = [];
+  function texInto(el, tex, plain) {
+    if (window.katex) { try { window.katex.render(tex, el, { throwOnError: false }); return; } catch {} }
+    el.textContent = plain;
+    pending.push([el, tex]);
+  }
+  const waitKatex = setInterval(() => {
+    if (!window.katex) return;
+    clearInterval(waitKatex);
+    for (const [el, tex] of pending) if (el.isConnected) { try { window.katex.render(tex, el, { throwOnError: false }); } catch {} }
+    pending = [];
+  }, 150);
+
+  function build() {
+    $("cells").innerHTML = cells.map((src, i) => `<div class="cell" data-i="${i}"><div class="num">${i + 1}</div><div class="body"><input class="src" value="${esc(src)}" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${i === cells.length - 1 ? "type an ordinal…" : ""}"><div class="out"></div><div class="sub"></div><div class="fsbox"></div></div><button class="x" title="remove">×</button></div>`).join("");
+    document.querySelectorAll(".src").forEach(inp => {
+      const i = +inp.closest(".cell").dataset.i;
+      inp.oninput = () => { cells[i] = inp.value; save(); clearTimeout(timer); timer = setTimeout(compute, 120); };
+      inp.onfocus = () => { document.querySelectorAll(".cell").forEach(c => c.classList.toggle("focus", c === inp.closest(".cell"))); };
+      inp.onkeydown = e => key(e, i, inp);
+    });
+    document.querySelectorAll(".x").forEach(b => (b.onclick = () => remove(+b.closest(".cell").dataset.i, false)));
+    compute();
+    if (focusAt >= 0) { const inp = document.querySelectorAll(".src")[focusAt]; if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } focusAt = -1; }
+  }
+  function key(e, i, inp) {
+    if (e.key === "Enter") { e.preventDefault(); insert(i + 1, ""); }
+    else if (e.key === "Backspace" && !inp.value && cells.length > 1) { e.preventDefault(); remove(i, true); }
+    else if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); document.querySelectorAll(".src")[i - 1].focus(); }
+    else if (e.key === "ArrowDown" && i < cells.length - 1) { e.preventDefault(); document.querySelectorAll(".src")[i + 1].focus(); }
+  }
+  // fundamental-sequence panels follow their cell
+  const shift = (from, by) => { open = new Set([...open].map(k => k >= from ? k + by : k).filter(k => k >= 0)); };
+  function insert(at, src) { cells.splice(at, 0, src); shift(at, 1); focusAt = at; save(); build(); }
+  function remove(i, back) {
+    cells.splice(i, 1); open.delete(i); shift(i + 1, -1);
+    if (!cells.length) cells.push("");
+    focusAt = back ? Math.max(0, i - 1) : -1; save(); build();
+  }
+
+  function compute() {
+    const res = O.run(cells);
+    const els = document.querySelectorAll(".cell");
+    res.forEach((r, i) => {
+      const el = els[i];
+      if (!el) return;
+      const out = el.querySelector(".out"), sub = el.querySelector(".sub"), fsbox = el.querySelector(".fsbox");
+      out.innerHTML = ""; sub.innerHTML = ""; fsbox.innerHTML = "";
+      if (r.kind === "empty") return;
+      if (r.kind === "error") { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+      const lhs = O.cellTex(r.ast);
+      if (r.kind === "fn") { texInto(out.appendChild(document.createElement("span")), lhs, cells[i]); sub.textContent = "a function: use it in other cells"; return; }
+      if (r.kind === "bool") {
+        texInto(out.appendChild(document.createElement("span")), lhs, cells[i]);
+        out.insertAdjacentHTML("beforeend", `<span class="bool ${r.bool ? "t" : "f"}">${r.bool}</span>`);
+        sub.innerHTML = `<span class="psi">${esc(O.text(r.left))} ${O.cmp(r.left, r.right) < 0 ? "<" : O.cmp(r.left, r.right) > 0 ? ">" : "="} ${esc(O.text(r.right))}</span>`;
+        return;
+      }
+      const v = r.value, rt = O.tex(v), shown = lhs.replace(/\s/g, "") === rt.replace(/\s/g, "") ? rt : `${lhs} = ${rt}`;
+      texInto(out.appendChild(document.createElement("span")), shown, O.text(v));
+      const d = O.dom(v), lim = d.kind === "omega" || d.kind === "big";
+      sub.innerHTML = `<span class="psi" title="Buchholz's ψ, standard form">ψ: ${esc(O.psiText(v))}</span>` +
+        (d.kind === "zero" ? "" : `<button class="fsb ${open.has(i) ? "on" : ""}">${lim ? "[n]" : "successor"}</button>`);
+      const b = sub.querySelector(".fsb");
+      if (b) b.onclick = () => { open.has(i) ? open.delete(i) : open.add(i); compute(); };
+      if (open.has(i)) fsPanel(fsbox, v, d);
+    });
+  }
+  function fsPanel(box, v, d) {
+    const div = document.createElement("div");
+    div.className = "fs";
+    box.appendChild(div);
+    if (d.kind === "succ") {
+      const p = O.fs(v, O.ZERO);
+      div.innerHTML = `<div class="meta">a successor: one more than</div>`;
+      texInto(div.appendChild(document.createElement("div")), O.tex(p), O.text(p));
+      return;
+    }
+    let idx;
+    if (d.kind === "omega") { div.innerHTML = `<div class="meta">length ω: α[0] &lt; α[1] &lt; … → α</div>`; idx = [0, 1, 2, 3, 4].map(n => [String(n), O.nat(n)]); }
+    else {
+      const name = d.k === 1 ? "Ω" : `Ω_${d.k}`;
+      div.innerHTML = `<div class="meta">length ${name}: one step for every ordinal below ${name}</div>`;
+      idx = [["0", O.ZERO], ["1", O.ONE], ["\\omega", O.OMEGA], ["\\varepsilon_0", O.phiList([O.ONE, O.ZERO])]];
+      if (d.k > 1) idx.push(["\\Omega" + (d.k > 2 ? `_{${d.k - 1}}` : ""), O.Om(d.k - 1)]);
+    }
+    const ol = div.appendChild(document.createElement("ol"));
+    O.budget();
+    for (const [lab, n] of idx) {
+      const li = ol.appendChild(document.createElement("li"));
+      try { const x = O.fs(v, n); texInto(li, `\\alpha[${lab}] = ${O.tex(x)}`, `[${lab}] = ${O.text(x)}`); }
+      catch (e) { li.innerHTML = `<span class="err">${esc(e.message)}</span>`; break; }
+    }
+    O.budget();
+  }
+
+  function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1600); }
+  $("add").onclick = () => insert(cells.length, "");
+  $("clear").onclick = () => { if (!confirm("Clear every cell?")) return; cells = [""]; open.clear(); focusAt = 0; save(); build(); };
+  $("examples").onclick = () => { const keep = cells.filter(c => c.trim()); cells = keep.concat(EXAMPLES.filter(e => !keep.includes(e))); open.clear(); save(); build(); };
+  $("share").onclick = async () => {
+    const url = location.origin + location.pathname + "#c=" + encodeURIComponent(JSON.stringify(cells.filter(c => c.trim())));
+    try { await navigator.clipboard.writeText(url); toast("link copied"); } catch { prompt("Copy this link:", url); }
+  };
+  $("ref").addEventListener("click", e => {
+    const c = e.target.closest("code");
+    if (!c) return;
+    const at = cells.length && !cells[cells.length - 1].trim() ? cells.length - 1 : cells.length;
+    if (at === cells.length) cells.push(""); else open.delete(at);
+    cells[at] = c.textContent; focusAt = at; save(); build();
+  });
+  cells = load();
+  build();
+})();
+</script>
+</body>
+</html>
