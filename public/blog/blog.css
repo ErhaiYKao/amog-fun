@@ -17,6 +17,7 @@
 .post h3 .n { font-size: .55em; }
 .post section:first-of-type h2 { margin-top: 24px; }
 .post p { margin: 0 0 1em; }
+.post p.caption { margin-top: -.4em; text-align: center; font-size: .9em; color: var(--muted); }
 .post ol, .post ul { padding-left: 1.6em; margin: .4em 0 1em; }
 .post li { margin: .3em 0; }
 .post li::marker { color: var(--muted); font-family: var(--mono); font-size: .85em; }

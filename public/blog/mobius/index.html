@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Möbius Inversion &amp; Inclusion-Exclusion · amog.fun</title>
-<meta name="description" content="Inclusion-exclusion as counting the elements that are new to each set, and its structural cousin: coproducts and pushouts. Notes by Amog Magnussen.">
+<meta name="description" content="Inclusion-exclusion as counting the elements that are new to each set, its structural cousin (coproducts and pushouts), and the measure it leads to: the Euler characteristic. Notes by Amog Magnussen.">
 <!-- seo -->
 <link rel="canonical" href="https://amog.fun/blog/mobius/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Magnussen Institute for Applied Fun">
 <meta property="og:url" content="https://amog.fun/blog/mobius/">
 <meta property="og:title" content="Möbius">
-<meta property="og:description" content="Inclusion-exclusion as counting the elements that are new to each set, and its structural cousin: coproducts and pushouts.">
+<meta property="og:description" content="Inclusion-exclusion as counting the elements that are new to each set, its structural cousin (coproducts and pushouts), and the Euler characteristic.">
 <meta property="og:image" content="https://amog.fun/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -49,7 +49,7 @@
       <ol>
         <li>Computing the number of permutations on a set without fixed points</li>
         <li>Computing the number of proper colorings of a graph</li>
-        <li>Computing the number of surjective maps from one set to another (this one is particularly important)</li>
+        <li>Computing the number of surjective maps from one set to another (this one will be a particular area of focus later)</li>
       </ol>
       <p>The base case of 1 set is trivial: $|U-A_1|=|U|-|A_1|$. We can start with two sets.</p>
 
@@ -69,7 +69,7 @@ A_1 \cap A_2 \arrow[dr, no head] & A_1 \cap A_3 \arrow[d, no head] & A_2 \cap A_
     & A_1 \cap A_2 \cap A_3 &
 </script>
 
-      <p>We again want to find the elements which are "new" to $U$, that is, not in any lower set. This is the total size of $U$, minus the number of elements which are new to each set below $U$. This relies on each element having a lowest set containing it. We can again calculate these by induction.</p>
+      <p>We again want to find the elements which are "new" to $U$, that is, not in any lower set. This is the total size of $U$, minus the number of elements which are new to each set below $U$. This relies on each element having a lowest set that contains it. We can again calculate these by induction.</p>
       <p>Let's actually calculate how many elements are new to $U$ using only the size of each set. Letting $n=|U|$, $n_i=|A_i|$, $n_{ij}=|A_i\cap A_j|$, and $n_{123}=|A_1\cap A_2\cap A_3|$, and counting new elements from the bottom up, we have<sup class="fnref"><a href="#fn1" id="fnref1" aria-label="footnote 1">1</a></sup></p>
 
 <script type="text/tikzcd" data-col-sep="1.6">
@@ -90,23 +90,43 @@ n_{12}-n_{123} \arrow[dr, no head] & n_{13}-n_{123} \arrow[d, no head] & n_{23}-
         <li>The direct sum of two abelian groups (or rings, vector spaces, modules, etc)</li>
         <li>The disjoint union of topological spaces (or manifolds)</li>
       </ol>
-      <p>When $A\cap B$ is non-empty, this generalizes from a coproduct to a specific type of pushout. For sets, this is just the union, but for other categories, it is simplest to define it as a quotient of the coproduct, where all the elements of $A$ and $B$ that intersect are identified. (Note that by default, a coproduct treats $A$ and $B$ as completely disjoint, even if they are not).</p>
-      $$\begin{CD}
-          Z @>>> Y \\
-          @VVV @VVV \\
-          X @>>> X \sqcup_Z Y
-      \end{CD}$$
       <p>Notable is the absence of groups from this list, the coproduct object for groups is quite ugly (free product), though the same principles should apply.</p>
-      <p>Inductively, we can understand a union/sum of three structures if we understand every intersection between them. (We can understand $A \cup B$ and $C$, and then $(A\cup B)\cap C=(A\cap C)\cup(B\cap C)$, which we can understand by understanding $(A\cap C)\cap(B\cap C)=A\cap B\cap C$).</p>
+      <p>When $A\cap B$ is non-empty, this generalizes to the notion of a pushout. (Or, at least, it is an example of a pushout, pushouts are even more general). For sets, this is just the union, but for other categories, it is simplest to define it as a coproduct quotient, where all the elements of $A$ and $B$ that intersect are identified.<sup class="fnref"><a href="#fn2" id="fnref2" aria-label="footnote 2">2</a></sup></p>
+      $$\begin{CD}
+          Z @>>> B \\
+          @VVV @VVV \\
+          A @>>> A \sqcup_Z B
+      \end{CD}$$
+      <p class="caption">The diagram of a pushout. For our purposes, $Z=A\cap B$, and the maps to $A$ and $B$ are inclusion maps.</p>
+      <p>For sets, this process, applied inductively, allows us to understand the structure of $A\cup B\cup C$, given all the intersections. In particular, we break it down into $(A\cup B)\cup C$. We can already deal with $(A\cup B)$ and $C$, so it is just a question of dealing with $(A\cup B)\cap C=(A\cap C)\cup(B\cap C)$, which we can understand by understanding $(A\cap C)\cap(B\cap C)=A\cap B\cap C$.</p>
+      <p>This works for unions, but it can fail when the coproduct object is something other than a union. For example, with abelian groups (or vector spaces), it is not true that $(A+B)\cap C=(A\cap C)+(B\cap C)$. (Exercise: which side contains the other?)</p>
+      <p>For topological spaces, every set of spaces $A$, $B$, and $A\cap B$ will form some pushout. However, given a space $X$, and subsets $A,B\subset X$ such that $A\cup B=X$, it is not necessarily true that the pushout with $A\cup B$ will be homeomorphic to $X$. For example, if $X=[0,1]$, $A=[0,0.5)$, and $B=[0.5,1]$, since $A$ and $B$ have empty intersection, their pushout is their disjoint union, which unlike $X$ is not connected.</p>
+      <p>In order to ensure the pushout is equal to $X$, it is sufficient (though not necessary) for $A$ and $B$ to either both be closed in $X$, or both be open. Here, the closed case will prove more useful to us.</p>
+    </section>
+
+    <section data-section="3" id="s3">
+      <h2><span class="n">§3</span>Measuring Structures</h2>
+      <p>For sets, inclusion-exclusion respected the "measure" of cardinality. This measure assigns a natural number to each set and obeys $\mu(A\cup B)=\mu(A)+\mu(B)-\mu(A\cap B)$.</p>
+      <p>There is a similarly natural choice of measure for vector spaces: dimension. It is a fairly well-known linear algebra fact that $\dim(U+V)=\dim(U)+\dim(V)-\dim(U\cap V)$. From the previous section, we know that intersection does not distribute over sums, which caused issues with analyzing a sum of 3 spaces. Indeed,</p>
+      $$\dim(U+V+W)=\dim(U)+\dim(V)+\dim(W)-\dim(U\cap V)-\dim(U\cap W)-\dim(V\cap W)+\dim(U\cap V\cap W)$$
+      <p>fails, for example in $\R^3$ when $U,$ $V,$ and $W$ are 3 distinct planes which all intersect at the same line.</p>
+      <p>Unfortunately, there is only one type of structure I know of that admits an interesting measure in this way: topological spaces. Since the initial object (empty space) is the identity under coproducts, it should have measure 0. Logically, a measure of 1 for a single point makes sense. Starting with this alone is far too weak, we can only so far determine the measure of a finite space with the discrete topology to be its cardinality. However, if we require that our measure is homotopy invariant, things get interesting.</p>
+      <p>A homotopy can be thought of as a continuous deformation of one space into another. This deformation is allowed to stretch or shrink, even to an infinite thinness. (For example, shrinking a line to a single point). However, it is not allowed to create or fill holes. A disk is homotopic to a single point, but a circle is not.</p>
+      <p>Thus, if a point has measure one, so does a line, line segment, disk, plane, square, cube, and so on. We'll call this measure $\chi$, and speed through a few calculations, which you should independently verify.</p>
+      <p>A circle can be covered by two closed intervals (1-discs) which intersect at two points (a 0-sphere), so its measure is $\chi(S^1)=\chi(D^1)+\chi(D^1)-\chi(S^0)=1+1-2=0$.</p>
+      <p>A sphere can be covered by two discs which intersect at a circle, so its measure is $\chi(S^2)=\chi(D^2)+\chi(D^2)-\chi(S^1)=1+1-0=2$.</p>
+      <p>As an exercise, try proving that the measure of a torus is $\chi(S^1\times S^1)=0$.</p>
+      <p>Since the topological coproduct is the disjoint union, this will generalize to more than 2 sets. This allows us to apply the formula to polyhedra, considering them as a union of their faces. Then, each non-empty pairwise intersection is an edge, and each triple intersection is a vertex. Since faces, edges, and vertices all have characteristic 1, we have that for a polyhedron $P$, $\chi(P)=F-E+V$. Convex polyhedra are homeomorphic to a sphere, so for these we have $\chi(P)=2=F-E+V$.</p>
     </section>
 
     <section class="footnotes" aria-label="Footnotes">
       <ol>
         <li id="fn1">We could recover the union form of inclusion-exclusion by setting the top number to zero and solving for $|U|$. <a href="#fnref1" class="fnback" aria-label="back to the text">↩</a></li>
+        <li id="fn2">Note that by default, a coproduct treats $A$ and $B$ as completely disjoint, even if they are not. <a href="#fnref2" class="fnback" aria-label="back to the text">↩</a></li>
       </ol>
     </section>
 
-    <p class="wip"><b>To be continued.</b> These notes are a work in progress; next up is where Möbius comes in.</p>
+    <p class="wip"><b>To be continued.</b> These notes are a work in progress; next up is poset inversion, where Möbius comes in.</p>
 
     <nav class="post-nav">
       <a class="btn" href="/blog/">← all posts</a>
