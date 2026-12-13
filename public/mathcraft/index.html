@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=28"></script>
-<script src="/mathcraft/quests.js?v=28"></script>
+<script src="/mathcraft/logic.js?v=29"></script>
+<script src="/mathcraft/quests.js?v=29"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -441,7 +441,9 @@
     // parts are counted as the engine counts them (L.at): a quantifier's is its body, a predicate's are its arguments.
     // A quantifier reaches as far right as it can, so inside anything but another quantifier it gets brackets.
     const neg = x => L.neg(x) && !save.plain;                            // ¬A is how A → ⊥ is written, unless the player wants it spelled out
-    const kid = (i, ops) => { const k = L.at(t, [i]); return tHtml(k, o, [...path, i], ops !== null && ((ops.includes(k[0]) && !neg(k)) || "∀∃".includes(k[0]))); };
+    // "fewer brackets" (airetho): a+b+c for (a+b)+c and P → Q → R for P → (Q → R), the way the parser reads them
+    const chain = (k, i) => save.flat && k[0] === t[0] && "+*∧∨→".includes(t[0]) && i === (t[0] === "→" ? 1 : 0) && !neg(k) && !neg(t);
+    const kid = (i, ops) => { const k = L.at(t, [i]); return tHtml(k, o, [...path, i], ops !== null && ((ops.includes(k[0]) && !neg(k) && !chain(k, i)) || "∀∃".includes(k[0]))); };
     const handle = (ch, c) => (o.live && top ? `<span class="${c} ${cls("")}" data-p="" title="the whole block">${ch}</span>` : ch);
     // the main sign of a block stands for the whole block
     const sign = ch => (o.live && top ? `<span class="eqs ${cls("")}" data-p="" title="the whole block">${ch}</span>` : `<span class="eqs">${ch}</span>`);
@@ -946,6 +948,7 @@
         <span class="meta">${save.cmp ? "step counts: your best, Amog's count and a verdict on every proof" : "step counts: just the counter. Your best is still kept, and nothing is compared"}</span></div>` +
       (save.cmp ? sw("moves", save.moves, "step colours", "colour finished quests on the map by how they compare with Amog's proof") : "") +
       sw("plain", save.plain, "write ¬P as P → ⊥", "¬P is only a way of writing P → ⊥; this spells it out everywhere") +
+      sw("flat", save.flat, "fewer brackets", "a + b + c for (a + b) + c, and P → Q → R for P → (Q → R): + · ∧ ∨ group from the left, → from the right, as you type them") +
       (up("scanner") ? sw("more", save.more !== false, "Scanner: fits anything", "also list the moves that fit any part at all") : "") +
       sw("wide", save.wide, "wide workbench", "use the whole width of a large screen") +
       `<div class="srow"><button class="mini tiny" data-set="tour">show the pop-ups again</button><span class="meta">the tour of the page and the “by the way” notes</span></div></div>`;
@@ -1130,7 +1133,8 @@
   let shown = [];
   function optHtml(o, i) {
     const name = o.hyp ? hypName(+o.step.m.slice(1)) : o.name;
-    const how = o.rule ? (o.others.length ? `<span class="meta">with block ${o.others.map(i => i + 1).join(" and ")}</span>` : "") : arrow(o.from, o.to, { slot: !o.hyp && !o.free }) + (o.free ? `<span class="meta">free</span>` : "");
+    const how = o.tac ? `<span class="meta">${{ spec: "about one number", witness: "the goal becomes", obtain: "a workshop that holds", cases: o.result[0] === "∨" && o.step.op === "cases" && L.look(L.ctxAt(game, where).bench[o.step.b].s)[0] === "∨" ? "two workshops, one for each side" : "two blocks" }[o.step.op]}</span>`
+      : o.rule ? (o.others.length ? `<span class="meta">with block ${o.others.map(i => i + 1).join(" and ")}</span>` : "") : arrow(o.from, o.to, { slot: !o.hyp && !o.free }) + (o.free ? `<span class="meta">free</span>` : "");
     if (o.open) return `<div class="opt" data-optc="${i}"><span class="top"><span class="name">${esc(name)}</span>${how}</span>
       <div class="form"><span class="meta">needs</span>${o.open.map(v => `<label>${v} =</label><input class="term" data-ofill="${v}" value="${esc(L.show(L.term(o.step.fill[v])))}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="term for ${v}">`).join("")}
       <button class="mini tiny" data-opt="${i}">apply</button></div>
@@ -1141,11 +1145,13 @@
   function scanHtml() {
     const onGoal = sel.b === "g", c = L.ctxAt(game, where), b = onGoal ? { s: c.goal } : c.bench[sel.b], whole = !sel.path.length;
     shown = L.options(game, where, sel.b, sel.path).filter(o => o.step.op !== "rwg" || up("goalrw"));
-    const pairs = shown.map((o, i) => [o, i]), tight = pairs.filter(x => !x[0].loose), loose = pairs.filter(x => x[0].loose);
+    const pairs = shown.map((o, i) => [o, i]), tight = pairs.filter(x => !x[0].loose && !x[0].bydef), bydef = pairs.filter(x => !x[0].loose && x[0].bydef), loose = pairs.filter(x => x[0].loose);
     let h = `<p class="label">Scanner<button class="mini tiny widen" style="display:inline-block" data-do="close" title="close the Scanner (so does Esc, or a click on the background)">✕</button></p><div class="row" style="margin-bottom:10px"><span class="meta">selected</span>${whole ? `<span class="meta">${onGoal ? "the whole goal" : `the whole of block ${sel.b + 1}`}</span>` : st(L.at(b.s, sel.path), {}, "small")}${onGoal ? `<span class="meta">of the goal</span>` : ""}
       <button class="mini tiny" data-do="widen" ${whole ? "disabled" : ""}>widen</button></div><div class="opts">`;
-    if (!tight.length) h += `<p class="empty">${onGoal ? (up("goalrw") ? "Nothing unfolds or rewrites this part of the goal." : "Nothing unfolds this part of the goal. Rewriting the goal needs the Goal lever.") : whole ? "No rule does anything to this block." : "Nothing fits this part exactly."}</p>`;
+    if (!tight.length && !bydef.length) h += `<p class="empty">${onGoal ? (up("goalrw") ? "Nothing unfolds or rewrites this part of the goal." : "Nothing unfolds this part of the goal. Rewriting the goal needs the Goal lever.") : whole ? "No rule does anything to this block." : "Nothing fits this part exactly."}</p>`;
     h += tight.map(x => optHtml(x[0], x[1])).join("");
+    // unfolding, and machines that only fit by reading a definition, are buried under their own heading (airetho)
+    if (bydef.length) h += `<p class="meta" style="margin:8px 0 0">by definition</p>` + bydef.map(x => optHtml(x[0], x[1])).join("");
     const more = save.more !== false;
     if (loose.length) h += `<button class="mini tiny" data-do="more" style="justify-self:start">${more ? "hide" : "show"} ${loose.length} that fit anything</button>` + (more ? loose.map(x => optHtml(x[0], x[1])).join("") : "");
     return h + `</div>`;

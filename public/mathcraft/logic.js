@@ -484,11 +484,16 @@
   /* The theorem a finished quest turns into. An implication becomes a rule that takes its hypotheses as blocks and
      gives the consequent (so nothing has to go through modus ponens), and keeps the whole statement as `stmt`. */
   function questMachine(q) {
-    const given = (q.given || []).map(term), goal = term(q.goal), premises = given.slice();
+    const given = (q.given || []).map(term), premises = given.slice(), all = term(q.goal);
+    // a theorem ∀a. P(a) is a machine about any a, like a+0 = a (airetho, #33): its letter is a slot, so it is
+    // stamped or used without Specialise. `all` keeps the ∀ form, which a make without that letter still stamps.
+    let goal = all, freed = [];
+    while (!given.length && goal[0] === "∀") { freed.push(goal[1][1]); goal = goal[2]; }
     let concl = goal, n = q.takes == null ? Infinity : q.takes;
     while (concl[0] === "→" && n-- > 0) { premises.push(concl[1]); concl = concl[2]; }
-    if (!premises.length) return { id: q.id, name: q.name, stmt: goal };
-    return { id: q.id, name: q.name, premises, concl, ...(given.length ? {} : { stmt: goal }) };
+    const keep = freed.length ? { all, freed } : {};
+    if (!premises.length) return { id: q.id, name: q.name, stmt: goal, ...keep };
+    return { id: q.id, name: q.name, premises, concl, ...(given.length ? {} : { stmt: goal }), ...keep };
   }
 
   /* ---------- workshops ---------- */
@@ -648,6 +653,11 @@
         return () => c.bench.push({ s: eq(e.l, e.r), deps: [] });
       }
       case "make": {
+        const mm = game.machines.find(x => x.id === st.m);
+        if (mm && mm.all && !mm.freed.some(v => st.fill && st.fill[v] != null && st.fill[v] !== "")) {   // stamped whole, ∀ and all
+          if (st.one) throw new Error("only a ↔ stamps one way");
+          return () => c.bench.push({ s: mm.all, deps: [] });
+        }
         const e = statement(game, c, st.m);
         if (!e.slots) throw new Error("a given fact goes on the bench as it is");
         const fill = {};
@@ -798,7 +808,7 @@
         if (!have("spec")) throw new Error("you don't have the Specialise machine yet");
         const b = block(st.b), all = asForall(b.s, inPlay(game, c));
         if (all[0] !== "∀") throw new Error("Specialise takes a block of the form ∀a. … (or A ⊆ B)");
-        const s = subst(all[2], { [all[1][1]]: supplied(game, all[1][1], st.t) });
+        const s = subst(all[2], { [all[1][1]]: supplied(game, all[1][1], st.t != null ? st.t : st.fill && st.fill[all[1][1]]) });
         return () => { c.bench = place(c.bench, st.b, [{ s, deps: b.deps }]); };
       }
       case "witness": {
@@ -806,7 +816,7 @@
         if (c.kids) throw new Error("this workshop is already split");
         const ex = asExists(c.goal);                                        // a ≤ b and a < b are read as their ∃
         if (ex[0] !== "∃") throw new Error("Witness needs a goal of the form ∃a. … (or a ≤ b, a ∣ b)");
-        const goal = subst(ex[2], { [ex[1][1]]: supplied(game, ex[1][1], st.t) });
+        const goal = subst(ex[2], { [ex[1][1]]: supplied(game, ex[1][1], st.t != null ? st.t : st.fill && st.fill[ex[1][1]]) });
         return () => { c.kids = { kind: "witness", list: [["w", child(goal, c.hyps, carry(c.bench))]] }; };
       }
       case "obtain": {
@@ -891,6 +901,16 @@
   /* the block a step would leave where it acted, without doing it (throws if the step is refused) */
   function preview(game, st) {
     const c = ctxAt(game, st.at), apply = plan(game, st), before = c.bench;
+    if (["witness", "obtain", "cases"].includes(st.op)) {
+      const kids = c.kids, names = new Set(game.names);
+      c.bench = before.slice();
+      try {
+        apply();
+        if (c.kids === kids) return c.bench[st.b].s;                           // Cases on an ∧: two blocks, the first shown
+        const ch = c.kids.list.map(x => x[1]);
+        return st.op === "witness" ? ch[0].goal : st.op === "obtain" ? ch[0].hyps[ch[0].hyps.length - 1] : ["∨", ...ch.map(k => k.hyps[k.hyps.length - 1])];
+      } finally { c.kids = kids; c.bench = before; game.names = names; }
+    }
     if (st.op === "rwg" || st.op === "unfoldg") { const g = c.goal; try { apply(); return c.goal; } finally { c.goal = g; } }
     c.bench = before.slice();
     const gone = st.op === "rule" ? st.others.filter(o => o < st.b && !before[o].pin).length : 0;
@@ -934,7 +954,35 @@
       const picks = n === 1 ? [[]] : n === 2 ? rest.map(i => [i]) : n === 3 ? rest.flatMap(i => rest.filter(j => j !== i).map(j => [i, j])) : [];
       for (const others of picks) add({ op: "rule", at: where || "", b, m: m.id, others }, { name: m.name, rule: m, others, ...(m.held != null ? { hyp: true } : {}) }, m.held != null ? [] : left(m.concl, m.premises), m.concl);
     }
-    return out.sort((x, y) => (x.loose ? 1 : 0) - (y.loose ? 1 : 0));
+    // tactics (airetho): a ∀ block can be specialised, an ∃ block gives a witness, an ∨ / ∧ / ↔ block takes apart,
+    // an ∃ goal takes a witness. Whole blocks or the whole goal only.
+    if (!(path && path.length)) {
+      const tac = (st, name, v, want) => {
+        if (v) st = { ...st, fill: { [v]: guess(game, v, outOfPlay(game, where), want || "n") } };
+        let result;
+        try { result = preview(game, st); } catch (e) { return; }
+        out.push({ step: st, result, name, tac: true, ...(v ? { open: [v] } : {}) });
+      };
+      if (onGoal) { const ex = asExists(c.goal); if (ex[0] === "∃" && !c.kids) tac({ op: "witness", at: where || "" }, "Witness", ex[1][1]); }
+      else {
+        const all = asForall(blk.s, inPlay(game, c)), ex = asExists(blk.s), lk = look(blk.s);
+        if (all[0] === "∀") tac({ op: "spec", at: where || "", b }, "Specialise", all[1][1], sortOf(all[1]) === "s" ? "s" : "n");
+        if (ex[0] === "∃") tac({ op: "obtain", at: where || "", b }, "Take a witness");
+        if ("∧∨↔".includes(lk[0])) tac({ op: "cases", at: where || "", b }, "Cases");
+      }
+    }
+    // order (airetho): what fits this part exactly comes first, the more specific machine before the more general
+    // one (Divisors are no bigger before Zero or no bigger); then what only fits by reading a definition; then
+    // fits-anything moves. Unfolding and folding themselves are free and also go under "by definition".
+    const size = t => (isVar(t) ? 0 : 1 + kids(t).reduce((n, k) => n + size(k), 0));
+    for (const o of out) {
+      const m = o.rule, pat = m ? m.premises[0] : o.from;
+      if (m && !o.loose && m.premises.every(isVar)) o.loose = true;                   // Weakening, Or: from the left, And: make
+      if (o.free || (node && pat && !o.loose && isDef(node) && pat[0] !== node[0] && !o.tac)) o.bydef = true;   // read through a definition
+      o.rank = o.tac ? 100 : m ? m.premises.reduce((n, p) => n + size(p), 0) : size(o.from || []);
+    }
+    const tier = o => (o.loose ? 2 : o.bydef ? 1 : 0);
+    return out.sort((x, y) => tier(x) - tier(y) || (y.hyp ? 1 : 0) - (x.hyp ? 1 : 0) || y.rank - x.rank);
   }
   /* the ways to work backwards from this workshop's goal: [{ step, goals, name, open?, loose? }]. A rule whose
      conclusion is a bare slot (Double negation, modus ponens) fits any goal: `loose`. */

@@ -431,7 +431,7 @@
        Fix and Specialise for ∀, Witness and Take a witness for ∃. ---- */
     {
       id: "qa", world: "quant", after: ["idn", "zadd"], name: "For every number", pay: 3, needs: ["fix"], goal: "forall a. a+0=a", guide: true,
-      intro: "$\\forall a$ reads \"for every number $a$\". Every theorem about numbers so far was secretly for every $a$; now the block says so, and the $a$ belongs to the $\\forall$: nothing outside it is called $a$. To craft a $\\forall$ there is a new machine, <b>Fix</b>. It opens a workshop about one number, fixed but arbitrary: nothing is known about it, so whatever you craft for it holds for all of them.",
+      intro: "$\\forall a$ reads \"for every number $a$\". Every theorem about numbers so far was secretly for every $a$; now the block says so, and the $a$ belongs to the $\\forall$: nothing outside it is called $a$. To craft a $\\forall$ there is a new machine, <b>Fix</b>. It opens a workshop about one number, fixed but arbitrary: nothing is known about it, so whatever you craft for it holds for all of them. Once crafted, a theorem $\\forall a.\\ \\ldots$ works like the others, for any $a$ you stamp it with, so from here on a goal about any number just says $a$. The $\\forall$ stays where it matters: inside something, as in $(\\forall a.\\ \\ldots) \\to \\ldots$",
       hint: "Run Fix. In the workshop the goal is $a+0 = a$ about one number $a$, and you have had a machine for that since quest 1.",
       proof: [fix(""), refl("f", "a+0"), rw("f", [1], "add0")],
     },
@@ -460,16 +460,16 @@
       proof: [assume(""), spec("a", 0, "0"), refl("a", "0+0"), { ...rw("a", [1], "add0"), b: 1 }, mp("a", 0, 1)],
     },
     {
-      id: "qw", world: "quant", name: "Every number has a next one", pay: 3, needs: ["witness"], goal: "forall a. exists b. b=S(a)",
-      intro: "That was the long way. A new machine: <b>Witness</b>. On a goal $\\exists b.\\ \\ldots$ you name the number, and the goal becomes the statement about it.",
-      hint: "Fix, then give $S(a)$ as the witness. What is left is refl.",
-      proof: [fix(""), witness("f", "S(a)"), refl("fw", "S(a)")],
+      id: "qw", world: "quant", name: "Every number has a next one", pay: 3, needs: ["witness"], goal: "exists b. b=S(a)",
+      intro: "That was the long way. A new machine: <b>Witness</b>. On a goal $\\exists b.\\ \\ldots$ you name the number, and the goal becomes the statement about it. (The $a$ here is any number, as in every quest before <i>For every number</i>: no $\\forall$ needed.)",
+      hint: "Give $S(a)$ as the witness. What is left is refl.",
+      proof: [witness("", "S(a)"), refl("w", "S(a)")],
     },
     {
-      id: "qzs", world: "quant", name: "Zero or a successor", pay: 5, goal: "forall a. a=0|exists b. a=S(b)",
-      intro: "Every number is $0$ or comes after another. Induction works inside a Fix: the fixed number is arbitrary, so it can be the one to induct on.",
-      hint: "Fix, then induct on $a$ (oddly, the step never needs its hypothesis). Base: $0 = 0$, put into an $\\lor$ from the left. Step: Apply <i>Or: from the right</i> to the goal, so that what is left is $\\exists b.\\ S(a) = S(b)$, and give $a$ as the witness.",
-      proof: [fix(""), { op: "induct", at: "f", v: "a" }, refl("fb", "0"), rule("fb", 0, "le", [], { Q: "exists b. 0=S(b)" }), applyR("fs", "lre"), witness("fs1", "a"), refl("fs1w", "S(a)")],
+      id: "qzs", world: "quant", name: "Zero or a successor", pay: 5, goal: "a=0|exists b. a=S(b)",
+      intro: "Every number is $0$ or comes after another. As a machine it works for any $a$: stamp it with the number you want, no Specialise needed.",
+      hint: "Induct on $a$ (oddly, the step never needs its hypothesis). Base: $0 = 0$, put into an $\\lor$ from the left. Step: Apply <i>Or: from the right</i> to the goal, so that what is left is $\\exists b.\\ S(a) = S(b)$, and give $a$ as the witness.",
+      proof: [induct("a"), refl("b", "0"), rule("b", 0, "le", [], { Q: "exists b. 0=S(b)" }), applyR("s", "lre"), witness("s1", "a"), refl("s1w", "S(a)")],
     },
     {
       id: "qo", world: "quant", name: "Whoever it is", pay: 4, needs: ["obtain"], goal: "(exists a. P(a))->exists a. P(a)|Q(a)",
@@ -671,7 +671,7 @@
       short: { hint: "writing the lone $a$ as $0 + a$ straight away, so that only one sum has to be swapped round", proof: [assume(""), rw("a", [1], "zadd", "rl"), rw("a", [0], "comm"), rule("a", 0, "scancel")] },
     },
     {
-      id: "oanti", world: "ord", name: "Squeezed", pay: 6, goal: "a<=b->(b<=a->a=b)", pin: true,
+      id: "oanti", world: "ord", name: "Antisymmetry of Order", pay: 6, goal: "a<=b->(b<=a->a=b)", pin: true,
       intro: "If $a \\le b$ and $b \\le a$ then $a = b$: the two gaps add up to nothing, so each is nothing. A block that is an equation works like a machine too: open it with its <b>use</b> button and it rewrites other blocks.",
       hint: "Assume twice and take both witnesses: $a + c = b$ and $b + d = a$. Put $a + c$ for the $b$ in $b + d = a$: now $a + (c + d) = a$, so <i>Adding nothing</i> gives $c + d = 0$, and after a swap <i>Nothing adds up to zero</i> gives $c = 0$. Use that block on $a + c = b$.",
       proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0),
@@ -681,8 +681,8 @@
     {
       id: "ostep", world: "ord", name: "Equal or a step below", pay: 6, goal: "a<=b->a=b|S(a)<=b",
       intro: "If $a \\le b$, then either $a$ is $b$ or even $S(a) \\le b$. It depends on the gap: it is $0$, or it comes after some number.",
-      hint: "Assume and take a witness: $a + c = b$. Stamp <i>Zero or a successor</i>, specialise it to $c$ and take the $\\lor$ apart with Cases. If $c = 0$ you get $a = b$. If $c = S(d)$, the gap from $S(a)$ to $b$ is $d$.",
-      proof: [assume(""), obtain("a", 0), make("ao", "qzs", {}), spec("ao", 1, "c"), cases("ao", 1),
+      hint: "Assume and take a witness: $a + c = b$. Stamp <i>Zero or a successor</i> for $c$ and take the $\\lor$ apart with Cases. If $c = 0$ you get $a = b$. If $c = S(d)$, the gap from $S(a)$ to $b$ is $d$.",
+      proof: [assume(""), obtain("a", 0), make("ao", "qzs", { a: "c" }), cases("ao", 1),
         rw("aop", [0, 1], "h2"), rw("aop", [0], "add0"), rule("aop", 0, "le", [], { Q: "S(a)<=b" }),
         obtain("aoq", 1), applyR("aoqo", "lre"), witness("aoqo1", "d"), rw("aoqo1w", [0, 1], "h3"), rw("aoqo1w", [0], "addS"), rw("aoqo1w", [0], "sadd", "rl")],
     },
@@ -869,7 +869,7 @@
     /* ---- divisibility 2 (airetho, #33): what divisibility owes to order and to the successor axioms. Cancelling a
        factor leans on Order (one of the two numbers is at most the other), and so does a ∣ b ∣ a. ---- */
     {
-      id: "d2zp", takes: 1, world: "div2", after: ["dtrans", "otri"], name: "No zero divisors", pay: 5, goal: "a*b=0 -> a=0|b=0", pin: true,
+      id: "d2zp", takes: 1, world: "div2", after: ["dtrans", "otri"], name: "Zero product property", pay: 5, goal: "a*b=0 -> a=0|b=0", pin: true,
       intro: "A product is $0$ only if one of its factors is. This world uses everything you know about numbers: addition, multiplication, order and divisibility.",
       hint: "Induct on $b$. Base: the right side of the $\\lor$ reads $0 = 0$. Step: $a \\cdot S(b)$ is $a \\cdot b + a$, and <i>Nothing adds up to zero</i> says what that makes $a$.",
       proof: [induct("b"), assume("b"), applyR("ba", "lre"), reflg("ba1"), assume("s"), { ...rw("sa", [0], "mulS"), b: 1 }, rule("sa", 1, "szsum"), applyR("sa", "le")],
@@ -877,7 +877,7 @@
     {
       id: "d2cl", takes: 2, world: "div2", name: "Cancelling, in order", pay: 7, goal: "b<=c -> (S(a)*b=S(a)*c -> b=c)", pin: true,
       intro: "Cancelling a factor from both sides is division, and nothing here divides. Writing the factor $S(a)$ makes sure it isn't $0$. This quest does it when $b \\le c$, the next one in general.",
-      hint: "Assume twice and take a witness: $b + d = c$. Put $b + d$ for $c$ in the other equation and multiply out: $S(a) \\cdot b$ plus something is $S(a) \\cdot b$ again. <i>Adding nothing</i>, then <i>No zero divisors</i>.",
+      hint: "Assume twice and take a witness: $b + d = c$. Put $b + d$ for $c$ in the other equation and multiply out: $S(a) \\cdot b$ plus something is $S(a) \\cdot b$ again. <i>Adding nothing</i>, then <i>Zero product property</i>.",
       proof: [assume(""), assume("a"), obtain("aa", 0), rw("aao", [1, 1], "b1", "rl"), rw("aao", [1], "mdist"), rule("aao", 0, "sym"), rule("aao", 0, "onil"), rule("aao", 0, "d2zp"), cases("aao", 0),
         rule("aaop", 1, "szero"), rule("aaop", 1, "lefq", [], { P: "b=c" }), rw("aaoq", [0, 1], "b1"), rw("aaoq", [0], "add0")],
     },
@@ -890,8 +890,8 @@
     {
       id: "d2len", takes: 1, world: "div2", name: "Zero or no bigger", pay: 7, goal: "a divides b -> b=0|a<=b", pin: true,
       intro: "A divisor is no bigger than what it divides, unless that is $0$, which everything divides.",
-      hint: "Assume and take a witness: $a \\cdot c = b$. Is $c$ zero or a successor? Stamp <i>Zero or a successor</i>, Specialise it to $c$ and use Cases. If $c = S(d)$, then $b$ is $a \\cdot d + a$, and that shows the gap from $a$ to $b$.",
-      proof: [assume(""), obtain("a", 0), make("ao", "qzs", {}), spec("ao", 1, "c"), cases("ao", 1),
+      hint: "Assume and take a witness: $a \\cdot c = b$. Is $c$ zero or a successor? Stamp <i>Zero or a successor</i> for $c$ and use Cases. If $c = S(d)$, then $b$ is $a \\cdot d + a$, and that shows the gap from $a$ to $b$.",
+      proof: [assume(""), obtain("a", 0), make("ao", "qzs", { a: "c" }), cases("ao", 1),
         rw("aop", [0, 1], "b1"), rw("aop", [0], "mul0"), rule("aop", 0, "sym"), applyR("aop", "le"),
         obtain("aoq", 1), rw("aoqo", [0, 1], "b1"), rw("aoqo", [0], "mulS"), rw("aoqo", [0], "comm"), applyR("aoqo", "lre"), witness("aoqo1", "a*d")],
     },
@@ -904,7 +904,7 @@
     {
       id: "d2anti", takes: 2, world: "div2", name: "Dividing each other", pay: 8, goal: "a divides b -> (b divides a -> a=b)", pin: true,
       intro: "Two numbers that divide each other are equal, just as with $\\le$ and $\\subseteq$.",
-      hint: "Assume twice and pin both. Use <i>Zero or no bigger</i> on each and take the results apart with Cases. If one of the numbers is $0$, <i>Zero divides only zero</i> settles it. Otherwise each is no bigger than the other: <i>Squeezed</i>.",
+      hint: "Assume twice and pin both. Use <i>Zero or no bigger</i> on each and take the results apart with Cases. If one of the numbers is $0$, <i>Zero divides only zero</i> settles it. Otherwise each is no bigger than the other: <i>Antisymmetry of Order</i>.",
       proof: [assume(""), assume("a"), { op: "pin", at: "aa", b: 0 }, { op: "pin", at: "aa", b: 1 }, rule("aa", 0, "d2len"), cases("aa", 1),
         { ...rw("aap", [0], "b2"), b: 1 }, rule("aap", 2, "dzr"), rwg("aap", [1], "b3"),
         rule("aaq", 1, "d2len"), cases("aaq", 2),
@@ -1277,8 +1277,11 @@
   /* machines quest number i may use: the shop machines owned and the finished quests listed before it, from the
      worlds its world sees */
   function machinesFor(i, done, owned) {
-    const w = QUESTS[i].world;
-    return [...mine(owned, w), ...QUESTS.slice(0, i).filter(q => done.has(q.id) && sees(w, q.world)).map(L.questMachine)];
+    const w = QUESTS[i].world, id = QUESTS[i].id;
+    // a machine this very quest frees stays off in it, so a replay is the same quest as the first time (airetho:
+    // Witness in There is one)
+    const later = m => (SHOP.find(x => x.id === m.id) || { after: [] }).after.includes(id);
+    return [...mine(owned, w).filter(m => !later(m)), ...QUESTS.slice(0, i).filter(q => done.has(q.id) && sees(w, q.world)).map(L.questMachine)];
   }
   /* machines for bounties and the playground: the shop machines owned and every finished quest */
   function playMachines(done, owned, worlds) {

@@ -211,7 +211,8 @@
         (d.kind === "zero" ? "" : `<button class="fsb ${open.has(i) ? "on" : ""}">${lim ? "[n]" : "successor"}</button>`);
       const b = sub.querySelector(".fsb");
       if (b) b.onclick = () => { open.has(i) ? open.delete(i) : open.add(i); compute(); };
-      if (open.has(i)) fsPanel(fsbox, v, d);
+      if (d.kind === "zero") open.delete(i);                              // 0 has no fundamental sequence: a box left open closes (#37)
+      else if (open.has(i)) fsPanel(fsbox, v, d);
     });
   }
   function fsPanel(box, v, d) {

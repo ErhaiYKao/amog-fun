@@ -363,8 +363,8 @@ test("nothing finishes by itself: a free qed step uses a block that is the goal"
 test("the goal can be scanned, translated and rewritten", () => {
   const g = L.start({ goal: "P|Q->Q|P" }, everything());
   const o = L.options(g, "", "g", [0]);
-  assert.deepEqual(o.filter(x => !x.loose).map(x => x.step.op + " " + L.show(x.result)), ["unfoldg (¬P → Q) → Q ∨ P", "rwg Q ∨ P → Q ∨ P"], "translations, and rewrites with a ↔");
-  L.step(g, o[0].step);
+  assert.deepEqual(o.filter(x => !x.loose).map(x => x.step.op + " " + L.show(x.result)), ["rwg Q ∨ P → Q ∨ P", "unfoldg (¬P → Q) → Q ∨ P"], "rewrites with a ↔, then translations (by definition, last: airetho)");
+  L.step(g, o.find(x => x.step.op === "unfoldg").step);
   L.step(g, { op: "unfoldg", at: "", path: [1] });
   assert.equal(L.show(g.root.goal), "(¬P → Q) → (¬Q → P)");
   L.step(g, { op: "unfoldg", at: "", path: [0], as: "∨" });
@@ -654,9 +654,19 @@ test("the four quantifier tactics, and what they refuse", () => {
   L.step(d, { op: "assume", at: "" });
   assert.deepEqual([L.show(L.ctxAt(d, "a").goal), bench(d, "a").join()], ["⊥", "∀a. ¬(a+a = a)"]);
   // induction inside a Fix, and substituting 0 under a quantifier
-  const z = L.start(Q.QUESTS[idx("qzs")], Q.machinesFor(idx("qzs"), allDone(idx("qzs"))));
+  const z = L.start({ goal: "forall a. a=0|exists b. a=S(b)" }, all);
   L.step(z, { op: "fix", at: "" }); L.step(z, { op: "induct", at: "f", v: "a" });
   assert.deepEqual(["fb", "fs"].map(x => L.show(L.ctxAt(z, x).goal)), ["0 = 0 ∨ (∃b. 0 = S(b))", "S(a) = 0 ∨ (∃b. S(a) = S(b))"]);
+  // a theorem ∀a. … is a machine about any a (airetho): stamped for a number, or whole as before
+  const zm = L.questMachine({ id: "zz9", goal: "forall a. a=0|exists b. a=S(b)" });
+  assert.equal(L.show(zm.stmt), "a = 0 ∨ (∃b. a = S(b))");
+  const u = L.start({ goal: "c=0|exists b. c=S(b)" }, [...all, zm]);
+  L.step(u, { op: "make", at: "", m: "zz9", fill: { a: "c" } });
+  L.step(u, { op: "make", at: "", m: "zz9", fill: {} });
+  assert.deepEqual(bench(u, ""), ["c = 0 ∨ (∃b. c = S(b))", "∀a. a = 0 ∨ (∃b. a = S(b))"]);
+  // a machine this quest frees is off in it, so a replay is the same quest (airetho: Witness in There is one)
+  assert.ok(!Q.machinesFor(idx("qex"), allDone(Q.QUESTS.length), new Set(["witness", "fix", "spec", "assume"])).some(m => m.id === "witness"));
+  assert.ok(Q.machinesFor(idx("qw"), allDone(Q.QUESTS.length), new Set(["witness", "fix", "spec", "assume"])).some(m => m.id === "witness"));
   // truth in the integers mod 5, where quantifiers can be checked
   assert.ok(L.holds(L.parse("forall a. exists b. a+b=0"), {}, 5) && !L.holds(L.parse("exists a. forall b. a*b=1"), {}, 5));
   assert.ok(L.holds(L.parse("(forall a. P(a))->P(3)"), { P: x => x !== 2 }, 5) && !L.holds(L.parse("forall a. P(a)"), { P: x => x !== 2 }, 5));
@@ -1212,4 +1222,23 @@ test("Divisibility 2 is true of the natural numbers, and comes after Order and D
   assert.equal(qs.length, 7);
   for (const q of qs) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) for (let c = 0; c < 8; c++) assert.ok(L.holds(L.term(q.goal), { a, b, c }), `${q.id} at ${a}, ${b}, ${c}`);
   assert.ok(["dtrans", "otri", "comm", "idn"].every(id => before(qs[0]).has(id)));
+});
+
+test("Scanner order (airetho, #33): exact fits first, the more specific first; by definition after; fits-anything last", () => {
+  const g = L.start({ id: "t", goal: "a divides S(c) -> a<=S(c)" }, Q.playMachines(allDone(Q.QUESTS.length)), Q.PIN);
+  L.step(g, { op: "assume", at: "" });
+  const o = L.options(g, "a", 0, []), tier = x => (x.loose ? 2 : x.bydef ? 1 : 0), names = o.map(x => x.name);
+  assert.ok(o.every((x, i) => !i || tier(o[i - 1]) <= tier(x)), "tiers in order");
+  assert.ok(names.indexOf("Divisors are no bigger") < names.indexOf("Zero or no bigger"), "the stronger, narrower theorem first");
+  for (const n of ["unfold the definition", "Contrapositive", "Not all"]) assert.equal(tier(o.find(x => x.name === n)), 1, n + " is by definition");
+  for (const n of ["Weakening", "Or: from the left"]) assert.equal(tier(o.find(x => x.name === n)), 2, n + " fits anything");
+  assert.ok(o.some(x => x.name === "Take a witness" && x.tac), "an ∃ block offers Take a witness");
+  // a ∀ block offers Specialise, an ∨ block Cases, an ∃ goal Witness
+  const h = L.start({ id: "u", goal: "(forall a. P(a)) -> (P(b) | Q(b) -> exists a. P(a))" }, Q.playMachines(allDone(Q.QUESTS.length)), Q.PIN);
+  L.step(h, { op: "assume", at: "" }); L.step(h, { op: "assume", at: "a" });
+  const sp = L.options(h, "aa", 0, []).find(x => x.name === "Specialise");
+  assert.equal(L.show(sp.result), "P(b)");
+  L.step(h, { ...sp.step, fill: { a: "b" } });
+  assert.ok(L.options(h, "aa", 1, []).some(x => x.name === "Cases" && L.show(x.result) === "P(b) ∨ Q(b)"));
+  assert.equal(L.show(L.options(h, "aa", "g", []).find(x => x.name === "Witness").result), "P(b)");
 });

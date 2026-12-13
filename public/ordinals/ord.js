@@ -313,13 +313,13 @@
     phi: args => `\\varphi(${args.join(", ")})`, at: (a, p) => `${a}\\mathbin{@}${p}`,
     psi: (nu, a) => `\\psi_{${lvl(nu, TEX)}}(${a})`,
   };
-  const simpleText = s => /^[A-Za-z0-9]+$/.test(s);
+  const simpleText = s => /^[A-Za-z0-9Ω]+$/.test(s);
   const TXT = {
-    w: "w", O: nu => nu === 1 ? "O" : `O_${lvl(nu, TXT)}`,
+    w: "w", O: nu => nu === 1 ? "Ω" : `Ω_${lvl(nu, TXT)}`,               // Ω, not O, which looks like 0 (airetho, #37); O still types it
     pow: (b, e) => `${b}^${e.prec >= PREC.pow ? e.s : "(" + e.s + ")"}`, times: (a, c) => `${a}*${c}`, plus: " + ",
     sub: (n, x) => `${n}_${simpleText(x.s) ? x.s : "{" + x.s + "}"}`, names: ["", "e", "z", "eta"], G: "G",
     phi: args => `phi(${args.join(", ")})`, at: (a, p) => `${a}@${p}`,
-    psi: (nu, a) => `psi_${lvl(nu, TXT)}(${a})`,
+    psi: (nu, a) => `ψ_${lvl(nu, TXT)}(${a})`,
   };
   const atom = s => ({ s, prec: PREC.atom });
   function show(t, S) {
