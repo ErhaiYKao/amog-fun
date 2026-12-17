@@ -1,5 +1,18 @@
 [
   {
+    "slug": "spellchess",
+    "url": "https://spellchess.ai/",
+    "title": "Spell Chess",
+    "signature": "spellchess : Chess × Spells → Mate",
+    "blurb": "Chess plus two spells. Freeze locks a 3×3 area for your opponent's next move; Jump lets line pieces pass over one chosen piece. Win by checkmate, or just take the king.",
+    "tags": [
+      "game",
+      "vs AI"
+    ],
+    "group": "amog",
+    "short": "Chess with two spells, Freeze and Jump. You can take the king."
+  },
+  {
     "slug": "ordinals",
     "title": "Ordinal Calculator",
     "signature": "ordinals : Notation → On",

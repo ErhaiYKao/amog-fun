@@ -7,7 +7,7 @@
  * LIST entries: { id: "<game>.<key>", tier, name, desc, math (revealed once unlocked: show the math off),
  *   secret (name and task hidden until unlocked; `hint` shown instead), score: [board, at least] (for score()) }.
  * Tiers are difficulty: lemma 1, proposition 3, theorem 10, conjecture 30 points. Page: amog.fun/achievements.
- * GAMES lists the objects in display order; SLUGS (every path counted for "Open Cover") must match projects.json.
+ * GAMES lists the objects in display order; SLUGS (every path counted for "Open Cover") must match projects.json, minus the entries with a url (other sites).
  */
 (function () {
   "use strict";

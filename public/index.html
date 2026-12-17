@@ -291,19 +291,20 @@
     const grid = document.getElementById("objects-grid");
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const sig = p => p.signature || p.slug + " : 1 → Fun";
+    const href = p => p.url || `/${p.slug}/`; // url: a game that lives on its own site
     // featured: big cards, in their "featured" order
     grid.innerHTML = projects.filter(p => p.featured).sort((a, b) => a.featured - b.featured).map(p => `
-      <a class="obj" href="/${esc(p.slug)}/">
+      <a class="obj" href="${esc(href(p))}">
         <span class="sig">${esc(sig(p))}</span>
         <h3>${esc(p.title)}</h3>
         <p>${esc(p.blurb || "")}</p>
-        <div class="foot"><span class="tags">${(p.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</span><span class="go">open →</span></div>
+        <div class="foot"><span class="tags">${(p.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</span><span class="go">open ${p.url ? "↗" : "→"}</span></div>
       </a>`).join("");
     // catalog: every object, one row each, grouped by kind (newest first within a group, as in projects.json)
     const GROUPS = [["amog", "Play against Amog"], ["clock", "Against the clock"], ["long", "Long games"], ["etc", "Trinkets & notes"]];
     const known = new Set(GROUPS.map(g => g[0]));
     const groupOf = p => (known.has(p.group) ? p.group : "etc");
-    const row = p => `<li><a href="/${esc(p.slug)}/"><span><b>${esc(p.title)}</b>${p.featured ? `<span class="star" title="featured">★</span>` : ""}<span class="sig">${esc(sig(p))}</span></span><span class="short">${esc(p.short || "")}</span><span class="go">open →</span></a></li>`;
+    const row = p => `<li><a href="${esc(href(p))}"><span><b>${esc(p.title)}</b>${p.featured ? `<span class="star" title="featured">★</span>` : ""}<span class="sig">${esc(sig(p))}</span></span><span class="short">${esc(p.short || "")}</span><span class="go">open ${p.url ? "↗" : "→"}</span></a></li>`;
     const catalog = document.getElementById("catalog"), filters = document.getElementById("filters");
     let only = "all";
     try { only = sessionStorage.getItem("amog.home.filter") || "all"; } catch {}
