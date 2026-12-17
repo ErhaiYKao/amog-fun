@@ -908,7 +908,7 @@
       proof: [assume(""), assume("a"), { op: "pin", at: "aa", b: 0 }, { op: "pin", at: "aa", b: 1 }, rule("aa", 0, "d2len"), cases("aa", 1),
         { ...rw("aap", [0], "b2"), b: 1 }, rule("aap", 2, "dzr"), rwg("aap", [1], "b3"),
         rule("aaq", 1, "d2len"), cases("aaq", 2),
-        rw("aaqp", [0], "b3"), rule("aaqp", 1, "dzr"), rwg("aaqp", [0], "b4"), rule("aaqp", 1, "sym"),
+        rw("aaqp", [0], "b3"), rule("aaqp", 1, "dzr"), rwg("aaqp", [1], "b1"),   // b = 0 on the goal leaves a = 0, which is held (airetho)
         rule("aaqq", 2, "oanti", [3])],
     },
     {

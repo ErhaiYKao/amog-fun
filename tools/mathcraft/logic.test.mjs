@@ -1222,6 +1222,7 @@ test("Divisibility 2 is true of the natural numbers, and comes after Order and D
   assert.equal(qs.length, 7);
   for (const q of qs) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) for (let c = 0; c < 8; c++) assert.ok(L.holds(L.term(q.goal), { a, b, c }), `${q.id} at ${a}, ${b}, ${c}`);
   assert.ok(["dtrans", "otri", "comm", "idn"].every(id => before(qs[0]).has(id)));
+  assert.equal(Q.par(Q.QUESTS[idx("d2anti")]), 13, "airetho's Dividing each other");
 });
 
 test("Scanner order (airetho, #33): exact fits first, the more specific first; by definition after; fits-anything last", () => {
