@@ -234,7 +234,7 @@
     },
     {
       id: "landl", world: "logic", name: "And: left", pay: 4, needs: ["apply"], goal: "P&Q->P",
-      intro: "Taking $\\land$ apart is harder: it needs working backwards. Buy <b>Apply</b>, a tactic: when the goal is $Q$, a block $P \\to Q$ (or a rule that concludes $Q$) turns the goal into $P$. Tap the block with Apply open, or drag it onto the goal. Double negation applied to the goal $P$ leaves $\\lnot\\lnot P$.",
+      intro: "Taking $\\land$ apart is harder: it needs working backwards. A new machine does that, the tactic <b>Apply</b>: when the goal is $Q$, a block $P \\to Q$ (or a rule that concludes $Q$) turns the goal into $P$. Tap the block with Apply open, or drag it onto the goal. Double negation applied to the goal $P$ leaves $\\lnot\\lnot P$.",
       hint: "Assume. Apply Double negation, Assume $\\lnot P$, then apply $P \\land Q$ to the goal $\\bot$: it leaves $P \\to \\lnot Q$. Assume twice more.",
       proof: [assume(""), applyR("a", "dne"), assume("a1"), applyB("a1a", 0), assume("a1a1"), assume("a1a1a"), mp("a1a1aa", 0, 1)],
     },
@@ -246,7 +246,7 @@
     },
     {
       id: "lore", world: "logic", name: "Or: by cases", pay: 5, needs: ["byc"], goal: "(P->R)->((Q->R)->(P|Q->R))",
-      intro: "If $P$ gives $R$ and $Q$ gives $R$, then $P \\lor Q$ gives $R$. The longest craft in logic, and a new machine for it: <b>Contradiction</b>. Applying Double negation and then assuming $\\lnot P$ is what you did in both $\\land$ proofs. That is proof by contradiction, and the tactic does it in one step: on a goal $P$ you get a workshop that holds $\\lnot P$, with the goal $\\bot$.",
+      intro: "If $P$ gives $R$ and $Q$ gives $R$, then $P \\lor Q$ gives $R$. There is a new machine for it: <b>Contradiction</b>. Applying Double negation and then assuming $\\lnot P$ is what you did in both $\\land$ proofs. That is proof by contradiction, and the tactic does it in one step: on a goal $P$ you get a workshop that holds $\\lnot P$, with the goal $\\bot$.",
       hint: "Assume three times, then Contradiction: you hold $\\lnot R$ and the goal is $\\bot$. Pin $\\lnot R$ so that it isn't used up, then work backwards: $\\lnot R$, then $Q \\to R$, then $P \\lor Q$ leave the goal $\\lnot P$.",
       proof: [assume(""), assume("a"), assume("aa"), byc("aaa"), dup("aaax", 3), applyB("aaax", 3), applyB("aaax1", 1), applyB("aaax11", 1), assume("aaax111"), mp("aaax111a", 0, 2), mp("aaax111a", 1, 0)],
     },
@@ -514,13 +514,13 @@
     },
     {
       id: "enone", world: "set", name: "Nothing in the empty set", pay: 2, goal: "x in empty -> false", pin: true,
-      intro: "$\\emptyset$ is the set with nothing in it. It is a definition now: $\\emptyset$ is $\\lbrace x \\mid \\bot \\rbrace$, the elements for which false holds, so $x \\in \\emptyset$ is short for $\\bot$. That nothing is in it, which used to be an axiom, is now this theorem.",
+      intro: "$\\emptyset$, the empty set, is short for $\\lbrace x \\mid \\bot \\rbrace$: the elements for which false holds. So $x \\in \\emptyset$ is short for $\\bot$, and that is why nothing is in it.",
       hint: "Assume. Unfold what you hold.",
       proof: [assume("")],
     },
     {
       id: "sempty", world: "set", name: "Nothing is inside everything", pay: 3, goal: "empty subset A", pin: true,
-      intro: "$\\emptyset$ is the empty set, and that is an axiom: <b>Nothing in the empty set</b> says $x \\notin \\emptyset$, which is a rule that takes $x \\in \\emptyset$ and gives $\\bot$. So the empty set is inside every set, because there is nothing in it to check.",
+      intro: "The empty set is inside every set, because there is nothing in it to check. <b>Nothing in the empty set</b> is a rule now: it takes $x \\in \\emptyset$ and gives $\\bot$.",
       hint: "Fix and Assume. <i>Nothing in the empty set</i> turns the $x \\in \\emptyset$ you hold into $\\bot$, and <i>From false, anything</i> takes it.",
       proof: [fix(""), assume("f"), rule("fa", 0, "enone"), rule("fa", 0, "lefq", [], { P: "x in A" })],
     },
