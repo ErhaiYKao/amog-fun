@@ -110,13 +110,13 @@
     /* ---- equality: Symmetry and Transitivity in the logic world's framing (airetho). They sit here in the list
        so the number worlds can use them as rules, but they open after Identity. ---- */
     {
-      id: "sym", world: "eq", after: ["pid"], name: "Symmetry", pay: 2, goal: "a=b->b=a",
+      id: "sym", any: true, world: "eq", after: ["pid"], name: "Symmetry", pay: 2, goal: "a=b->b=a",
       intro: "Equations can be assumed too. To craft $a = b \\to b = a$, run Assume: you get a workshop that holds $a = b$, for two numbers you know nothing else about. What you hold sits on the bench as a block, and a block that is an equation is a machine (its <b>use</b> button, or drag it onto the part to change): it rewrites $a$ into $b$, or $b$ back into $a$, but only this $a$ and this $b$.",
       hint: "Assume. The assumption $a = b$ is on the bench. Press its <b>use</b> button: it is a machine now. Run it backwards ($b \\to a$) on the $b$ in the goal, and refl closes $a = a$.",
       proof: [assume(""), refl("a", "b"), { ...rw("a", [1], "h0", "rl"), b: 1 }],
     },
     {
-      id: "trans", world: "eq", name: "Transitivity", pay: 2, goal: "a=b->(b=c->a=c)",
+      id: "trans", any: true, world: "eq", name: "Transitivity", pay: 2, goal: "a=b->(b=c->a=c)",
       intro: "Two assumptions, one after the other. Once this is crafted, <i>Symmetry</i> and <i>Transitivity</i> are rules in every world with numbers: they take whole blocks, so open one and tap a block's $=$ sign.",
       hint: "Assume twice. Both assumptions are on the bench already: use the second one, $b = c$, to rewrite the right side of the block $a = b$.",
       proof: [assume(""), assume("a"), rw("aa", [1], "h1")],
@@ -346,7 +346,7 @@
       proof: both("lo", { P: "P", Q: "Q" }, { P: "Q", Q: "P" }),
     },
     {
-      id: "isym", world: "iff", name: "Symmetry", pay: 2, goal: "a=b<->b=a",
+      id: "isym", any: true, world: "iff", name: "Symmetry", pay: 2, goal: "a=b<->b=a",
       intro: "Equations are statements too, so a $\\leftrightarrow$ can be about them. <i>Symmetry</i> turns a whole block round; this one turns an equation round anywhere inside a block.",
       hint: "Each direction is a theorem from Equality.",
       proof: [...both("sym", { a: "a", b: "b" }, { a: "b", b: "a" })],
@@ -442,13 +442,13 @@
       proof: [assume(""), spec("a", 0, "0"), rw("a", [0], "zadd")],
     },
     {
-      id: "qsw", world: "quant", name: "The order of ∀", pay: 4, goal: "(forall a. forall b. R(a,b))->forall b. forall a. R(a,b)",
+      id: "qsw", any: true, world: "quant", name: "The order of ∀", pay: 4, goal: "(forall a. forall b. R(a,b))->forall b. forall a. R(a,b)",
       intro: "$R(a, b)$ is a predicate: some statement about $a$ and $b$, you are not told which. Like $P$ and $Q$ in Implication it stands for anything, and what you craft with it becomes a machine for every statement of that shape.",
       hint: "Assume, then Fix twice: the goal is $R(a, b)$ for two fixed numbers. Specialise the assumption to $a$, then to $b$.",
       proof: [assume(""), fix("a"), fix("af"), spec("aff", 0, "a"), spec("aff", 0, "b")],
     },
     {
-      id: "qand", world: "quant", name: "∀ and ∧", pay: 4, goal: "(forall a. P(a)&Q(a))->(forall a. P(a))&(forall a. Q(a))",
+      id: "qand", any: true, world: "quant", name: "∀ and ∧", pay: 4, goal: "(forall a. P(a)&Q(a))->(forall a. P(a))&(forall a. Q(a))",
       intro: "A $\\forall$ over an $\\land$ splits in two. Everything from Logic works on quantified blocks: they are statements like any other.",
       hint: "Assume, then Apply <i>And: make</i> for the two halves. In each: Fix, Specialise the assumption to the fixed number, and take the $\\land$ apart with Cases.",
       proof: [assume(""), applyR("a", "landi"), fix("a1"), spec("a1f", 0, "a"), cases("a1f", 0), fix("a2"), spec("a2f", 0, "a"), cases("a2f", 0)],
@@ -472,20 +472,20 @@
       proof: [induct("a"), refl("b", "0"), rule("b", 0, "le", [], { Q: "exists b. 0=S(b)" }), applyR("s", "lre"), witness("s1", "a"), refl("s1w", "S(a)")],
     },
     {
-      id: "qo", world: "quant", name: "Whoever it is", pay: 4, needs: ["obtain"], goal: "(exists a. P(a))->exists a. P(a)|Q(a)",
+      id: "qo", any: true, world: "quant", name: "Whoever it is", pay: 4, needs: ["obtain"], goal: "(exists a. P(a))->exists a. P(a)|Q(a)",
       intro: "Using an $\\exists$ you hold: you know some number does it, but not which. A new machine: <b>Take a witness</b> gives that number a name. You get a workshop that holds the statement about it, and nothing else is known about that number.",
       hint: "Assume, take a witness from the assumption, and give the same number as the witness for the goal. <i>Or: from the left</i> finishes.",
       proof: [assume(""), obtain("a", 0), witness("ao", "a"), rule("aow", 0, "le", [], { Q: "Q(a)" })],
     },
     {
-      id: "qdm", world: "quant", name: "Not all", pay: 4, goal: "not (forall a. P(a))<->exists a. not P(a)",
+      id: "qdm", any: true, world: "quant", name: "Not all", pay: 4, goal: "not (forall a. P(a))<->exists a. not P(a)",
       intro: "De Morgan for quantifiers: \"not all are $P$\" is \"one is not $P$\". Equivalences rewrite inside a $\\forall$ too.",
       hint: "Write out $\\exists a.\\ \\lnot P(a)$ with its definition and compare it with the left side. They differ by a double negation.",
       amog: "Stamp <i>If and only if</i> and change one side. Unfolded, $\\exists$ and $\\lnot\\forall$ differ by one double negation under the $\\forall$.",
       proof: [make("", "ir", { P: "not forall a. P(a)" }), rw("", [1, 0, 0], "idn", "rl")],
     },
     {
-      id: "qen", world: "quant", name: "None", pay: 3, goal: "not (exists a. P(a))<->forall a. not P(a)",
+      id: "qen", any: true, world: "quant", name: "None", pay: 3, goal: "not (exists a. P(a))<->forall a. not P(a)",
       intro: "And the other one: \"there is no $P$\" is \"every one is not $P$\".",
       hint: "Written out, $\\lnot \\exists a.\\ P(a)$ is $\\lnot\\lnot \\forall a.\\ \\lnot P(a)$. You have a machine that says exactly this.",
       proof: [make("", "idn", { P: "forall a. not P(a)" })],

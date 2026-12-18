@@ -224,8 +224,10 @@
      capitals to statements, and a predicate P(x) whose arguments are variables the pattern binds takes whatever
      stands there, as a statement about x ({ lam, body }); P(…) elsewhere is then checked against that. Without
      slots (a fact held in a workshop) every variable must be itself. Bound variables match by position, and
-     nothing bound in the term may leak into a slot. */
-  function match(pat, t, b, slots, ep = [], et = []) {
+     nothing bound in the term may leak into a slot. With slots given as a machine's types (`scheme`) and a workshop
+     in TY, types have to agree too (#39): a slot takes only a term of its type, and a ∀ in the pattern only a ∀ over
+     the same type (pt / tt: the types of the letters bound so far). The open types of the machine go in b.τ. */
+  function match(pat, t, b, slots, ep = [], et = [], pt = [], tt = []) {
     if (!b) return null;
     if (pat[0] === "→") while (isDef(t)) t = unfold(t);                   // a definition is read as what it stands for
     else if (pat[0] === "∧" && t[0] === "↔") t = unfold(t);
@@ -239,13 +241,13 @@
       if (!slots) return t[0] === pat[0] && t[1] === pat[1] && !et.includes(t[1]) ? b : null;
       if (sortOf(pat) !== sortOf(t) || leaks(t)) return null;
       if (own(b, pat[1])) return !b[pat[1]].lam && same(b[pat[1]], t) ? b : null;
-      return { ...b, [pat[1]]: t };
+      return typed(slots) ? fitSlot({ ...b, [pat[1]]: t }, slots[pat[1]], t, et, tt) : { ...b, [pat[1]]: t };
     }
     if (pat[0] === "@") {
       const P = pat[1][1], args = pat.slice(2);
       if (!slots || ep.includes(P)) {
         if (t[0] !== "@" || t[1][1] !== P || t.length !== pat.length) return null;
-        for (let i = 2; i < pat.length && b; i++) b = match(pat[i], t[i], b, slots, ep, et);
+        for (let i = 2; i < pat.length && b; i++) b = match(pat[i], t[i], b, slots, ep, et, pt, tt);
         return b;
       }
       if (!isForm(t)) return null;
@@ -261,13 +263,37 @@
       if (here.some(i => i < 0) || new Set(here).size !== here.length) return null;   // P(x, y) with x, y bound and different
       const lam = here.map(i => et[i]);
       for (const v of vars(t)) if (et.includes(v) && !lam.includes(v)) return null;   // something else bound would leak
-      return { ...b, [P]: { lam, body: t } };
+      if (!typed(slots) || !slots[P]) return { ...b, [P]: { lam, body: t } };
+      const s = unifyT(inst(slots[P]), here.reduceRight((r, i) => FN(tt[i] || tvar(), r), PROP), b.τ || {});   // a predicate on the bound letters' types
+      return s ? { ...b, [P]: { lam, body: t }, τ: s } : null;
     }
     if (pat[0] !== t[0] || pat.length !== t.length) return null;
     if (pat[0] === "#") return pat[1] === t[1] ? b : null;
-    if (BIND.includes(pat[0])) return match(pat[2], t[2], b, slots, [...ep, pat[1][1]], [...et, t[1][1]]);
-    for (let i = 1; i < pat.length && b; i++) b = match(pat[i], t[i], b, slots, ep, et);
+    if (BIND.includes(pat[0])) {
+      let pT = tvar(), tT = tvar();
+      if (typed(slots)) {                                                 // ∀a in the pattern only takes a ∀ over a's type
+        try {
+          const p = binderT(pat, instAll(slots), ep.map((x, i) => [x, pt[i]]), b.τ || {}), q = binderT(t, TY, et.map((x, i) => [x, tt[i]]), p.s);
+          const s = unifyT(p.ty, q.ty, q.s);
+          if (!s) return null;
+          [pT, tT, b] = [p.ty, q.ty, { ...b, τ: s }];
+        } catch (e) { /* a term that doesn't type: leave it to the slots */ }
+      }
+      return match(pat[2], t[2], b, slots, [...ep, pat[1][1]], [...et, t[1][1]], [...pt, pT], [...tt, tT]);
+    }
+    for (let i = 1; i < pat.length && b; i++) b = match(pat[i], t[i], b, slots, ep, et, pt, tt);
     return b;
+  }
+  /* types are checked when slots are a machine's types and the step is in a workshop (TY) */
+  const typed = slots => !!TY && !!slots && slots !== true;
+  const instAll = sch => Object.fromEntries(Object.entries(sch).map(([k, ty]) => [k, inst(ty)]));
+  /* bind a slot of type ty to term t (letters et bound around it, of types tt): null if t is of another type */
+  function fitSlot(b, ty, t, et, tt) {
+    if (!ty) return b;
+    let r;
+    try { r = typeIn(t, TY, et.map((x, i) => [x, tt[i]]), b.τ || {}); } catch (e) { return null; }
+    const s = unifyT(inst(ty), r.ty, r.st.s);
+    return s ? { ...b, τ: s } : null;
   }
 
   /* ---------- definitions ---------- */
@@ -335,6 +361,141 @@
     return isVar(t) || t[0] === "0" ? t : rebuild(t, expand);   // numerals unfold all the way to S(…S(0))
   }
   const sameDef = (a, b) => same(a, b) || same(expand(a), expand(b));
+
+  /* ---------- types (#39) ----------
+   * Every letter has a type: ℕ ["ℕ"], Prop ["Prop"], a type letter X ["T", "X"], or a function type A → B
+   * ["⇒", A, B]. A set of X's is a predicate on X, X → Prop, and a predicate P(a, b) on numbers is ℕ → ℕ → Prop.
+   * ["?", n] is a type not known yet. In a workshop the type letters are fixed (X is one arbitrary type); in a
+   * machine they are slots, like its letters: a theorem about any X holds for ℕ too.
+   * Types are inferred from how a letter is used. What is still open at the end is settled by `settle`: a type
+   * that something is a set of becomes X, anything else ℕ (so a = b → b = a is about numbers and A ⊆ A about the
+   * elements of X, as they always were). A quest with `any: true` is true for every type, including an empty
+   * one (the tests check that), so its machine leaves those types open: Symmetry works on elements and sets too.
+   * Not settling everything to X is a soundness matter: ∃a. a = a holds in ℕ and fails for an empty type. */
+  const NAT = ["ℕ"], PROP = ["Prop"], TL = x => ["T", x], FN = (a, b) => ["⇒", a, b], SETOF = a => FN(a, PROP);
+  let tick = 0;
+  const tvar = () => ["?", ++tick];
+  function walkT(ty, s) { while (ty[0] === "?" && own(s, ty[1])) ty = s[ty[1]]; return ty; }
+  function resolveT(ty, s) { ty = walkT(ty, s); return ty[0] === "⇒" ? FN(resolveT(ty[1], s), resolveT(ty[2], s)) : ty; }
+  const occursT = (n, ty, s) => { ty = walkT(ty, s); return ty[0] === "?" ? ty[1] === n : ty[0] === "⇒" && (occursT(n, ty[1], s) || occursT(n, ty[2], s)); };
+  /* unify two types under substitution s: the extended substitution, or null if they can't be the same */
+  function unifyT(a, b, s) {
+    a = walkT(a, s); b = walkT(b, s);
+    if (a[0] === "?") return b[0] === "?" && b[1] === a[1] ? s : occursT(a[1], b, s) ? null : { ...s, [a[1]]: b };
+    if (b[0] === "?") return unifyT(b, a, s);
+    if (a[0] !== b[0]) return null;
+    if (a[0] === "T") return a[1] === b[1] ? s : null;
+    if (a[0] === "⇒") { s = unifyT(a[1], b[1], s); return s && unifyT(a[2], b[2], s); }
+    return s;
+  }
+  const sameT = (a, b) => a[0] === b[0] && (a[0] === "T" ? a[1] === b[1] : a[0] === "⇒" ? sameT(a[1], b[1]) && sameT(a[2], b[2]) : a[0] !== "?" || a[1] === b[1]);
+  function showT(ty, set) {
+    if (ty[0] === "T") return ty[1];
+    if (ty[0] === "?") return "?";
+    if (ty[0] !== "⇒") return ty[0];
+    if (set && ty[2][0] === "Prop") return "Set " + showT(ty[1]);
+    return (ty[1][0] === "⇒" ? "(" + showT(ty[1]) + ")" : showT(ty[1])) + " → " + showT(ty[2]);
+  }
+  function wordT(ty) {
+    if (ty[0] !== "⇒") return ty[0] === "ℕ" ? "a number" : ty[0] === "Prop" ? "a statement" : ty[0] === "T" ? "an element of " + ty[1] : "something";
+    let n = 0, u = ty;
+    while (u[0] === "⇒") { n++; u = u[2]; }
+    if (u[0] !== "Prop") return "a function";
+    if (n > 1) return "a predicate of " + n + " things";
+    return ty[1][0] === "ℕ" ? "a set of numbers" : ty[1][0] === "T" ? "a set of elements of " + ty[1][1] : "a set";
+  }
+  /* Infer the type of t. st = { s: substitution, env: free letter → type (filled in as letters are met), sets: the
+     type variables something was a set of, binders: WeakMap binder node → the type of the letter it binds }.
+     bound = [[name, type], …] for the letters bound around t. Throws an Error in words when t mixes types up. */
+  function inferT(t, st, bound) {
+    const need = (u, want, who) => {
+      const ty = inferT(u, st, bound), s = unifyT(ty, want, st.s);
+      if (!s) throw new Error(show(u) + " is " + wordT(resolveT(ty, st.s)) + ", but " + who + " needs " + wordT(resolveT(want, st.s)));
+      st.s = s;
+    };
+    const setOf = () => { const a = tvar(); st.sets.push(a); return a; };
+    const letter = n => { if (!own(st.env, n)) st.env[n] = tvar(); return st.env[n]; };
+    const fit = (u, ty, want) => { const s = unifyT(ty, want, st.s); if (!s) throw new Error(u + " is " + wordT(resolveT(ty, st.s)) + " here, not " + wordT(resolveT(want, st.s))); st.s = s; return want; };
+    switch (t[0]) {
+      case "0": case "#": return NAT;
+      case "S": need(t[1], NAT, "S(…)"); return NAT;
+      case "+": case "*": case "^": need(t[1], NAT, { "*": "·" }[t[0]] || t[0]); need(t[2], NAT, { "*": "·" }[t[0]] || t[0]); return NAT;
+      case "≤": case "<": case "∣": need(t[1], NAT, t[0]); need(t[2], NAT, t[0]); return PROP;
+      case "=": { const a = inferT(t[1], st, bound); need(t[2], a, "the other side of = (" + show(t[1]) + ")"); return PROP; }
+      case "∈": case "∉": { const x = inferT(t[1], st, bound); st.sets.push(x); need(t[2], SETOF(x), t[0] + " with " + show(t[1]) + " on its left"); return PROP; }
+      case "⊆": { const a = setOf(); need(t[1], SETOF(a), "⊆"); need(t[2], SETOF(a), "⊆"); return PROP; }
+      case "∪": case "∩": case "∖": { const a = setOf(); need(t[1], SETOF(a), t[0]); need(t[2], SETOF(a), t[0]); return SETOF(a); }
+      case "∅": return SETOF(setOf());
+      case "{": case "∀": case "∃": {
+        const a = t[0] === "{" ? setOf() : tvar();
+        st.binders.set(t, a);
+        const ty = inferT(t[2], st, [...bound, [t[1][1], a]]), s = unifyT(ty, PROP, st.s);
+        if (!s) throw new Error("what follows " + (t[0] === "{" ? "the | in a set" : t[0] + t[1][1] + ".") + " has to be a statement");
+        st.s = s;
+        return t[0] === "{" ? SETOF(a) : PROP;
+      }
+      case "→": case "∧": case "∨": case "↔": need(t[1], PROP, t[0]); need(t[2], PROP, t[0]); return PROP;
+      case "⊥": case "⊤": return PROP;
+      case "@": {
+        const args = t.slice(2).map(u => inferT(u, st, bound));
+        return fit(t[1][1], letter(t[1][1]), args.reduceRight((r, a) => FN(a, r), PROP)), PROP;
+      }
+      case "s": return fit(t[1], letter(t[1]), SETOF(setOf()));
+      case "v": {
+        if (upper(t[1])) return fit(t[1], letter(t[1]), PROP);
+        for (let i = bound.length - 1; i >= 0; i--) if (bound[i][0] === t[1]) return bound[i][1];
+        return letter(t[1]);
+      }
+    }
+    throw new Error("I can't tell what kind of thing " + show(t) + " is");
+  }
+  const newSt = env => ({ s: {}, env: { ...(env || {}) }, sets: [], binders: new WeakMap() });
+  /* a type with what is still open settled: what something is a set of becomes X, anything else ℕ (or, with
+     `open`, a type letter that stays a slot in a machine) */
+  function settle(ty, st, open) {
+    ty = resolveT(ty, st.s);
+    const setty = new Set(st.sets.map(a => walkT(a, st.s)).filter(a => a[0] === "?").map(a => a[1]));
+    const go = u => (u[0] === "?" ? (setty.has(u[1]) ? TL("X") : open ? TL("α") : NAT) : u[0] === "⇒" ? FN(go(u[1]), go(u[2])) : u);
+    return go(ty);
+  }
+  /* the types of the letters in some statements, settled: { a: ℕ, A: Set X, P: Prop, … } */
+  function typesOf(stmts, known, open) {
+    const st = newSt(known);
+    for (const t of stmts) { const ty = inferT(t, st, []); if (!unifyT(ty, PROP, st.s)) throw new Error(show(t) + " is not a statement"); }
+    return Object.fromEntries(Object.entries(st.env).map(([k, ty]) => [k, settle(ty, st, open)]));
+  }
+  /* The types a machine's slots take, with its type letters as slots (cached). An `any` theorem leaves the
+     types its statement doesn't fix open. */
+  const SCHEMES = new WeakMap();
+  function scheme(m) {
+    if (!m || typeof m !== "object") return null;
+    if (!SCHEMES.has(m)) {
+      const all = [...(m.premises || []), ...(m.concl ? [m.concl] : []), ...(m.stmt ? [m.stmt] : []), ...(m.all ? [m.all] : [])];
+      let ty = null;
+      try { ty = typesOf(all, {}, !!m.any); } catch (e) { ty = null; }
+      SCHEMES.set(m, ty);
+    }
+    return SCHEMES.get(m);
+  }
+  /* a machine's type, with its type letters turned into open types shared by one use of it ("?X") */
+  const inst = ty => (ty[0] === "T" ? ["?", "@" + ty[1]] : ty[0] === "⇒" ? FN(inst(ty[1]), inst(ty[2])) : ty);
+  /* the workshop the step being planned is in: the types of its letters (null: don't check types) */
+  let TY = null;
+  /* the type of a term in a workshop (letters bound around it given as [[name, type]]); s carries the open types
+     of a machine being matched, so the result can be unified with them */
+  function typeIn(t, env, bound, s) {
+    const st = newSt(env);
+    if (s) st.s = s;
+    const ty = inferT(t, st, bound || []);
+    return { ty: resolveT(ty, st.s), st };
+  }
+  /* the type of the letter a binder node (∀x, ∃x, {x | …}) binds, in a workshop or (pattern) a machine */
+  function binderT(node, env, bound, s) {
+    const st = newSt(env);
+    if (s) st.s = s;
+    inferT(node, st, bound || []);
+    return { ty: walkT(st.binders.get(node), st.s), s: st.s, st };
+  }
 
   /* ---------- text ---------- */
   function show(t) {
@@ -491,7 +652,7 @@
     while (!given.length && goal[0] === "∀") { freed.push(goal[1][1]); goal = goal[2]; }
     let concl = goal, n = q.takes == null ? Infinity : q.takes;
     while (concl[0] === "→" && n-- > 0) { premises.push(concl[1]); concl = concl[2]; }
-    const keep = freed.length ? { all, freed } : {};
+    const keep = { ...(freed.length ? { all, freed } : {}), ...(q.any ? { any: true } : {}) };
     if (!premises.length) return { id: q.id, name: q.name, stmt: goal, ...keep };
     return { id: q.id, name: q.name, premises, concl, ...(given.length ? {} : { stmt: goal }), ...keep };
   }
@@ -503,7 +664,10 @@
     const names = new Set(), kinds = {}; [goal, ...hyps].forEach(t => { vars(t, names); sorts(t, kinds); });
     const root = newCtx(goal, hyps);
     if (pin === true) root.bench = hyps.map((s, i) => ({ s, deps: [i], pin: true }));
-    return { quest, machines: machines.slice(), root, names, sorts: kinds, steps: [], pin };
+    // the type of every letter (#39); a statement that mixes types up (an old playground lemma) is played untyped
+    let types = null, typeError = null;
+    try { types = typesOf([goal, ...hyps], quest.types); } catch (e) { typeError = e.message; }
+    return { quest, machines: machines.slice(), root, names, sorts: kinds, types, typeError, steps: [], pin };
   }
   /* what a workshop holds, as the block that starts on its bench (pinned, if this game pins) */
   const heldBlock = (game, s, n, ih) => ({ s, deps: [n], ...(game.pin === true || (ih && game.pin) ? { pin: true } : {}) });
@@ -566,7 +730,7 @@
     if (!m) throw new Error("you don't have that machine");
     if (!m.stmt) throw new Error(m.name + (m.premises ? " is a rule, not an equality" : " doesn't state anything"));
     if (m.premises && m.stmt[0] === "=") throw new Error(m.name + " is a rule, not an equality");
-    return { s: m.stmt, slots: true, dep: [], name: m.name };
+    return { s: m.stmt, slots: scheme(m) || true, dep: [], name: m.name };
   }
   /* a held implication A → B (hypothesis id "hN") is a rule too: it takes a block that says A and gives B, about
      these particular numbers and statements (no slots); what it makes depends on the hypothesis (airetho) */
@@ -589,6 +753,15 @@
   const sortIn = (game, x) => (game.sorts && game.sorts[x]) || (upper(x) ? "p" : "n");
   /* a term the player supplies for slot v (of sort want: "n", "p" or "s"): right kind, and only about the numbers,
      sets and statements in play */
+  /* t, supplied for something of type want (open types of a machine in s): the substitution, or an Error in words */
+  function fillT(t, want, s, v, also) {
+    if (!TY || !want) return s;
+    const r = typeIn(t, TY, (also || []).filter(x => !own(TY, x)).map(x => [x, tvar()]), s), u = unifyT(want, r.ty, r.st.s);
+    if (!u) throw new Error(show(t) + " is " + wordT(resolveT(r.ty, r.st.s)) + ", but " + v + " stands for " + wordT(resolveT(want, r.st.s)));
+    return u;
+  }
+  /* a letter's type in this workshop (ℕ if nothing says otherwise) */
+  const typeOfLetter = (game, x) => (game.types && game.types[x]) || (upper(x) ? PROP : NAT);
   function supplied(game, v, raw, also = [], want) {
     if (raw == null || raw === "") throw new Error("give a term for " + v);
     want = want || (upper(v) ? "p" : "n");
@@ -600,10 +773,19 @@
     return t;
   }
   /* ... or, for a slot that stmt uses as a predicate, the name of a predicate in play */
-  function suppliedFor(game, stmt, v, raw, also) {
-    if (!own(preds(stmt), v)) return supplied(game, v, raw, also, sorts(stmt)[v]);
+  function suppliedFor(game, stmt, v, raw, also, ty) {
+    if (!own(preds(stmt), v)) {
+      const t = supplied(game, v, raw, also, sorts(stmt)[v]);
+      if (ty) ty.s = fillT(t, ty.sch && ty.sch[v] && inst(ty.sch[v]), ty.s, v, also);   // ty = { sch, s }: the machine's types, kept up to date
+      return t;
+    }
     const name = String(raw == null ? "" : raw).trim();
     if (!/^[A-Z]$/.test(name) || !game.names.has(name)) throw new Error(v + " is a predicate here: give the letter of one in play");
+    if (ty && TY && ty.sch && ty.sch[v]) {
+      const u = unifyT(inst(ty.sch[v]), typeOfLetter(game, name), ty.s);
+      if (!u) throw new Error(name + " is " + wordT(typeOfLetter(game, name)) + ", but " + v + " stands for " + wordT(resolveT(inst(ty.sch[v]), ty.s)));
+      ty.s = u;
+    }
     return V(name);
   }
   /* the names a workshop speaks about: free in what it holds, in its goal or on its bench */
@@ -628,10 +810,29 @@
     if (!to) throw new Error(as ? "that isn't the definition of " + (as === "#" ? "a numeral" : as === "∈" ? "a membership" : as) : "only ∧, ∨, ↔, ⊤, ∃, ≤, <, ∣, ⊆, ∉, x ∈ (a ∪, ∩, ∖, ∅ or {y | …}) and numerals unfold");
     return to;
   }
+  /* the types of the letters bound around the part of stmt at path (by ∀, ∃ and {x | …} on the way down) */
+  function aroundT(stmt, path) {
+    const out = {}, st = newSt(TY);
+    try { inferT(stmt, st, []); } catch (e) { return out; }
+    let node = stmt;
+    for (const i of path) {
+      if (BIND.includes(node[0]) && st.binders.has(node)) out[node[1][1]] = settle(st.binders.get(node), st);
+      node = kids(node)[i];
+      if (!node) break;
+    }
+    return out;
+  }
+  /* the type of the letter a ∀ / ∃ node binds, in the workshop being planned (settled), or null when untyped */
+  function letterT(node) {
+    if (!TY) return null;
+    const r = binderT(node, TY);
+    return settle(r.ty, r.st);
+  }
   /* work out what a step does without doing it: returns a function that applies it */
   function plan(game, st) {
     const c = ctxAt(game, st.at);
     OUT = outOfPlay(game, st.at);
+    TY = game.types || null;
     const block = i => { const b = c.bench[i]; if (!b) throw new Error("no such block"); return b; };
     const have = id => game.machines.some(m => m.id === id);
     switch (st.op) {
@@ -640,6 +841,7 @@
         if (isForm(t) && toSet(t) && [...vars(toSet(t))].every(v => sortIn(game, v) === "s")) t = toSet(t);   // a set: A = A
         if (isForm(t)) throw new Error("give a term, not an equation");
         for (const v of vars(t)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play in a base case: this case is about 0" : "there is no number called " + v + " here");
+        if (TY) typeIn(t, TY);                                             // x + 0 with x an element: refused, in words
         return () => c.bench.push({ s: eq(t, t), deps: [] });
       }
       case "hyp": {
@@ -660,8 +862,8 @@
         }
         const e = statement(game, c, st.m);
         if (!e.slots) throw new Error("a given fact goes on the bench as it is");
-        const fill = {};
-        for (const v of vars(e.s)) fill[v] = suppliedFor(game, e.s, v, st.fill && st.fill[v]);
+        const fill = {}, ty = { sch: e.slots === true ? null : e.slots, s: {} };
+        for (const v of vars(e.s)) fill[v] = suppliedFor(game, e.s, v, st.fill && st.fill[v], undefined, ty);
         // a ↔ can also stamp one direction of itself (airetho), so it can stand in for the one-way theorems
         if (st.one && e.s[0] !== "↔") throw new Error("only a ↔ stamps one way");
         const s = !st.one ? e.s : st.one === "lr" ? ["→", e.s[1], e.s[2]] : ["→", e.s[2], e.s[1]];
@@ -679,12 +881,14 @@
         const [from, to] = st.dir === "rl" ? [e.r, e.l] : [e.l, e.r];
         // under a ∀a the letter a is the bound one: a fact about some other a doesn't speak about it
         const around = boundAt(b.s, st.path || []);
+        if (TY) TY = { ...TY, ...aroundT(b.s, st.path || []) };            // the letters bound around the part, with their types
         if (!e.slots) for (const v of [...vars(e.l), ...vars(e.r)]) if (around.includes(v)) throw new Error("the " + v + " there is bound by a quantifier: it isn't the " + v + " that fact is about");
         let bind = match(from, sub, {}, e.slots);
         if (!bind) throw new Error("that machine doesn't fit there");
+        const ty = { sch: e.slots === true ? null : e.slots, s: bind.τ || {} };
         if (e.slots) for (const v of vars(to)) if (!(v in bind)) {
           if (!st.fill || st.fill[v] == null || st.fill[v] === "") throw new Error("that direction needs a term for " + v);
-          bind = { ...bind, [v]: suppliedFor(game, to, v, st.fill[v], around) };
+          bind = { ...bind, [v]: suppliedFor(game, to, v, st.fill[v], around, ty) };
         }
         const s = put(b.s, st.path || [], e.slots ? subst(to, bind) : to);
         if (goal) return () => { c.goal = s; };
@@ -697,13 +901,15 @@
         const idx = [st.b, ...(st.others || [])];
         if (idx.length !== m.premises.length || new Set(idx).size !== idx.length) throw new Error(m.name + " needs " + m.premises.length + " different blocks");
         let bind = {}, deps = [];
-        idx.forEach((i, k) => { const b = block(i); bind = bind && match(m.premises[k], b.s, bind, m.held == null); deps = union(deps, b.deps); });
+        const sch = m.held == null ? scheme(m) || true : false;
+        idx.forEach((i, k) => { const b = block(i); bind = bind && match(m.premises[k], b.s, bind, sch); deps = union(deps, b.deps); });
         if (m.block != null && idx.includes(m.block)) throw new Error("a block can't be fed to itself");
         if (m.held != null) deps = union(deps, m.deps || [m.held]);
         if (!bind) throw new Error("those blocks don't fit " + m.name);
         if (m.held == null) for (const v of vars(m.concl)) if (!(v in bind)) {   // a held fact has no slots: its letters are fixed
           if (!st.fill || st.fill[v] == null || st.fill[v] === "") throw new Error(m.name + " needs to be told what " + v + " is");
-          bind = { ...bind, [v]: suppliedFor(game, m.concl, v, st.fill[v]) };
+          const ty = { sch: sch === true ? null : sch, s: bind.τ || {} };
+          bind = { ...bind, [v]: suppliedFor(game, m.concl, v, st.fill[v], undefined, ty), τ: ty.s };
         }
         const s = subst(m.concl, bind), used = idx.slice(1);
         // pinned blocks stay: the conclusion goes next to a pinned first block, and pinned others aren't used up
@@ -713,6 +919,7 @@
         if (!have("induct")) throw new Error("you don't have the induction machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         if (!st.v || upper(st.v)) throw new Error("induction runs over a number: give a small letter");
+        if (game.types && game.types[st.v] && game.types[st.v][0] !== "ℕ") throw new Error("induction runs over a number, and " + st.v + " is " + wordT(game.types[st.v]));
         // what the workshop holds about v goes back into the goal first (airetho): holding a + c = b + c, inducting
         // on c proves a + c = b + c → a = b for every c. Blocks made from those facts are put away with them.
         const back = c.hyps.map((h, i) => i).filter(i => vars(c.hyps[i]).has(st.v));
@@ -751,12 +958,13 @@
         } else {
           const m = game.machines.find(x => x.id === st.m);
           if (!m || !m.premises) throw new Error("Apply takes a block, a fact you hold, or a rule");
-          let bind = match(m.concl, c.goal, {}, true);
+          const sch = scheme(m) || true;
+          let bind = match(m.concl, c.goal, {}, sch);
           if (!bind) throw new Error(m.name + " doesn't conclude anything shaped like the goal");
-          const seen = vars(m.concl);
+          const seen = vars(m.concl), ty = { sch: sch === true ? null : sch, s: bind.τ || {} };
           for (const p of m.premises) for (const v of vars(p)) if (!seen.has(v) && !(v in bind)) {
             if (!st.fill || st.fill[v] == null || st.fill[v] === "") throw new Error("working backwards, " + m.name + " needs to be told what " + v + " is");
-            bind = { ...bind, [v]: suppliedFor(game, p, v, st.fill[v]) };
+            bind = { ...bind, [v]: suppliedFor(game, p, v, st.fill[v], undefined, ty) };
           }
           goals = m.premises.map(p => tidy(subst(p, bind)));
         }
@@ -771,6 +979,7 @@
         const s = term(st.s);
         if (!isForm(s)) throw new Error("a lemma is a statement, like a+0 = 0+a or P → Q");
         for (const v of vars(s)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play in a base case: this case is about 0" : "there is nothing called " + v + " here");
+        if (TY) typeIn(s, TY);
         return () => {
           c.kids = { kind: "have", list: [["l", child(s, c.hyps, carry(c.bench))],
             ["c", child(c.goal, [...c.hyps, s], [...carry(c.bench), heldBlock(game, s, c.hyps.length)])]] };
@@ -801,14 +1010,16 @@
         if (!/^[a-z]$/.test(v)) throw new Error("name the number with a small letter");
         // the fixed number has to be arbitrary: nothing held, and nothing else in the goal, may speak about it
         if (c.hyps.some(h => vars(h).has(v)) || vars(all).has(v) || sortIn(game, v) !== "n") throw new Error("something here already speaks about " + v + ": pick a letter that is new");
-        const goal = subst(all[2], { [all[1][1]]: V(v) });
-        return () => { game.names.add(v); c.kids = { kind: "fix", v, list: [["f", child(goal, c.hyps, carry(c.bench))]] }; };
+        const goal = subst(all[2], { [all[1][1]]: V(v) }), vt = letterT(all);
+        return () => { game.names.add(v); if (vt) game.types[v] = vt; c.kids = { kind: "fix", v, list: [["f", child(goal, c.hyps, carry(c.bench))]] }; };
       }
       case "spec": {
         if (!have("spec")) throw new Error("you don't have the Specialise machine yet");
         const b = block(st.b), all = asForall(b.s, inPlay(game, c));
         if (all[0] !== "∀") throw new Error("Specialise takes a block of the form ∀a. … (or A ⊆ B)");
-        const s = subst(all[2], { [all[1][1]]: supplied(game, all[1][1], st.t != null ? st.t : st.fill && st.fill[all[1][1]]) });
+        const t = supplied(game, all[1][1], st.t != null ? st.t : st.fill && st.fill[all[1][1]]);
+        fillT(t, letterT(all), {}, all[1][1]);                              // ask a ∀ over elements about an element
+        const s = subst(all[2], { [all[1][1]]: t });
         return () => { c.bench = place(c.bench, st.b, [{ s, deps: b.deps }]); };
       }
       case "witness": {
@@ -816,7 +1027,9 @@
         if (c.kids) throw new Error("this workshop is already split");
         const ex = asExists(c.goal);                                        // a ≤ b and a < b are read as their ∃
         if (ex[0] !== "∃") throw new Error("Witness needs a goal of the form ∃a. … (or a ≤ b, a ∣ b)");
-        const goal = subst(ex[2], { [ex[1][1]]: supplied(game, ex[1][1], st.t != null ? st.t : st.fill && st.fill[ex[1][1]]) });
+        const t = supplied(game, ex[1][1], st.t != null ? st.t : st.fill && st.fill[ex[1][1]]);
+        fillT(t, letterT(ex), {}, ex[1][1]);
+        const goal = subst(ex[2], { [ex[1][1]]: t });
         return () => { c.kids = { kind: "witness", list: [["w", child(goal, c.hyps, carry(c.bench))]] }; };
       }
       case "obtain": {
@@ -827,8 +1040,8 @@
         const v = st.v || newName(c, ex[1][1]);
         // the witness is a number nothing else is known about: a letter this workshop doesn't speak about
         if (!/^[a-z]$/.test(v) || spoken(c).has(v)) throw new Error("the witness needs a letter that is new here");
-        const s = subst(ex[2], { [ex[1][1]]: V(v) }), rest = without(c.bench, st.b), n = c.hyps.length;
-        return () => { game.names.add(v); c.kids = { kind: "obtain", v, list: [["o", child(c.goal, [...c.hyps, s], [...carry(rest), heldBlock(game, s, n)])]] }; };
+        const s = subst(ex[2], { [ex[1][1]]: V(v) }), rest = without(c.bench, st.b), n = c.hyps.length, vt = letterT(ex);
+        return () => { game.names.add(v); if (vt) game.types[v] = vt; c.kids = { kind: "obtain", v, list: [["o", child(c.goal, [...c.hyps, s], [...carry(rest), heldBlock(game, s, n)])]] }; };
       }
       case "cases": {
         if (!have("cases")) throw new Error("you don't have the Cases machine yet");
@@ -902,14 +1115,14 @@
   function preview(game, st) {
     const c = ctxAt(game, st.at), apply = plan(game, st), before = c.bench;
     if (["witness", "obtain", "cases"].includes(st.op)) {
-      const kids = c.kids, names = new Set(game.names);
+      const kids = c.kids, names = new Set(game.names), types = game.types && { ...game.types };
       c.bench = before.slice();
       try {
         apply();
         if (c.kids === kids) return c.bench[st.b].s;                           // Cases on an ∧: two blocks, the first shown
         const ch = c.kids.list.map(x => x[1]);
         return st.op === "witness" ? ch[0].goal : st.op === "obtain" ? ch[0].hyps[ch[0].hyps.length - 1] : ["∨", ...ch.map(k => k.hyps[k.hyps.length - 1])];
-      } finally { c.kids = kids; c.bench = before; game.names = names; }
+      } finally { c.kids = kids; c.bench = before; game.names = names; game.types = types; }
     }
     if (st.op === "rwg" || st.op === "unfoldg") { const g = c.goal; try { apply(); return c.goal; } finally { c.goal = g; } }
     c.bench = before.slice();
@@ -1082,29 +1295,34 @@
     throw new Error("not a number");
   }
   /* a set, as a bit mask of its elements (sets live in a finite model: the tests take mod 3, three elements) */
-  function setv(t, env, mod) {
+  function setv(t, env, mod, T) {
     switch (t[0]) {
       case "s": return env[t[1]];
       case "∅": return 0;
-      case "∪": return setv(t[1], env, mod) | setv(t[2], env, mod);
-      case "∩": return setv(t[1], env, mod) & setv(t[2], env, mod);
-      case "∖": return setv(t[1], env, mod) & ~setv(t[2], env, mod);
+      case "∪": return setv(t[1], env, mod, T) | setv(t[2], env, mod, T);
+      case "∩": return setv(t[1], env, mod, T) & setv(t[2], env, mod, T);
+      case "∖": return setv(t[1], env, mod, T) & ~setv(t[2], env, mod, T);
       case "{": {                                                         // the elements of the model where P holds
-        if (!mod) throw new Error("a set needs a finite model");
+        const n = T ? T.size(boundT(t, T)) : mod;
+        if (!n && n !== 0) throw new Error("a set needs a finite model");
         let m = 0;
-        for (let k = 0; k < mod; k++) if (holds(t[2], { ...env, [t[1][1]]: k }, mod)) m |= 1 << k;
+        for (let k = 0; k < n; k++) if (holds(t[2], { ...env, [t[1][1]]: k }, mod, T && under(T, t))) m |= 1 << k;
         return m;
       }
     }
     throw new Error("not a set");
   }
-  function holds(s, env, mod) {
-    const h = x => holds(x, env, mod);
-    if (s[0] === "=" && isSet(s[1])) return setv(s[1], env, mod) === setv(s[2], env, mod);
+  /* With T = { types, size } (#39) the model has a size per type: types gives the letters' types, size(type) how
+     many elements it has (ℕ is still counted mod `mod`), so X may have 0 to 3 elements while numbers go mod 5. */
+  const boundT = (node, T) => { const r = binderT(node, T.types); return settle(r.ty, r.st, T.open); };
+  const under = (T, node) => ({ ...T, types: { ...T.types, [node[1][1]]: boundT(node, T) } });
+  function holds(s, env, mod, T) {
+    const h = x => holds(x, env, mod, T);
+    if (s[0] === "=" && isSet(s[1])) return setv(s[1], env, mod, T) === setv(s[2], env, mod, T);
     if (s[0] === "=") return value(s[1], env, mod) === value(s[2], env, mod);
-    if (s[0] === "∉") return !holds(["∈", s[1], s[2]], env, mod);
-    if (s[0] === "∈") { const x = value(s[1], env, mod); if (x > 30n) throw new Error("too big"); return ((setv(s[2], env, mod) >> Number(x)) & 1) === 1; }
-    if (s[0] === "⊆") return (setv(s[1], env, mod) & ~setv(s[2], env, mod)) === 0;
+    if (s[0] === "∉") return !holds(["∈", s[1], s[2]], env, mod, T);
+    if (s[0] === "∈") { const x = value(s[1], env, mod); if (x > 30n) throw new Error("too big"); return ((setv(s[2], env, mod, T) >> Number(x)) & 1) === 1; }
+    if (s[0] === "⊆") return (setv(s[1], env, mod, T) & ~setv(s[2], env, mod, T)) === 0;
     if (s[0] === "≤") return mod ? true : value(s[1], env) <= value(s[2], env);
     if (s[0] === "<") return mod ? true : value(s[1], env) < value(s[2], env);   // modulo, some number always closes the gap
     if (s[0] === "∣") {                                                   // some c with a·c = b: in ℕ by remainders, modulo by trying them all
@@ -1122,7 +1340,7 @@
     if (s[0] === "@") return !!env[s[1][1]](...s.slice(2).map(a => Number(value(a, env, mod))));
     if (QUANT.includes(s[0])) {
       if (!mod) throw new Error("a quantifier needs a finite model");
-      const all = [...Array(mod).keys()].map(k => holds(s[2], { ...env, [s[1][1]]: k }, mod));
+      const all = [...Array(T ? T.size(boundT(s, T)) : mod).keys()].map(k => holds(s[2], { ...env, [s[1][1]]: k }, mod, T && under(T, s)));
       return s[0] === "∀" ? all.every(Boolean) : all.some(Boolean);
     }
     if (s[0] === "v" && upper(s[1])) return !!env[s[1]];
@@ -1130,6 +1348,7 @@
   }
 
   root.MathcraftLogic = {
+    NAT, PROP, TL, FN, SETOF, unifyT, resolveT, showT, wordT, typesOf, scheme, typeIn, binderT, settle,
     Z, S, plus, V, eq, same, vars, sorts, look, asImp, sortOf, isSet, toSet, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
     start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, fits, paths, value, holds, tidy, outOfPlay,
   };

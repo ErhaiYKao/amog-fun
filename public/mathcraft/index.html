@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=31"></script>
-<script src="/mathcraft/quests.js?v=31"></script>
+<script src="/mathcraft/logic.js?v=32"></script>
+<script src="/mathcraft/quests.js?v=32"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -721,6 +721,7 @@
     let t;
     try { t = L.parse(text); } catch (e) { msg = e.message; return redrawKeeping(); }
     if (!L.isForm(t)) { msg = "a conjecture is a statement, like a+(b+c) = b+(a+c) or P → (Q → P)"; return redrawKeeping(); }
+    try { L.typesOf([t]); } catch (e) { msg = e.message; return redrawKeeping(); }   // every letter has to have a type (#39)
     const goal = L.show(t);
     if (goal.length > 80 || L.vars(t).size > 4) { msg = "that's a lot; keep it under 80 characters and four letters"; return redrawKeeping(); }
     const old = save.own.find(o => o.goal === goal);
@@ -1012,8 +1013,9 @@
     const list = (vs, word) => (vs.length ? [`${word}${vs.length > 1 ? "s" : ""} ${and(vs.map(v => `<i>${v}</i>`))}`] : []);
     // "for any …": what the goal leaves free (not the numbers fixed on the way, nor letters a quantifier binds)
     const goalT = L.term(q.goal), free = [...L.vars(goalT)].sort(), ps = L.preds(goalT);
-    const ks = L.sorts(goalT), hasSets = Object.values(ks).includes("s") || setWorld();
-    const any = [...list(free.filter(v => ks[v] === "n"), hasSets ? "element" : "number"), ...list(free.filter(v => ks[v] === "s"), "set"), ...list(free.filter(v => ks[v] === "p"), "statement"), ...list(free.filter(v => v in ps), "predicate")];
+    const ks = L.sorts(goalT), hasSets = Object.values(ks).includes("s") || setWorld(), gt = game.types || {};
+    const elem = v => (gt[v] ? gt[v][0] === "T" : hasSets);                // an element of X, not a number (#39)
+    const any = [...list(free.filter(v => ks[v] === "n" && !elem(v)), "number"), ...list(free.filter(v => ks[v] === "n" && elem(v)), "element"), ...list(free.filter(v => ks[v] === "s"), "set"), ...list(free.filter(v => ks[v] === "p"), "statement"), ...list(free.filter(v => v in ps), "predicate")];
     const forAny = q.given || !any.length ? "" : "for any " + any.join(" and ");
     const chain = quest ? Q.QUESTS.filter(x => x.world === q.world) : [], k = chain.indexOf(q), wname = quest ? Q.WORLDS.find(w => w[0] === q.world)[1] : "";
     const steps = `${n} step${n === 1 ? "" : "s"}`;
@@ -1101,9 +1103,12 @@
     all.forEach(t => { L.vars(t, inScope); L.preds(t, pr); });
     const letters = [...inScope].sort((x, y) => L.upper(x) - L.upper(y) || (x < y ? -1 : 1));
     const kinds = {}; all.forEach(t => L.sorts(t, kinds));
-    const elt = setWorld() ? "El" : "ℕ", thing = setWorld() ? "element" : "number";   // sets (#33): small letters are elements
-    const typeOf = v => (kinds[v] === "s" ? "Set" : !L.upper(v) ? elt : v in pr ? Array(pr[v]).fill(elt).join(" × ") + " → Prop" : "Prop");
-    const note = v => ({ fix: ["fixed", "fixed by Fix: an arbitrary " + thing], obtain: ["witness", "the witness taken from an ∃ or a ≤"] }[how.get(v)] || ["", kinds[v] === "s" ? "a set: nothing is known about it but which elements are in it" : !L.upper(v) ? (setWorld() ? "an element: arbitrary, and nothing is known about it but which sets it is in" : "a number: arbitrary, but one and the same all through this workshop") : v in pr ? "a predicate: some statement about numbers" : "a statement: true or false, you are not told which"]);
+    // types (#39): from the game when it has them (ℕ, X, Set X, ℕ → Prop …), else by kind as before
+    const gt = game.types || {}, elt = setWorld() ? "X" : "ℕ";
+    const typeOf = v => (gt[v] ? L.showT(gt[v], kinds[v] === "s") : kinds[v] === "s" ? "Set " + elt : !L.upper(v) ? elt : v in pr ? Array(pr[v]).fill(elt).concat("Prop").join(" → ") : "Prop");
+    const isElem = v => (gt[v] ? gt[v][0] === "T" : setWorld()), thing = v => (isElem(v) ? "element of " + typeOf(v) : "number");
+    const about = v => { const ty = gt[v]; if (!ty || ty[0] !== "⇒") return "numbers"; let u = ty; while (u[0] === "⇒" && u[1][0] !== "⇒") { if (u[1][0] === "T") return "elements of " + u[1][1]; u = u[2]; } return "numbers"; };
+    const note = v => ({ fix: ["fixed", "fixed by Fix: an arbitrary " + thing(v)], obtain: ["witness", "the witness taken from an ∃ or a ≤"] }[how.get(v)] || ["", kinds[v] === "s" ? "a set: nothing is known about it but which elements are in it" : !L.upper(v) ? (isElem(v) ? "an element of " + typeOf(v) + ", one arbitrary type: nothing is known about it but which sets it is in" : "a number: arbitrary, but one and the same all through this workshop") : v in pr ? "a predicate: some statement about " + about(v) : "a statement: true or false, you are not told which"]);
     if (letters.length) h += `<div class="given nums"><span class="tag" title="the letters in play here, and what kind of thing each one is">variables</span>` +
       letters.map(v => `<span class="num" title="${note(v)[1]}"><span class="st small"><i>${v}</i>&thinsp;:&thinsp;${typeOf(v)}</span>${note(v)[0] ? ` <span class="meta">${note(v)[0]}</span>` : ""}</span>`).join("") + `</div>`;
     if (!game.pin) c.hyps.forEach((s, i) => {                            // a proof from before pins: what is held sits in its own strip, as it did
