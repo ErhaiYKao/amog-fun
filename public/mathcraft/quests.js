@@ -57,6 +57,7 @@
     ["quant", { id: "witness", name: "Witness" }],
     ["quant", { id: "obtain", name: "Take a witness" }],
     ["set", thm("ext", "Extensionality", "(forall x. x in A <-> x in B) -> A = B")],
+    ["fun", L.questMachine({ id: "fext", name: "Function extensionality", goal: "(forall x. f(x) = g(x)) -> f = g", types: { f: "X -> Y", g: "X -> Y" } })],
     ["peano", thm("szero", "Zero comes first", "S(a)=0->false")],
     ["peano", thm("sinj", "Successors cancel", "S(a)=S(b)->a=b")],
     ["mul", L.machine({ id: "mul0", name: "Times zero", stmt: "a*0=0" })],
@@ -64,8 +65,8 @@
     ["pow", L.machine({ id: "pow0", name: "Power zero", stmt: "a^0=1" })],
     ["pow", L.machine({ id: "powS", name: "Power of a successor", stmt: "a^S(b)=a^b*a" })],
   ].map(([w, m]) => ({ ...m, w }));
-  const WORLDS = [["add", "Addition"], ["prop", "Implication"], ["eq", "Equality"], ["logic", "Logic"], ["iff", "Equivalence"], ["quant", "Quantifiers"], ["set", "Sets"], ["peano", "Successors"], ["ord", "Order"], ["mul", "Multiplication"], ["pow", "Powers"], ["div", "Divisibility"], ["div2", "Divisibility 2"]];
-  const SEES = { add: ["add", "eq"], prop: ["prop"], eq: ["eq", "prop"], logic: ["prop", "logic"], iff: ["prop", "logic", "iff", "eq"], quant: ["prop", "logic", "iff", "add", "eq", "quant"], set: ["prop", "logic", "iff", "quant", "set"], peano: ["add", "eq", "prop", "logic", "iff", "peano"], ord: ["add", "eq", "prop", "logic", "iff", "quant", "peano", "ord"], mul: ["add", "mul", "eq"], pow: ["add", "mul", "eq", "pow"], div: ["add", "mul", "eq", "pow", "prop", "logic", "iff", "quant", "div"], div2: ["add", "mul", "eq", "pow", "prop", "logic", "iff", "quant", "peano", "ord", "div", "div2"] };
+  const WORLDS = [["add", "Addition"], ["prop", "Implication"], ["eq", "Equality"], ["logic", "Logic"], ["iff", "Equivalence"], ["quant", "Quantifiers"], ["set", "Sets"], ["fun", "Functions"], ["peano", "Successors"], ["ord", "Order"], ["mul", "Multiplication"], ["pow", "Powers"], ["div", "Divisibility"], ["div2", "Divisibility 2"]];
+  const SEES = { add: ["add", "eq"], prop: ["prop"], eq: ["eq", "prop"], logic: ["prop", "logic"], iff: ["prop", "logic", "iff", "eq"], quant: ["prop", "logic", "iff", "add", "eq", "quant"], set: ["prop", "logic", "iff", "quant", "set"], fun: ["prop", "logic", "iff", "quant", "set", "eq", "fun"], peano: ["add", "eq", "prop", "logic", "iff", "peano"], ord: ["add", "eq", "prop", "logic", "iff", "quant", "peano", "ord"], mul: ["add", "mul", "eq"], pow: ["add", "mul", "eq", "pow"], div: ["add", "mul", "eq", "pow", "prop", "logic", "iff", "quant", "div"], div2: ["add", "mul", "eq", "pow", "prop", "logic", "iff", "quant", "peano", "ord", "div", "div2"] };
   /* does a quest in `world` see things from world w? (no world = bounties and the playground: everything) */
   const sees = (world, w) => !world || w === "any" || SEES[world].includes(w);
   /* tactics open workshops instead of stating something */
@@ -579,6 +580,98 @@
       proof: [applyR("", "ext"), fix("1"), make("1f", "ir", { P: "y in A" })],
     },
 
+    /* ---- functions (#39, airetho agreed): a function f : X → Y between two types. f(x) is basic, ∘, id, Inj and
+       Surj are definitions, Function extensionality is the one axiom. Written for the pin rules directly. ---- */
+    {
+      id: "fcong", world: "fun", after: ["sucomm", "qo"], name: "Same in, same out", pay: 2, goal: "x = y -> f(x) = f(y)", types: { f: "X -> Y" }, guide: true, pin: true,
+      intro: "A new world, about functions. A function $f : X \\to Y$ takes an element of $X$ and gives an element of $Y$, written $f(x)$. $X$ and $Y$ are <b>types</b>: the strip above the bench says which type each letter has, and a machine only takes a term of the right type, so $f(x)$ is there for an $x$ in $X$ and for nothing else. First, what every function does: the same input gives the same output.",
+      hint: "Assume. The block $x = y$ is a machine: use it on the $x$ in $f(x)$.",
+      curious: "The arrow in $f : X \\to Y$ and the arrow in $P \\to Q$ are the same arrow. A proof of $P \\to Q$ is a way to turn a proof of $P$ into a proof of $Q$: a function from proofs of $P$ to proofs of $Q$. That is how type theory sees logic, and why types and statements sit so well together here.",
+      proof: [assume(""), { op: "rwg", at: "a", path: [0, 1], m: "b0", dir: "lr" }, reflg("a")],
+    },
+    {
+      id: "fidr", world: "fun", name: "Doing nothing first", pay: 2, needs: ["fext"], goal: "f circ id = f", types: { f: "X -> Y" }, guide: true, pin: true,
+      intro: "$g \\circ f$ (type <code>g circ f</code>) is $f$ first, then $g$: $(g \\circ f)(x)$ is short for $g(f(x))$. $\\mathrm{id}$ does nothing: $\\mathrm{id}(x)$ is short for $x$. Two functions are equal when they give the same output for every input. That is the one axiom of this world, <b>Function extensionality</b>: $(\\forall x.\\ f(x) = g(x)) \\to f = g$.",
+      hint: "Apply <i>Function extensionality</i>, then Fix. Unfolded, the two sides read the same, and refl reads through definitions.",
+      proof: [applyR("", "fext"), fix("1"), reflg("1f")],
+    },
+    {
+      id: "fidl", world: "fun", name: "Doing nothing after", pay: 2, goal: "id circ f = f", types: { f: "X -> Y" }, pin: true,
+      intro: "Doing nothing after $f$ doesn't change it either.",
+      hint: "The same three steps as in <i>Doing nothing first</i>.",
+      proof: [applyR("", "fext"), fix("1"), reflg("1f")],
+    },
+    {
+      id: "fassoc", world: "fun", name: "Composing is associative", pay: 3, goal: "h circ (g circ f) = (h circ g) circ f", types: { f: "X -> Y", g: "Y -> Z", h: "Z -> W" }, pin: true,
+      intro: "Three functions in a row: $f$, then $g$, then $h$. Which two you join first makes no difference.",
+      hint: "The same three steps again: unfolded, both sides are $h(g(f(x)))$.",
+      proof: [applyR("", "fext"), fix("1"), reflg("1f")],
+    },
+    {
+      id: "finj", takes: 2, world: "fun", name: "Injective after injective", pay: 5, goal: "inj f -> (inj g -> inj (g circ f))", types: { f: "X -> Y", g: "Y -> Z" }, pin: true,
+      intro: "$\\operatorname{Inj} f$ says $f$ is <b>injective</b>: different inputs give different outputs. Written out, it is $\\forall x.\\ \\forall y.\\ f(x) = f(y) \\to x = y$. It is a definition, and Fix and Specialise read it as that $\\forall$.",
+      hint: "Assume both, Fix twice and Assume: you hold $(g \\circ f)(x) = (g \\circ f)(y)$. Unfold its two sides. Specialise $\\operatorname{Inj} g$ to $f(x)$ and $f(y)$ and use it on what you hold, then do the same with $\\operatorname{Inj} f$, $x$ and $y$.",
+      proof: [assume(""), assume("a"), fix("aa"), fix("aaf"), assume("aaff"),
+        spec("aaffa", 1, "f(x)"), spec("aaffa", 1, "f(y)"), { ...unf("aaffa", [0]), b: 2 }, { ...unf("aaffa", [1]), b: 2 }, rule("aaffa", 2, "b1"),
+        spec("aaffa", 0, "x"), spec("aaffa", 0, "y"), rule("aaffa", 2, "b0")],
+    },
+    {
+      id: "fsurj", takes: 2, world: "fun", name: "Surjective after surjective", pay: 5, goal: "surj f -> (surj g -> surj (g circ f))", types: { f: "X -> Y", g: "Y -> Z" }, pin: true,
+      intro: "$\\operatorname{Surj} f$ says $f$ is <b>surjective</b>: every element of $Y$ is an output. Written out, it is $\\forall y.\\ \\exists x.\\ f(x) = y$.",
+      hint: "Assume both and Fix $y$. $\\operatorname{Surj} g$ gives an $x$ that $g$ sends to $y$, and $\\operatorname{Surj} f$ gives a $w$ that $f$ sends to $x$. That $w$ is the witness.",
+      proof: [assume(""), assume("a"), fix("aa"), spec("aaf", 1, "y"), obtain("aaf", 1), spec("aafo", 0, "x"), obtain("aafo", 0), witness("aafoo", "w"),
+        unfg("aafoow", [0]), { op: "rwg", at: "aafoow", path: [0, 1], m: "b1", dir: "lr" }, { op: "qed", at: "aafoow", b: 0 }],
+    },
+    {
+      id: "finner", takes: 1, world: "fun", name: "The inner one", pay: 4, goal: "inj (g circ f) -> inj f", types: { f: "X -> Y", g: "Y -> Z" }, pin: true,
+      intro: "If $g \\circ f$ is injective, the function that comes first, $f$, is injective. The one that comes second need not be.",
+      hint: "Fix, Fix, and Assume $f(x) = f(y)$. Specialise $\\operatorname{Inj}(g \\circ f)$ to $x$ and $y$ and work backwards with it. Then unfold the goal and rewrite it with what you hold.",
+      proof: [assume(""), fix("a"), fix("af"), assume("aff"), spec("affa", 0, "x"), spec("affa", 0, "y"), applyB("affa", 0),
+        unfg("affa1", [0]), unfg("affa1", [1]), { op: "rwg", at: "affa1", path: [0, 1], m: "b0", dir: "lr" }, reflg("affa1")],
+    },
+    {
+      id: "fouter", takes: 1, world: "fun", name: "The outer one", pay: 3, goal: "surj (g circ f) -> surj g", types: { f: "X -> Y", g: "Y -> Z" }, pin: true,
+      intro: "If $g \\circ f$ is surjective, the function that comes last, $g$, is surjective.",
+      hint: "Fix $y$, Specialise $\\operatorname{Surj}(g \\circ f)$ to it and take the witness $x$. Then $f(x)$ is a witness for the goal.",
+      proof: [assume(""), fix("a"), spec("af", 0, "y"), obtain("af", 0), witness("afo", "f(x)")],
+    },
+    {
+      id: "fundo", takes: 1, world: "fun", name: "Undoable means injective", pay: 5, goal: "g circ f = id -> inj f", types: { f: "X -> Y", g: "Y -> X" }, pin: true,
+      intro: "When $g \\circ f = \\mathrm{id}$, $g$ undoes $f$: it is a <b>left inverse</b> of $f$. A function that can be undone is injective, because $g$ has to tell its outputs apart.",
+      hint: "After Fix, Fix and Assume, craft $g(f(x)) = g(f(y))$: refl, then rewrite one side with what you hold. Fold both sides into $(g \\circ f)(\\ldots)$, rewrite $g \\circ f$ with the assumption, and unfold the $\\mathrm{id}$s.",
+      proof: [assume(""), fix("a"), fix("af"), assume("aff"), refl("affa", "g(f(x))"), { op: "rw", at: "affa", b: 2, path: [1, 1], m: "b1", dir: "lr" },
+        { op: "unfold", at: "affa", b: 2, path: [0], as: "ap" }, { op: "unfold", at: "affa", b: 2, path: [1], as: "ap" },
+        { op: "rw", at: "affa", b: 2, path: [0, 0], m: "b0", dir: "lr" }, { op: "rw", at: "affa", b: 2, path: [1, 0], m: "b0", dir: "lr" }],
+    },
+    {
+      id: "fundo2", takes: 1, world: "fun", name: "Undoing is surjective", pay: 3, goal: "g circ f = id -> surj g", types: { f: "X -> Y", g: "Y -> X" }, pin: true,
+      intro: "The function that does the undoing is surjective.",
+      hint: "Fix $y$. Which input does $g$ send to $y$? Try $f(y)$. Then fold $g(f(y))$ into $(g \\circ f)(y)$, rewrite it with the assumption, and refl.",
+      proof: [assume(""), fix("a"), witness("af", "f(y)"), { op: "unfoldg", at: "afw", path: [0], as: "ap" }, { op: "rwg", at: "afw", path: [0, 0], m: "b0", dir: "lr" }, reflg("afw")],
+    },
+    {
+      id: "finv", takes: 2, world: "fun", name: "Only one inverse", pay: 5, goal: "g circ f = id -> (f circ h = id -> g = h)", types: { f: "X -> Y", g: "Y -> X", h: "Y -> X" }, pin: true,
+      intro: "If $g$ undoes $f$ from one side and $h$ from the other, they are the same function. This one needs no Function extensionality: it is algebra with $\\circ$.",
+      hint: "Rewrite the $g$ on the left of the goal, one step at a time: $g = g \\circ \\mathrm{id} = g \\circ (f \\circ h) = (g \\circ f) \\circ h = \\mathrm{id} \\circ h = h$. Every step is a theorem you have or a block you hold.",
+      proof: [assume(""), assume("a"), { op: "rwg", at: "aa", path: [0], m: "fidr", dir: "rl" }, { op: "rwg", at: "aa", path: [0, 1], m: "b1", dir: "rl" },
+        { op: "rwg", at: "aa", path: [0], m: "fassoc", dir: "lr" }, { op: "rwg", at: "aa", path: [0, 0], m: "b0", dir: "lr" }, { op: "rwg", at: "aa", path: [0], m: "fidl", dir: "lr" }, reflg("aa")],
+    },
+    {
+      id: "fcl", takes: 2, world: "fun", name: "Cancelling on the left", pay: 5, goal: "inj f -> (f circ g = f circ h -> g = h)", types: { f: "Y -> Z", g: "X -> Y", h: "X -> Y" }, pin: true,
+      intro: "An injective function can be cancelled when it comes last: from $f \\circ g = f \\circ h$, $g = h$.",
+      hint: "Apply <i>Function extensionality</i> and Fix. Specialise $\\operatorname{Inj} f$ to $g(x)$ and $h(x)$ and work backwards with it. Fold the goal into $(f \\circ g)(x) = (f \\circ h)(x)$ and use what you hold.",
+      proof: [assume(""), assume("a"), applyR("aa", "fext"), fix("aa1"), spec("aa1f", 0, "g(x)"), spec("aa1f", 0, "h(x)"), applyB("aa1f", 0),
+        { op: "unfoldg", at: "aa1f1", path: [0], as: "ap" }, { op: "unfoldg", at: "aa1f1", path: [1], as: "ap" }, { op: "rwg", at: "aa1f1", path: [0, 0], m: "b0", dir: "lr" }, reflg("aa1f1")],
+    },
+    {
+      id: "fcr", takes: 2, world: "fun", name: "Cancelling on the right", pay: 5, goal: "surj f -> (g circ f = h circ f -> g = h)", types: { f: "X -> Y", g: "Y -> Z", h: "Y -> Z" }, pin: true,
+      intro: "A surjective function can be cancelled when it comes first.",
+      hint: "Apply <i>Function extensionality</i> and Fix. Every $x$ is $f$ of something: take that witness $w$, write $x$ as $f(w)$ in the goal, fold, and use what you hold.",
+      proof: [assume(""), assume("a"), applyR("aa", "fext"), fix("aa1"), spec("aa1f", 0, "x"), obtain("aa1f", 0),
+        { op: "rwg", at: "aa1fo", path: [0, 1], m: "b1", dir: "rl" }, { op: "rwg", at: "aa1fo", path: [1, 1], m: "b1", dir: "rl" },
+        { op: "unfoldg", at: "aa1fo", path: [0], as: "ap" }, { op: "unfoldg", at: "aa1fo", path: [1], as: "ap" }, { op: "rwg", at: "aa1fo", path: [0, 0], m: "b0", dir: "lr" }, reflg("aa1fo")],
+    },
+
     /* ---- successors (airetho): the two Peano axioms that tell numbers apart. Nothing before them can craft 0 ≠ 1. ---- */
     {
       id: "sn10", world: "peano", after: ["lefq", "zadd"], name: "One is not zero", pay: 2, needs: ["szero"], goal: "1=0->false", guide: true,
@@ -1006,6 +1099,15 @@
     qo: "The number that does it for the assumption does it for the goal.",
     qdm: "Write both sides out with their definitions. How do they differ?",
     sref: "Every element of $A$ is in $A$. Fix one.",
+    finj: "Follow $x$ and $y$ back out through $g$, then through $f$.",
+    fsurj: "Fix an element of $Z$ and find where it comes from, one function at a time.",
+    finner: "Work backwards from what you hold about $g \\circ f$.",
+    fouter: "What $g \\circ f$ sends to $y$, $f$ sends to something $g$ sends to $y$.",
+    fundo: "Apply $g$ to both sides of what you hold.",
+    fundo2: "Which input does $g$ send to $y$?",
+    finv: "No Function extensionality: write $g$ as $g \\circ \\mathrm{id}$ and keep rewriting.",
+    fcl: "Two functions agree when they agree at every $x$. At one $x$, the assumption about $f$ does the work.",
+    fcr: "Two functions agree when they agree at every $x$, and every $x$ is an output of $f$.",
     sunl: "After Fix and Assume: which side of the union is $x$ in?",
     sinl: "Fix and Assume. What you hold is an $\\land$ in disguise.",
     sempty: "Fix and Assume. What does $x \\in \\emptyset$ say?",
@@ -1194,6 +1296,7 @@
     { id: "witness", gate: true, price: 0, after: ["qex"] },
     { id: "obtain", gate: true, price: 0, after: ["qzs"] },
     { id: "ext", gate: true, price: 0, after: ["strans"] },
+    { id: "fext", gate: true, price: 0, after: ["fcong"] },
     { id: "szero", gate: true, price: 0, after: ["lefq", "zadd"] },
     { id: "sinj", gate: true, price: 0, after: ["sn01"] },
     { id: "mul0", gate: true, price: 0, after: ["assoc"] },

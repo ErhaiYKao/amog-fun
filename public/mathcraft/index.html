@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=32"></script>
-<script src="/mathcraft/quests.js?v=32"></script>
+<script src="/mathcraft/logic.js?v=33"></script>
+<script src="/mathcraft/quests.js?v=33"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -466,6 +466,10 @@
     else if (t[0] === "∧" || t[0] === "∨") inner = kid(0, "→∧∨↔") + sign(t[0]) + kid(1, "→∧∨↔");
     else if (t[0] === "∀" || t[0] === "∃") inner = handle(`${t[0]}<i>${esc(t[1][1])}</i>.`, "neg") + " " + kid(0, null);
     else if (t[0] === "@") inner = handle(`<i${o.slot ? ' class="slot"' : ""}>${esc(t[1][1])}</i>`, "neg") + "(" + t.slice(2).map((_, i) => kid(i, "")).join(", ") + ")";
+    else if (t[0] === "id") inner = "id";                                // functions (#39)
+    else if (t[0] === "ap") inner = kid(0, "∘") + "(" + kid(1, "") + ")";
+    else if (t[0] === "∘") inner = kid(0, "∘") + " ∘ " + kid(1, "∘");
+    else if (t[0] === "inj" || t[0] === "surj") inner = (t[0] === "inj" ? "Inj " : "Surj ") + kid(0, "∘");
     else inner = t[0];                                                   // ⊥, ⊤
     if (paren) inner = "(" + inner + ")";
     if (o.hi === p && !top) inner = "<mark>" + inner + "</mark>";
@@ -556,6 +560,8 @@
     ["set", `${A} ⊆ ${B}`, `∀${x}. ${x} ∈ ${A} → ${x} ∈ ${B}`], ["set", `${x} ∈ ${A} ∪ ${B}`, `${x} ∈ ${A} ∨ ${x} ∈ ${B}`],
     ["set", `${x} ∈ ${A} ∩ ${B}`, `${x} ∈ ${A} ∧ ${x} ∈ ${B}`], ["set", `${x} ∈ ${A} ∖ ${B}`, `${x} ∈ ${A} ∧ ${x} ∉ ${B}`],
     ["set", `${x} ∉ ${A}`, `¬(${x} ∈ ${A})`], ["set", `${y} ∈ {${x} | ${V("P")}(${x})}`, `${V("P")}(${y})`], ["set", `${y} ∈ ∅`, "⊥"],
+    ["fun", `(${V("g")} ∘ ${V("f")})(${x})`, `${V("g")}(${V("f")}(${x}))`], ["fun", `id(${x})`, x],
+    ["fun", `Inj ${V("f")}`, `∀${x}. ∀${y}. ${V("f")}(${x}) = ${V("f")}(${y}) → ${x} = ${y}`], ["fun", `Surj ${V("f")}`, `∀${y}. ∃${x}. ${V("f")}(${x}) = ${y}`],
   ]; })();
   const defsHtml = () => {
     const w = item && !item.bounty && !item.own ? item.world : null, rows = DEFS.filter(d => Q.sees(w, d[0]));
@@ -755,10 +761,13 @@
   const ALL = new Set(Q.QUESTS.map(q => q.id));
   const refMachines = () => (item.bounty ? Q.playMachines(ALL, undefined, item.worlds) : Q.machinesFor(Q.QUESTS.indexOf(item), ALL));
   const sm = t => st(t, {}, "small");
+  /* what a ∀ / ∃ is about, in words (#39): "number", "element of X" (null when the game has no types) */
+  const bound = q => { try { const r = L.binderT(q, game.types || {}), ty = L.settle(r.ty, r.st); return ty[0] === "ℕ" ? "number" : ty[0] === "T" ? "element of " + ty[1] : null; } catch (e) { return null; } };
+  const foldWord = as => (as === "ap" ? "a composition" : as === "#" ? "a numeral" : "an " + as);
   const asEx = t => { while (t[0] === "≤" || t[0] === "<" || t[0] === "∣") t = L.unfold(t); return t; };
   const mref = id => { const h = /^h(\d+)$/.exec(id); if (h) return "the " + hypName(+h[1]); if (/^b\d+$/.test(id)) return "block " + (+id.slice(1) + 1); const m = mach(id); return `<i>${esc(m ? m.name : id)}</i>`; };
   const isTerm = (text, t) => { try { return L.same(L.term(text), t); } catch (e) { return false; } };
-  const keyed = t => { const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∀/g, "forall ").replace(/∃/g, "exists ").replace(/∉/g, "notin").replace(/∈/g, "in").replace(/⊆/g, "subset").replace(/∪/g, "cup").replace(/∩/g, "cap").replace(/∖/g, "minus").replace(/∅/g, "empty"); return a === b ? "" : ` (type <b>${esc(b)}</b>)`; };
+  const keyed = t => { const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∀/g, "forall ").replace(/∃/g, "exists ").replace(/∉/g, "notin").replace(/∈/g, "in").replace(/⊆/g, "subset").replace(/∪/g, "cup").replace(/∩/g, "cap").replace(/∖/g, "minus").replace(/∅/g, "empty").replace(/∘/g, "circ"); return a === b ? "" : ` (type <b>${esc(b)}</b>)`; };
   function buyTip(id) {
     const name = `<i>${esc(Q.gate(id).name)}</i>`;
     return { route: true, text: `The next step takes a machine you don't have yet: ${name}. ${arrives(id)}`,
@@ -840,20 +849,20 @@
         return tip(`${def ? `The goal ${sm(c.goal)} is short for ${sm(g)}, an implication` : L.neg(g) ? `The goal ${sm(g)} is short for ${arrow(g[1], g[2])}, an implication` : "The goal is an implication"}. ${quick ? "Tap <b>assume</b> on the goal (or open <b>Assume</b> and run it)" : "Open <b>Assume</b> and run it"}: you get a workshop that holds ${sm(g[1])}, already on its bench, and the goal there is what is left, ${sm(g[2])}.`,
           quick ? `[data-do="gassume"]` : card || `[data-do="assume"]`);
       }
-      case "fix": { const thing = setWorld() ? "element" : "number", all = L.look(c.goal);
-        return tip(`${c.goal[0] === "⊆" ? `The goal ${sm(c.goal)} is short for ${sm(all)}: it` : "The goal"} says something about every ${thing}. ${up("quick") ? "Tap <b>fix</b> on the goal (or open <b>Fix</b> and run it)" : "Open <b>Fix</b> and run it"}: you get a workshop about one fixed ${thing}, and the goal there is ${sm(all[2])}. Nothing is known about that ${thing}, so what you craft holds for all of them.`,
+      case "fix": { const all = L.look(c.goal), thing = bound(all) || (setWorld() ? "element" : "number");
+        return tip(`${["⊆", "inj", "surj"].includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(all)}: it` : "The goal"} says something about every ${thing}. ${up("quick") ? "Tap <b>fix</b> on the goal (or open <b>Fix</b> and run it)" : "Open <b>Fix</b> and run it"}: you get a workshop about one fixed ${thing}, and the goal there is ${sm(all[2])}. Nothing is known about that ${thing}, so what you craft holds for all of them.`,
         up("quick") ? `[data-do="gfix"]` : card || `[data-do="fix"]`); }
       case "spec": {
         const t = L.term(s.t);
         let res = ""; try { res = ` The block becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
-        return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, holds for every ${setWorld() ? "element" : "number"}, so ask it about one. Open <b>Specialise</b>, give it <b>${esc(L.show(t))}</b>, then tap the block.${res}`,
+        return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, holds for every ${bound(L.look(c.bench[s.b].s)) || (setWorld() ? "element" : "number")}, so ask it about one. Open <b>Specialise</b>, give it <b>${esc(L.show(t))}</b>, then tap the block.${res}`,
           card || (isTerm(numT, t) ? `.block[data-b="${s.b}"]` : "#nterm"));
       }
       case "witness": {
         const t = L.term(s.t);
-        return tip(`${"≤<".includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(asEx(c.goal))}: name the number that fills the gap.` : "The goal says some number does it: name one."} Open <b>Witness</b>, give it <b>${esc(L.show(t))}</b> and run it. The goal becomes the statement about ${sm(t)}.`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
+        return tip(`${"≤<".includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(asEx(c.goal))}: name the number that fills the gap.` : `The goal says some ${bound(asEx(c.goal)) || "number"} does it: name one.`} Open <b>Witness</b>, give it <b>${esc(L.show(t))}</b> and run it. The goal becomes the statement about ${sm(t)}.`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
       }
-      case "obtain": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, ${"≤<".includes(c.bench[s.b].s[0]) ? `is short for ${sm(asEx(c.bench[s.b].s))}: some number fills the gap` : "says some number does it"}, without saying which. Open <b>Take a witness</b> and tap the block: you get a workshop that holds the statement about a number with a new name.`, card || `.block[data-b="${s.b}"]`);
+      case "obtain": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, ${"≤<".includes(c.bench[s.b].s[0]) ? `is short for ${sm(asEx(c.bench[s.b].s))}: some number fills the gap` : `says some ${bound(asEx(c.bench[s.b].s)) || "number"} does it`}, without saying which. Open <b>Take a witness</b> and tap the block: you get a workshop that holds the statement about ${(w => (/^e/.test(w) ? "an " : "a ") + w)(bound(asEx(c.bench[s.b].s)) || "number")} with a new name.`, card || `.block[data-b="${s.b}"]`);
       case "byc": return tip(`Nothing on the bench gives ${sm(c.goal)} directly, so suppose it is false. Open <b>Contradiction</b> and run it: you get a workshop that holds ${sm(["→", c.goal, ["⊥"]])}, and the goal there is ⊥.`, card || `[data-do="byc"]`);
       case "cases": {                                                    // x ∈ A ∪ B is looked at as the ∨ it is short for
         const blk = L.look(c.bench[s.b].s), or = blk[0] === "∨";
@@ -863,13 +872,13 @@
         const blk = c.bench[s.b].s, part = L.at(blk, s.path);
         let res = ""; try { res = ` The block becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
         const tr = openM !== "unfold" ? `#floor [data-m="unfold"]` : null;
-        return tip(`${s.as ? `Fold ${sm(part)} back into an ${s.as}` : `Unfold ${sm(part)} into its definition`}: open <b>Unfold</b> and tap ${s.path.length ? "that part" : "the main connective"} of block ${s.b + 1}. Translating is free.${res}`,
+        return tip(`${s.as ? `Fold ${sm(part)} back into ${foldWord(s.as)}` : `Unfold ${sm(part)} into its definition`}: open <b>Unfold</b> and tap ${s.path.length ? "that part" : "the main connective"} of block ${s.b + 1}. Translating is free.${res}`,
           tr || `.block[data-b="${s.b}"] .t[data-p="${pstr(s.path)}"]`);
       }
       case "unfoldg": {                                                  // the goal written out (#33: sets)
         const part = L.at(c.goal, s.path);
         let res = ""; try { res = ` The goal becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
-        return tip(`${s.as ? `Fold ${sm(part)} in the goal back into an ${s.as}` : `Write ${sm(part)} in the goal out with its definition`}: open <b>Unfold</b> and tap ${s.path.length ? "that part of the goal" : "the goal's main connective"}. Translating is free.${res}`,
+        return tip(`${s.as ? `Fold ${sm(part)} in the goal back into ${foldWord(s.as)}` : `Write ${sm(part)} in the goal out with its definition`}: open <b>Unfold</b> and tap ${s.path.length ? "that part of the goal" : "the goal's main connective"}. Translating is free.${res}`,
           openM !== "unfold" ? `#floor [data-m="unfold"]` : `[data-goal] .t[data-p="${pstr(s.path)}"]`);
       }
       case "pin": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, is needed more than once, and a machine uses up what it is fed. Pin it first: ⚲ on the block. It is free.`, `[data-pin="${s.b}"]`);
@@ -926,7 +935,7 @@
      its quests underneath. With "step colours" on, finished quests are coloured by how they compare with Amog. */
   /* The map is a DAG (airetho): each world stands to the right of every world it needs, as [column, row], and the
      lines between them are read off what its first quest comes `after` (without the ones that follow from others). */
-  const MAP = { add: [0, 1], prop: [1, 0], mul: [1, 2], logic: [2, 0], eq: [2, 1], pow: [2, 2], iff: [3, 0], peano: [3, 1], quant: [4, 0], set: [5, 0], ord: [5, 1], div: [5, 2], div2: [6, 1], own: [6, 0] };
+  const MAP = { add: [0, 1], prop: [1, 0], mul: [1, 2], logic: [2, 0], eq: [2, 1], pow: [2, 2], iff: [3, 0], peano: [3, 1], quant: [4, 0], set: [5, 0], ord: [5, 1], div: [5, 2], div2: [6, 1], fun: [6, 0], own: [6, 2] };
   const EDGES = (() => {
     const worldOf = id => Q.QUESTS.find(q => q.id === id).world, into = {};
     for (const [w] of Q.WORLDS) into[w] = [...new Set((Q.QUESTS.find(q => q.world === w).after || []).map(worldOf))].filter(v => v !== w);
@@ -998,12 +1007,13 @@
   function keypad(names) {
     const times = [...(game.machines.some(m => m.id === "mul0" || m.id === "mulS") ? ["·"] : []), ...(game.machines.some(m => m.id === "pow0" || m.id === "powS") ? ["^"] : [])];
     const sets = names.filter(v => (game.sorts || {})[v] === "s").sort();
-    const keys = sets.length ? ["∅", "∪", "∩", "∖", "(", ")", ...sets, "⌫"] : ["0", "S(", ")", "+", ...times, ...names.filter(v => !L.upper(v)), "⌫"];   // sets (#33)
+    const fns = Object.values(game.types || {}).some(ty => ty[0] === "⇒" && ty[2][0] !== "Prop");   // functions (#39)
+    const keys = sets.length ? ["∅", "∪", "∩", "∖", "(", ")", ...sets, "⌫"] : fns ? ["(", ")", "∘", "id", ...names.filter(v => !L.upper(v)), "⌫"] : ["0", "S(", ")", "+", ...times, ...names.filter(v => !L.upper(v)), "⌫"];   // sets (#33)
     return `<div class="keys">` + keys.map(k => `<button data-key="${k}" aria-label="${k === "⌫" ? "delete" : k}">${k}</button>`).join("") + `</div>`;
   }
   function drawNew() {
     put($("quest"), `<p class="label">Playground</p><h2>Your own conjecture</h2>
-      <p>Type a statement you think is always true: an equation between numbers, or capital letters joined by → (type -&gt;) and ↔ (type &lt;-&gt;). Quantifiers are typed forall a. … and exists a. …, and P(a) is a predicate. Sets: x in A, A subset B, x notin A, A cup B, A cap B, A minus B and empty (or ∈ ∉ ⊆ ∪ ∩ ∖ ∅). You get a workshop for it, with every machine you have. If you can craft it, it becomes a machine for the lemmas you add after it: that is how a long proof gets split into steps.</p>
+      <p>Type a statement you think is always true: an equation between numbers, or capital letters joined by → (type -&gt;) and ↔ (type &lt;-&gt;). Quantifiers are typed forall a. … and exists a. …, and P(a) is a predicate. Sets: x in A, A subset B, x notin A, A cup B, A cap B, A minus B and empty (or ∈ ∉ ⊆ ∪ ∩ ∖ ∅). Functions: f(x), g circ f (or g ∘ f), id, inj f and surj f; a function letter is from numbers to numbers unless the statement says otherwise. You get a workshop for it, with every machine you have. If you can craft it, it becomes a machine for the lemmas you add after it: that is how a long proof gets split into steps.</p>
       <div class="row hint"><input class="term" id="conj" placeholder="a+(b+c) = b+(a+c)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="your conjecture"><button class="mini" data-do="add">open a workshop</button></div>
       <p class="meta">Small letters are numbers (elements, next to ∈), capitals are statements (sets, next to ∈, ⊆, ∪, ∩, ∖ and =), S(a) is the number after a, a*b is a·b, a^b is a power, a<=b is a ≤ b, a&lt;b is strict, and 2 is short for S(S(0)). Statements also take and, or, not, false and true (not P is P → ⊥). Your own lemmas pay no ∎ (0 = 0, 1 = 1, … would print money) and stay out of the quests. The bounties above do pay.</p>
       <p class="msg">${esc(msg)}</p>`);
@@ -1015,7 +1025,8 @@
     const goalT = L.term(q.goal), free = [...L.vars(goalT)].sort(), ps = L.preds(goalT);
     const ks = L.sorts(goalT), hasSets = Object.values(ks).includes("s") || setWorld(), gt = game.types || {};
     const elem = v => (gt[v] ? gt[v][0] === "T" : hasSets);                // an element of X, not a number (#39)
-    const any = [...list(free.filter(v => ks[v] === "n" && !elem(v)), "number"), ...list(free.filter(v => ks[v] === "n" && elem(v)), "element"), ...list(free.filter(v => ks[v] === "s"), "set"), ...list(free.filter(v => ks[v] === "p"), "statement"), ...list(free.filter(v => v in ps), "predicate")];
+    const fn = v => !!gt[v] && gt[v][0] === "⇒" && gt[v][2][0] !== "Prop" && ks[v] === "n";
+    const any = [...list(free.filter(fn), "function"), ...list(free.filter(v => ks[v] === "n" && !elem(v) && !fn(v)), "number"), ...list(free.filter(v => ks[v] === "n" && elem(v)), "element"), ...list(free.filter(v => ks[v] === "s"), "set"), ...list(free.filter(v => ks[v] === "p"), "statement"), ...list(free.filter(v => v in ps), "predicate")];
     const forAny = q.given || !any.length ? "" : "for any " + any.join(" and ");
     const chain = quest ? Q.QUESTS.filter(x => x.world === q.world) : [], k = chain.indexOf(q), wname = quest ? Q.WORLDS.find(w => w[0] === q.world)[1] : "";
     const steps = `${n} step${n === 1 ? "" : "s"}`;
@@ -1091,9 +1102,9 @@
     // the goal is only tappable once something can be done to it: unfolding (logic) or the Goal lever (#33)
     const tappable = !c.done && (hasUnfold() || up("goalrw"));
     // Goal buttons (upgrade): refl on a goal t = t, assume on an implication
-    const quick = c.done || !up("quick") ? "" : (c.goal[0] === "=" || (c.goal[0] === "↔" && has("ir"))) && L.same(c.goal[1], c.goal[2]) ? `<button class="use" data-do="grefl" title="${c.goal[0] === "=" ? "both sides are the same: refl closes the goal" : "make this block (If and only if, stamped) and use it"} (one step)">refl ✓</button>`
+    const quick = c.done || !up("quick") ? "" : ((c.goal[0] === "=" && L.same(L.expand(c.goal)[1], L.expand(c.goal)[2])) || (c.goal[0] === "↔" && has("ir") && L.same(c.goal[1], c.goal[2]))) ? `<button class="use" data-do="grefl" title="${c.goal[0] === "=" ? "both sides are the same: refl closes the goal" : "make this block (If and only if, stamped) and use it"} (one step)">refl ✓</button>`
       : explicitImp(c.goal) && has("assume") ? `<button class="use" data-do="gassume" title="run Assume on this goal">assume</button>`
-      : (c.goal[0] === "∀" || c.goal[0] === "⊆") && has("fix") ? `<button class="use" data-do="gfix" title="run Fix on this goal">fix</button>` : "";
+      : L.look(c.goal)[0] === "∀" && has("fix") ? `<button class="use" data-do="gfix" title="run Fix on this goal">fix</button>` : "";
     const lg = L.look(c.goal);                                           // x ∈ A ∪ B is an ∨, x ∈ A ∩ B an ∧ (#33)
     const sides = c.done || c.kids || !canApply() ? "" : lg[0] === "∨" && has("le") && has("lre") ? `<button class="use" data-do="gside" data-side="le" title="it is enough to craft the left side (Apply, Or: from the left)">left</button><button class="use" data-do="gside" data-side="lre" title="it is enough to craft the right side (Apply, Or: from the right)">right</button>`
       : (lg[0] === "∧" || lg[0] === "↔") && has("landi") ? `<button class="use" data-do="gside" data-side="landi" title="craft the two halves in a workshop each (Apply, And: make)">split</button>` : "";
@@ -1108,7 +1119,8 @@
     const typeOf = v => (gt[v] ? L.showT(gt[v], kinds[v] === "s") : kinds[v] === "s" ? "Set " + elt : !L.upper(v) ? elt : v in pr ? Array(pr[v]).fill(elt).concat("Prop").join(" → ") : "Prop");
     const isElem = v => (gt[v] ? gt[v][0] === "T" : setWorld()), thing = v => (isElem(v) ? "element of " + typeOf(v) : "number");
     const about = v => { const ty = gt[v]; if (!ty || ty[0] !== "⇒") return "numbers"; let u = ty; while (u[0] === "⇒" && u[1][0] !== "⇒") { if (u[1][0] === "T") return "elements of " + u[1][1]; u = u[2]; } return "numbers"; };
-    const note = v => ({ fix: ["fixed", "fixed by Fix: an arbitrary " + thing(v)], obtain: ["witness", "the witness taken from an ∃ or a ≤"] }[how.get(v)] || ["", kinds[v] === "s" ? "a set: nothing is known about it but which elements are in it" : !L.upper(v) ? (isElem(v) ? "an element of " + typeOf(v) + ", one arbitrary type: nothing is known about it but which sets it is in" : "a number: arbitrary, but one and the same all through this workshop") : v in pr ? "a predicate: some statement about " + about(v) : "a statement: true or false, you are not told which"]);
+    const isFn = v => !!gt[v] && gt[v][0] === "⇒" && gt[v][2][0] !== "Prop" && kinds[v] === "n";
+    const note = v => ({ fix: ["fixed", "fixed by Fix: an arbitrary " + thing(v)], obtain: ["witness", "the witness taken from an ∃ or a ≤"] }[how.get(v)] || ["", isFn(v) ? "a function: it takes " + L.wordT(gt[v][1]) + " and gives " + L.wordT(gt[v][2]) + ", and nothing else is known about it" : kinds[v] === "s" ? "a set: nothing is known about it but which elements are in it" : !L.upper(v) ? (isElem(v) ? "an element of " + typeOf(v) + ", one arbitrary type: nothing is known about it but which sets it is in" : "a number: arbitrary, but one and the same all through this workshop") : v in pr ? "a predicate: some statement about " + about(v) : "a statement: true or false, you are not told which"]);
     if (letters.length) h += `<div class="given nums"><span class="tag" title="the letters in play here, and what kind of thing each one is">variables</span>` +
       letters.map(v => `<span class="num" title="${note(v)[1]}"><span class="st small"><i>${v}</i>&thinsp;:&thinsp;${typeOf(v)}</span>${note(v)[0] ? ` <span class="meta">${note(v)[0]}</span>` : ""}</span>`).join("") + `</div>`;
     if (!game.pin) c.hyps.forEach((s, i) => {                            // a proof from before pins: what is held sits in its own strip, as it did
@@ -1258,7 +1270,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
   /* what the goal of a bounty or lemma is about: statements (logic), numbers (num) */
   function goalKind() {
     const goal = L.term(item.goal), text = L.show(goal);
-    return { logic: /[→∧∨↔⊥⊤∀∃≤<∣∈∉⊆]/.test(text) || [...L.vars(goal)].some(L.upper), num: /[=≤<∣]/.test(text), ord: /[≤<]/.test(text), set: /[∈∉⊆∪∩∖∅{]/.test(text), div: /∣/.test(text) };
+    return { logic: /[→∧∨↔⊥⊤∀∃≤<∣∈∉⊆]/.test(text) || [...L.vars(goal)].some(L.upper), num: /[=≤<∣]/.test(text), ord: /[≤<]/.test(text), set: /[∈∉⊆∪∩∖∅{]/.test(text), div: /∣/.test(text), fun: /∘|Inj|Surj|\bid\(|[a-z]\(/.test(text) };
   }
   /* A → B written as such (¬A counts: to prove not A, assume A), not an ∧ / ∨ / ↔ that only unfolds to one. The assume
      button on the goal is for these only (airetho); the Assume machine itself still takes the others. */
@@ -1268,8 +1280,8 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
   function drawFloor(tip) {
     const world = item.world, quests = new Set(Q.QUESTS.map(q => q.id)), mine = game.machines.map(m => m.id);
     // bounties and the playground: by default only the worlds the goal is about (airetho)
-    const { logic: logicGoal, num: numGoal, ord: ordGoal, set: setGoal } = goalKind();
-    const rel = item.worlds || (world || save.allw ? null : [...(numGoal ? ["add", "mul", "eq", "pow"] : []), ...(ordGoal ? ["peano", "ord"] : []), ...(logicGoal ? ["prop", "logic", "iff", "quant"] : []), ...(setGoal ? ["set"] : [])]);
+    const { logic: logicGoal, num: numGoal, ord: ordGoal, set: setGoal, fun: funGoal } = goalKind();
+    const rel = item.worlds || (world || save.allw ? null : [...(numGoal ? ["add", "mul", "eq", "pow"] : []), ...(ordGoal ? ["peano", "ord"] : []), ...(logicGoal ? ["prop", "logic", "iff", "quant"] : []), ...(setGoal ? ["set"] : []), ...(funGoal ? ["eq", "fun"] : [])]);
     const wOf = id => { const g = Q.gate(id); if (g) return g.w; const q = Q.QUESTS.find(x => x.id === id); return q ? q.world : null; };
     const shown = id => !rel || !wOf(id) || wOf(id) === "any" || rel.includes(wOf(id));
     const numbers = world ? Q.numeric(world) : numGoal;                  // refl makes equations: no use among pure statements

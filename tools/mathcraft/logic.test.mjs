@@ -1322,7 +1322,7 @@ test("types (#39): a quest marked any is true for every type, an empty one too",
   assert.ok(!valid("exists a. a = a"));
   // every quest whose statement leaves a type open is either marked any or stays about numbers on purpose
   const open = [...Q.QUESTS, ...Q.BOUNTIES].filter(q => Object.values(L.typesOf([L.term(q.goal)], {}, true)).some(t => L.showT(t).includes("α")));
-  assert.deepEqual(open.filter(q => !q.any).map(q => q.id), [], "decide for each: any (true for every type) or not");
+  assert.deepEqual(open.filter(q => !q.any && !q.types).map(q => q.id), [], "decide for each: any (true for every type), its own `types`, or numbers");
 });
 
 test("random play with types: every block is well typed, and true with 0 to 3 elements in X", () => {
@@ -1388,4 +1388,143 @@ test("random play with types: every block is well typed, and true with 0 to 3 el
     if (q.trap) assert.ok(!L.ctxAt(g, "").done, q.id + " is false and must stay unproved");
   }
   assert.ok(checked > 5000 && empty > 500, `${checked} checks, ${empty} with X empty`);
+});
+
+/* functions (#39): a model gives each type letter its own size, 0 to 3, and each function a table */
+const funModel = (types, rnd, sizes) => {
+  const sz = sizes || { X: rnd(4), Y: rnd(4), Z: rnd(4), W: rnd(4) }, size = ty => (ty[0] === "ℕ" ? 5 : ty[0] === "T" ? sz[ty[1]] : 2);
+  const env = {};
+  for (const [v, ty] of Object.entries(types)) {
+    if (ty[0] === "⇒" && ty[2][0] !== "Prop") {
+      const dn = size(ty[1]), cn = size(ty[2]);
+      if (dn > 0 && cn === 0) return null;                                      // no function from a non-empty type into an empty one
+      const tbl = Array.from({ length: dn }, () => rnd(cn));
+      env[v] = k => tbl[k];
+    } else if (ty[0] === "⇒") env[v] = rnd(1 << size(ty[1]));
+    else if (ty[0] === "Prop") env[v] = rnd(2) === 1;
+    else { const n = size(ty); if (!n) return null; env[v] = rnd(n); }        // a letter names an element: its type isn't empty
+  }
+  return { env, T: { types, size } };
+};
+
+test("functions (#39): f(x), ∘, id, Inj and Surj read, type, unfold and fold", () => {
+  for (const s of ["f(x) = f(y)", "f ∘ id = f", "h ∘ (g ∘ f) = (h ∘ g) ∘ f", "(g ∘ f)(x) = g(f(x))", "Inj f → (Inj g → Inj (g ∘ f))", "¬Surj f", "id(x) = x"])
+    assert.equal(L.show(L.parse(s)), s);
+  assert.equal(L.show(L.parse("inj f -> surj (g circ f)")), "Inj f → Surj (g ∘ f)");
+  const ty = L.typesOf([L.parse("g ∘ f = h")], { f: "X -> Y", g: "Y -> Z" });
+  assert.equal(L.showT(ty.h), "X → Z");
+  assert.throws(() => L.typesOf([L.parse("g ∘ f = f")], { f: "X -> Y", g: "X -> Y" }), /g ∘ f needs a function from Y/);
+  assert.throws(() => L.typesOf([L.parse("f(x) = x")], { f: "X -> Y" }), /x is an element of X, but .* needs an element of Y/);
+  assert.throws(() => L.typesOf([L.parse("x(y) = 0 & x = 0")]), /not a function|is a number/);
+  assert.throws(() => L.parse("f(P)"), /not a statement/);
+  assert.equal(L.show(L.unfold(L.parse("(g ∘ f)(x) = y")[1])), "g(f(x))");
+  assert.equal(L.show(L.unfold(L.parse("id(x) = y")[1])), "x");
+  assert.equal(L.show(L.unfold(L.parse("Inj f"))), "∀x. ∀y. f(x) = f(y) → x = y");
+  assert.equal(L.show(L.unfold(L.parse("Surj f"), ["y"])), "∀z. ∃x. f(x) = z");
+  for (const s of ["Inj (g ∘ f)", "Surj f"]) assert.deepEqual(L.folds(L.unfold(L.parse(s))).map(L.show), [s]);
+  assert.deepEqual(L.folds(L.parse("g(f(x)) = y")[1]).map(L.show), ["(g ∘ f)(x)"]);
+  assert.ok(L.sameDef(L.parse("(h ∘ (g ∘ f))(x) = y"), L.parse("((h ∘ g) ∘ f)(x) = y")));
+});
+
+test("functions (#39): every quest of the Functions world is true for types of 0 to 3 elements, and the traps are not", () => {
+  let seed = 11;
+  const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
+  const valid = (goal, types) => {
+    const s = L.term(goal), ty = L.typesOf([s], types);
+    for (let k = 0; k < 3000; k++) { const m = funModel(ty, rnd); if (m && !L.holds(s, m.env, 5, m.T)) return false; }
+    return true;
+  };
+  const fun = Q.QUESTS.filter(q => q.world === "fun");
+  assert.equal(fun.length, 13);
+  for (const q of fun) { assert.ok(q.types, q.id + " says its types"); assert.ok(valid(q.goal, q.types), q.id + " is true"); }
+  const XY = { f: "X -> Y", g: "Y -> Z" };
+  assert.ok(!valid("Inj (g ∘ f) → Inj g", XY), "the model sees a wrong inner/outer");
+  assert.ok(!valid("Surj (g ∘ f) → Surj f", XY));
+  assert.ok(!valid("Surj f → Inj f", XY));
+  assert.ok(!valid("(forall x. f(x) = f(x)) -> exists x. f(x) = f(x)", XY), "an empty X");
+});
+
+test("functions (#39): machines only take functions of the right types, and Function extensionality is the only way to an equation of functions", () => {
+  const ALL = new Set(Q.QUESTS.map(q => q.id)), ms = Q.playMachines(ALL);
+  const g = L.start({ id: "t", goal: "surj f -> surj g", types: { f: "X -> Y", g: "Y -> Z" } }, ms, Q.PIN);
+  L.step(g, { op: "assume", at: "" });
+  L.step(g, { op: "fix", at: "a" });                                          // y : Z
+  assert.equal(L.showT(g.types.y), "Z");
+  assert.throws(() => L.step(g, { op: "spec", at: "af", b: 0, t: "y" }), /element of Z, but .* stands for an element of Y/);
+  assert.throws(() => L.step(g, { op: "witness", at: "af", t: "y" }), /element of Z, but .* stands for an element of Y/);
+  assert.throws(() => L.step(g, { op: "witness", at: "af", t: "f(y)" }), /element of Z|element of Y/);
+  // Function extensionality fits an equation between functions of the same types only
+  const h = L.start({ id: "t2", goal: "g ∘ f = id", types: { f: "X -> Y", g: "Y -> X" } }, ms, Q.PIN);
+  L.step(h, { op: "apply", at: "", m: "fext" });
+  assert.equal(L.show(L.ctxAt(h, "1").goal), "∀x. (g ∘ f)(x) = id(x)");
+  L.step(h, { op: "fix", at: "1" });
+  assert.equal(L.showT(h.types.x), "X");
+  assert.throws(() => L.step(h, { op: "reflg", at: "1f" }), /same/);
+  // a theorem about any X → Y works for functions between other types too: Doing nothing first on g ∘ f
+  const k = L.start({ id: "t3", goal: "(g ∘ f) ∘ id = g ∘ f", types: { f: "X -> Y", g: "Y -> Z" } }, ms, Q.PIN);
+  L.step(k, { op: "rwg", at: "", path: [0], m: "fidr", dir: "lr" });
+  L.step(k, { op: "reflg", at: "" });
+  assert.ok(k.root.done);
+  // ... but not a number theorem: Adding zero doesn't take f(x)
+  const n = L.start({ id: "t4", goal: "f(x) = f(x)", types: { f: "X -> Y" } }, ms, Q.PIN);
+  assert.throws(() => L.step(n, { op: "rwg", at: "", path: [0], m: "add0", dir: "rl" }), /doesn't fit|stands for a number|is an element/);
+});
+
+test("random play with functions: every block is well typed, and true whatever the sizes of X, Y, Z", () => {
+  let seed = 977;
+  const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
+  const ALL = new Set(Q.QUESTS.map(q => q.id));
+  // with a rule that is only true for numbers: a ∀ over X must not take it
+  const nat = { id: "fk", name: "ℕ is not empty", premises: [L.parse("forall a. P(a)")], concl: L.parse("exists a. P(a)") };
+  const ms = [...Q.playMachines(ALL, undefined, ["prop", "logic", "iff", "quant", "set", "eq", "fun", "any"]), nat];
+  const XY = { f: "X -> Y", g: "Y -> Z", h: "Y -> Z" };
+  const items = [
+    { id: "ftrap1", goal: "inj (g circ f) -> inj g", types: XY, trap: true },
+    { id: "ftrap2", goal: "surj (g circ f) -> surj f", types: XY, trap: true },
+    { id: "ftrap3", goal: "(forall x. f(x) = f(x)) -> exists x. f(x) = f(x)", types: XY, trap: true },   // false when X is empty
+    { id: "ftrap5", goal: "(forall x. x = x) -> exists x. f(x) = f(x)", types: XY, trap: true },
+    { id: "ftrap4", goal: "g circ f = h circ f -> g = h", types: XY, trap: true },
+    { id: "fmix1", goal: "inj f -> (g circ f = h circ f -> (forall x. g(f(x)) = h(f(x))))", types: XY },
+    { id: "fmix2", goal: "surj f -> (surj g -> forall z. exists x. g(f(x)) = z)", types: XY },
+    { id: "fmix3", goal: "g = h -> g circ f = h circ f", types: XY },
+  ];
+  let checked = 0;
+  for (const q of items) for (let run = 0; run < 40; run++) {
+    const g = L.start(q, ms, Q.PIN);
+    assert.ok(g.types, q.id + " types");
+    for (let move = 0; move < 30; move++) {
+      const ws = L.shops(g).filter(x => !x.c.kids), at = ws[rnd(ws.length)].at, c = L.ctxAt(g, at), r = rnd(12);
+      const ls = [...g.names].filter(n => !L.upper(n)), el = ["x", "y", "z", "w", ...ls], fs = ["f", "g", "h", "id"];
+      const pick = () => { const k = rnd(4); return k === 0 ? el[rnd(el.length)] : k === 1 ? fs[rnd(4)] + "(" + el[rnd(el.length)] + ")" : k === 2 ? fs[rnd(4)] + " circ " + fs[rnd(4)] : fs[rnd(3)] + "(" + fs[rnd(3)] + "(" + el[rnd(el.length)] + "))"; };
+      try {
+        if (r === 0) L.step(g, { op: "assume", at });
+        else if (r === 1) L.step(g, rnd(2) ? { op: "fix", at } : { op: "witness", at, t: pick() });
+        else if (r === 2 && c.bench.length) L.step(g, rnd(2) ? { op: "spec", at, b: rnd(c.bench.length), t: pick() } : { op: "obtain", at, b: rnd(c.bench.length) });
+        else if (r === 3) { const a = L.applies(g, at); if (a.length) L.step(g, a[rnd(a.length)].step); }
+        else if (r === 4) L.step(g, { op: "refl", at, t: pick() });
+        else if (r === 5) L.step(g, { op: "reflg", at });
+        else if (r === 6 && c.bench.length) L.step(g, { op: "cases", at, b: rnd(c.bench.length) });
+        else if (r === 7) { const ps = [[], ...L.paths(c.goal)], o = L.options(g, at, "g", ps[rnd(ps.length)]); if (o.length) L.step(g, o[rnd(o.length)].step); }
+        else if (c.bench.length) {
+          const b = rnd(c.bench.length), ps = [[], ...L.paths(c.bench[b].s)], o = L.options(g, at, b, ps[rnd(ps.length)]);
+          if (o.length) { const st = o[rnd(o.length)].step; L.step(g, st.fill && rnd(2) ? { ...st, fill: Object.fromEntries(Object.keys(st.fill).map(k => [k, pick()])) } : st); }
+        }
+      } catch (e) { /* refused */ }
+      L.closeAll(g);
+      for (const w of L.shops(g)) for (const blk of [...w.c.bench, ...(w.c.done ? [{ s: w.c.goal }] : [])]) {
+        assert.doesNotThrow(() => L.typesOf([blk.s, ...w.c.hyps], g.types), `${q.id}: ill-typed ${L.show(blk.s)}`);
+        for (let k = 0; k < 6; k++) {
+          const names = Object.fromEntries([...g.names].filter(v => v in g.types).map(v => [v, g.types[v]]));
+          const m = funModel(names, rnd);
+          if (!m) continue;
+          let ok;
+          try { if (!w.c.hyps.every(x => L.holds(x, m.env, 5, m.T))) continue; ok = L.holds(blk.s, m.env, 5, m.T); } catch (e) { continue; }
+          assert.ok(ok, `${q.id}: false ${L.show(blk.s)} in "${w.at}" holding ${w.c.hyps.map(L.show).join("; ")}`);
+          checked++;
+        }
+      }
+    }
+    if (q.trap) assert.ok(!L.ctxAt(g, "").done, q.id + " is false and must stay unproved");
+  }
+  assert.ok(checked > 3000, checked + " checks");
 });

@@ -115,7 +115,7 @@
   /* statements (as opposed to numbers) */
   const CONNECTIVES = "→∧∨↔", QUANT = "∀∃", SETOPS = "∪∩∖";
   const BIND = "∀∃{";                                                   // the binders: the quantifiers, and {x | P}
-  const isForm = t => t[0] === "=" || t[0] === "≤" || t[0] === "<" || t[0] === "∣" || t[0] === "∈" || t[0] === "∉" || t[0] === "⊆" || CONNECTIVES.includes(t[0]) || QUANT.includes(t[0]) || t[0] === "@" || t[0] === "⊥" || t[0] === "⊤" || (t[0] === "v" && upper(t[1]));
+  const isForm = t => t[0] === "=" || t[0] === "≤" || t[0] === "<" || t[0] === "∣" || t[0] === "∈" || t[0] === "∉" || t[0] === "⊆" || t[0] === "inj" || t[0] === "surj" || CONNECTIVES.includes(t[0]) || QUANT.includes(t[0]) || t[0] === "@" || t[0] === "⊥" || t[0] === "⊤" || (t[0] === "v" && upper(t[1]));
   /* sets (#33): a capital letter where a set is wanted, ∅, and A ∪ B, A ∩ B, A ∖ B */
   const isSet = t => t[0] === "s" || t[0] === "∅" || t[0] === "{" || (t[0].length === 1 && SETOPS.includes(t[0]));
   /* the sort of a term: "n" a number (or, in the sets world, an element), "p" a statement, "s" a set */
@@ -232,7 +232,7 @@
     if (pat[0] === "→") while (isDef(t)) t = unfold(t);                   // a definition is read as what it stands for
     else if (pat[0] === "∧" && t[0] === "↔") t = unfold(t);
     else if ("∨∧⊥".includes(pat[0]) && t[0] === "∈" && isDef(t)) t = unfold(t);   // x ∈ A ∪ B is read as x ∈ A ∨ x ∈ B (sets, #33)
-    else if (pat[0] === "∀" && t[0] === "⊆") t = unfold(t);                 // A ⊆ B as its ∀
+    else if (pat[0] === "∀" && (t[0] === "⊆" || t[0] === "inj" || t[0] === "surj")) t = unfold(t);   // A ⊆ B, Inj f, Surj f as their ∀                 // A ⊆ B as its ∀
     else if (pat[0] === "S" && t[0] === "#") t = unfold(t);              // S(b) fits 2, with b = 1
     const leaks = x => { for (const v of vars(x)) if (et.includes(v)) return true; return false; };
     if (isVar(pat)) {
@@ -300,10 +300,27 @@
   const DEFS = "∧∨⊤↔∃≤<⊆∉∣", F = ["⊥"], isF = t => t[0] === "⊥";
   /* x ∈ A is a definition only when A is not a plain set letter: x ∈ A ∪ B is x ∈ A ∨ x ∈ B, and so on; x ∈ {y | P}
      is P about x, and x ∈ ∅ is ⊥ (∅ is {y | ⊥}) */
-  const isDef = t => DEFS.includes(t[0]) || (t[0] === "∈" && (SETOPS.includes(t[2][0]) || t[2][0] === "{" || t[2][0] === "∅"));
+  const isDef = t => DEFS.includes(t[0]) || (t[0] === "∈" && (SETOPS.includes(t[2][0]) || t[2][0] === "{" || t[2][0] === "∅")) || funDef(t);
+  /* functions (#39): (g ∘ f)(x) is g(f(x)), id(x) is x, Inj f and Surj f are their ∀ statements */
+  const funDef = t => (t[0] === "ap" && (t[1][0] === "∘" || t[1][0] === "id")) || t[0] === "inj" || t[0] === "surj";
+  /* two letters for an unfolded Inj / Surj, neither used by f nor in `avoid` */
+  const twoFor = (t, avoid, first) => {
+    const taken = new Set([...vars(t), ...(avoid || [])]), pick = from => [...from].find(l => !taken.has(l) && (taken.add(l), true));
+    return first === "y" ? [pick("yzwvutsrqp"), pick("xwvutsrqpn")] : [pick("xyzwvutsrq"), pick("yzwvutsrqp")];
+  };
   /* a bound letter for an unfolded ≤ or ∣: the first from c on that neither side uses, nor anything in `avoid` */
   const boundFor = (t, avoid) => { const taken = new Set([...vars(t[1]), ...vars(t[2]), ...(avoid || [])]); return [..."cdefghijklmnopqrstuvwxyzab"].find(l => !taken.has(l)) || "c'"; };
   function unfold(t, avoid) {
+    if (t[0] === "ap" && t[1][0] === "∘") return ["ap", t[1][1], ["ap", t[1][2], t[2]]];   // (g ∘ f)(x) is g(f(x))
+    if (t[0] === "ap" && t[1][0] === "id") return t[2];                   // id(x) is x
+    if (t[0] === "inj") {                                                 // ∀x. ∀y. f(x) = f(y) → x = y
+      const [x, y] = twoFor(t, avoid, "x"), f = t[1];
+      return ["∀", V(x), ["∀", V(y), ["→", eq(["ap", f, V(x)], ["ap", f, V(y)]), eq(V(x), V(y))]]];
+    }
+    if (t[0] === "surj") {                                                // ∀y. ∃x. f(x) = y
+      const [y, x] = twoFor(t, avoid, "y");
+      return ["∀", V(y), ["∃", V(x), eq(["ap", t[1], V(x)], V(y))]];
+    }
     if (t[0] === "∈") {                                                   // membership of a union, intersection, difference
       const [x, A] = [t[1], t[2]], m = Y => ["∈", x, Y];
       if (A[0] === "∪") return ["∨", m(A[1]), m(A[2])];
@@ -345,6 +362,16 @@
     if (t[0] === "∧" && t[1][0] === "→" && t[2][0] === "→" && same(t[1][1], t[2][2]) && same(t[1][2], t[2][1])) out.push(["↔", t[1][1], t[1][2]]);
     if (t[0] === "∃" && t[2][0] === "=" && t[2][1][0] === "+" && same(t[2][1][2], t[1]) && !vars(t[2][1][1]).has(t[1][1]) && !vars(t[2][2]).has(t[1][1])) out.push(["≤", t[2][1][1], t[2][2]]);
     if (t[0] === "∃" && t[2][0] === "=" && t[2][1][0] === "*" && same(t[2][1][2], t[1]) && !vars(t[2][1][1]).has(t[1][1]) && !vars(t[2][2]).has(t[1][1])) out.push(["∣", t[2][1][1], t[2][2]]);
+    if (t[0] === "ap" && t[2][0] === "ap") out.push(["ap", ["∘", t[1], t[2][1]], t[2][2]]);   // g(f(x)) is (g ∘ f)(x)
+    const nofree = (f, xs) => xs.every(x => !vars(f).has(x));
+    if (t[0] === "∀" && t[2][0] === "∀" && t[2][2][0] === "→") {           // ∀x. ∀y. f(x) = f(y) → x = y is Inj f
+      const [x, y] = [t[1], t[2][1]], [a, b] = [t[2][2][1], t[2][2][2]];
+      if (x[1] !== y[1] && a[0] === "=" && a[1][0] === "ap" && a[2][0] === "ap" && same(a[1][1], a[2][1]) && same(a[1][2], x) && same(a[2][2], y) && nofree(a[1][1], [x[1], y[1]]) && b[0] === "=" && same(b[1], x) && same(b[2], y)) out.push(["inj", a[1][1]]);
+    }
+    if (t[0] === "∀" && t[2][0] === "∃" && t[2][2][0] === "=") {          // ∀y. ∃x. f(x) = y is Surj f
+      const [y, x, e] = [t[1], t[2][1], t[2][2]];
+      if (x[1] !== y[1] && e[1][0] === "ap" && same(e[1][2], x) && same(e[2], y) && nofree(e[1][1], [x[1], y[1]])) out.push(["surj", e[1][1]]);
+    }
     if (t[0] === "≤" && (t[1][0] === "S" || t[1][0] === "#")) out.push(["<", t[1][0] === "S" ? t[1][1] : unfold(t[1])[1], t[2]]);
     if (t[0] !== "→") return out;
     const [a, b] = [t[1], t[2]];
@@ -396,11 +423,12 @@
     if (set && ty[2][0] === "Prop") return "Set " + showT(ty[1]);
     return (ty[1][0] === "⇒" ? "(" + showT(ty[1]) + ")" : showT(ty[1])) + " → " + showT(ty[2]);
   }
+  const bare = ty => (ty[0] === "ℕ" ? "numbers" : ty[0] === "T" ? ty[1] : ty[0] === "?" ? "something" : showT(ty));
   function wordT(ty) {
     if (ty[0] !== "⇒") return ty[0] === "ℕ" ? "a number" : ty[0] === "Prop" ? "a statement" : ty[0] === "T" ? "an element of " + ty[1] : "something";
     let n = 0, u = ty;
     while (u[0] === "⇒") { n++; u = u[2]; }
-    if (u[0] !== "Prop") return "a function";
+    if (u[0] !== "Prop") return "a function from " + bare(ty[1]) + " to " + bare(ty[2]);
     if (n > 1) return "a predicate of " + n + " things";
     return ty[1][0] === "ℕ" ? "a set of numbers" : ty[1][0] === "T" ? "a set of elements of " + ty[1][1] : "a set";
   }
@@ -441,6 +469,23 @@
         return fit(t[1][1], letter(t[1][1]), args.reduceRight((r, a) => FN(a, r), PROP)), PROP;
       }
       case "s": return fit(t[1], letter(t[1]), SETOF(setOf()));
+      case "id": { const a = tvar(); return FN(a, a); }
+      case "∘": {                                                         // g ∘ f: first f, then g
+        const [a, b, c] = [tvar(), tvar(), tvar()];
+        need(t[2], FN(a, b), show(t[1]) + " ∘ " + show(t[2]));
+        need(t[1], FN(b, c), show(t[1]) + " ∘ " + show(t[2]));
+        return FN(a, c);
+      }
+      case "ap": {
+        const f = inferT(t[1], st, bound), r = walkT(f, st.s);
+        if (r[0] !== "⇒" && r[0] !== "?") throw new Error(show(t[1]) + " is " + wordT(resolveT(r, st.s)) + ", not a function: it can't be applied to " + show(t[2]));
+        const a = tvar(), b = tvar(), s = unifyT(f, FN(a, b), st.s);
+        if (!s) throw new Error(show(t[1]) + " is not a function");
+        st.s = s;
+        need(t[2], a, show(t[1]) + "(…)");
+        return b;
+      }
+      case "inj": case "surj": need(t[1], FN(tvar(), tvar()), t[0] === "inj" ? "Inj" : "Surj"); return PROP;
       case "v": {
         if (upper(t[1])) return fit(t[1], letter(t[1]), PROP);
         for (let i = bound.length - 1; i >= 0; i--) if (bound[i][0] === t[1]) return bound[i][1];
@@ -455,12 +500,33 @@
   function settle(ty, st, open) {
     ty = resolveT(ty, st.s);
     const setty = new Set(st.sets.map(a => walkT(a, st.s)).filter(a => a[0] === "?").map(a => a[1]));
-    const go = u => (u[0] === "?" ? (setty.has(u[1]) ? TL("X") : open ? TL("α") : NAT) : u[0] === "⇒" ? FN(go(u[1]), go(u[2])) : u);
+    const greek = st.greek || (st.greek = {});
+    const go = u => (u[0] === "?" ? (setty.has(u[1]) ? TL("X") : open ? TL(greek[u[1]] || (greek[u[1]] = "αβγδεζ"[Object.keys(greek).length] || "ω")) : NAT) : u[0] === "⇒" ? FN(go(u[1]), go(u[2])) : u);
     return go(ty);
   }
+  /* a type written as text: ℕ (N, nat), Prop, a capital type letter, Set A, A → B (→ to the right) */
+  function parseT(src) {
+    if (typeof src !== "string") return src;
+    const toks = String(src).replace(/->|=>|⇒/g, "→").replace(/\bnat\b|\bN\b/g, "ℕ").match(/ℕ|Prop|Set|[A-Z]|→|\(|\)/g) || [];
+    let i = 0;
+    const atom = () => {
+      const k = toks[i++];
+      if (k === "(") { const t = arrow(); if (toks[i++] !== ")") throw new Error("bad type " + src); return t; }
+      if (k === "ℕ") return NAT;
+      if (k === "Prop") return PROP;
+      if (k === "Set") return SETOF(atom());
+      if (k && /^[A-Z]$/.test(k)) return TL(k);
+      throw new Error("bad type " + src);
+    };
+    const arrow = () => { const a = atom(); if (toks[i] !== "→") return a; i++; return FN(a, arrow()); };
+    const t = arrow();
+    if (i !== toks.length) throw new Error("bad type " + src);
+    return t;
+  }
+  const typesIn = known => (known ? Object.fromEntries(Object.entries(known).map(([k, v]) => [k, parseT(v)])) : known);
   /* the types of the letters in some statements, settled: { a: ℕ, A: Set X, P: Prop, … } */
   function typesOf(stmts, known, open) {
-    const st = newSt(known);
+    const st = newSt(typesIn(known));
     for (const t of stmts) { const ty = inferT(t, st, []); if (!unifyT(ty, PROP, st.s)) throw new Error(show(t) + " is not a statement"); }
     return Object.fromEntries(Object.entries(st.env).map(([k, ty]) => [k, settle(ty, st, open)]));
   }
@@ -472,7 +538,7 @@
     if (!SCHEMES.has(m)) {
       const all = [...(m.premises || []), ...(m.concl ? [m.concl] : []), ...(m.stmt ? [m.stmt] : []), ...(m.all ? [m.all] : [])];
       let ty = null;
-      try { ty = typesOf(all, {}, !!m.any); } catch (e) { ty = null; }
+      try { ty = typesOf(all, m.types || {}, !!m.any); } catch (e) { ty = null; }
       SCHEMES.set(m, ty);
     }
     return SCHEMES.get(m);
@@ -526,11 +592,15 @@
       case "⊥": case "⊤": return t[0];
       case "∀": case "∃": return t[0] + t[1][1] + ". " + show(t[2]);     // reaches as far right as it can; bracketed inside anything else
       case "@": return t[1][1] + "(" + t.slice(2).map(show).join(", ") + ")";
+      case "id": return "id";
+      case "ap": return (t[1][0] === "v" || t[1][0] === "id" || t[1][0] === "ap" ? show(t[1]) : "(" + show(t[1]) + ")") + "(" + show(t[2]) + ")";
+      case "∘": return [t[1], t[2]].map(k => (k[0] === "∘" ? "(" + show(k) + ")" : show(k))).join(" ∘ ");
+      case "inj": case "surj": return (t[0] === "inj" ? "Inj " : "Surj ") + (t[1][0] === "v" || t[1][0] === "id" ? show(t[1]) : "(" + show(t[1]) + ")");
     }
     throw new Error("bad term");
   }
   function parse(src) {
-    const s = String(src).replace(/\b(divides|dvd)\b/gi, "∣").replace(/\bnotin\b/gi, "∉").replace(/\bin\b/gi, "∈").replace(/\b(subseteq|subset|sub)\b/gi, "⊆").replace(/⊂/g, "⊆").replace(/\b(union|cup)\b/gi, "∪").replace(/\b(intersect|inter|cap)\b/gi, "∩").replace(/\b(setminus|minus)\b/gi, "∖").replace(/\b(emptyset|empty)\b/gi, "∅").replace(/\b(forall|all|every)\b/gi, "∀").replace(/\b(exists|some)\b/gi, "∃").replace(/<->|<=>|⇔|\biff\b/gi, "↔").replace(/<=|=</g, "≤").replace(/\band\b/gi, "∧").replace(/\bor\b/gi, "∨").replace(/\bnot\b/gi, "¬").replace(/\bfalse\b/gi, "⊥").replace(/\btrue\b/gi, "⊤")
+    const s = String(src).replace(/\b(injective|inj)\b/gi, "ⓘ").replace(/\b(surjective|surj)\b/gi, "ⓢ").replace(/\bid\b/gi, "ⓓ").replace(/\b(circ|compose)\b/gi, "∘").replace(/\b(divides|dvd)\b/gi, "∣").replace(/\bnotin\b/gi, "∉").replace(/\bin\b/gi, "∈").replace(/\b(subseteq|subset|sub)\b/gi, "⊆").replace(/⊂/g, "⊆").replace(/\b(union|cup)\b/gi, "∪").replace(/\b(intersect|inter|cap)\b/gi, "∩").replace(/\b(setminus|minus)\b/gi, "∖").replace(/\b(emptyset|empty)\b/gi, "∅").replace(/\b(forall|all|every)\b/gi, "∀").replace(/\b(exists|some)\b/gi, "∃").replace(/<->|<=>|⇔|\biff\b/gi, "↔").replace(/<=|=</g, "≤").replace(/\band\b/gi, "∧").replace(/\bor\b/gi, "∨").replace(/\bnot\b/gi, "¬").replace(/\bfalse\b/gi, "⊥").replace(/\btrue\b/gi, "⊤")
       .replace(/\s+/g, "").replace(/->|⇒|=>/g, "→").replace(/[·×]/g, "*").replace(/&+|\/\\/g, "∧").replace(/\|+|\\\//g, "∨").replace(/\\/g, "∖").replace(/[~!]/g, "¬");
     let i = 0;
     const fail = msg => { throw new Error(msg); };
@@ -554,6 +624,13 @@
       }
       if (c === "⊥" || c === "⊤") { i++; return [c]; }
       if (c === "∅") { i++; return ["∅"]; }
+      if (c === "ⓓ") { i++; return ["id"]; }
+      if (c === "ⓘ" || c === "ⓢ") {                                      // Inj f, Surj (g ∘ f)
+        i++;
+        const f = app();
+        if (isForm(f) || isSet(f)) fail((c === "ⓘ" ? "Inj" : "Surj") + " takes a function");
+        return [c === "ⓘ" ? "inj" : "surj", f];
+      }
       if (c === "{") {                                                    // set-builder: {x | P} (the | arrives here as ∨)
         i++;
         const x = s[i];
@@ -589,7 +666,31 @@
       if (/[a-zA-Z]/.test(c)) { i++; return V(c); }
       fail("I can't read “" + c + "”");
     }
-    function pow() { const t = atom(); if (s[i] !== "^") return t; i++; return ["^", num(t, "^"), num(pow(), "^")]; }
+    /* f(x), (g ∘ f)(x), id(x): a function applied (#39) */
+    const fnish = t => (t[0] === "v" && !upper(t[1])) || t[0] === "id" || t[0] === "∘" || t[0] === "ap";
+    function app() {
+      let t = atom();
+      while (s[i] === "(" && fnish(t)) {
+        i++;
+        const a = iff();
+        if (s[i] !== ")") fail("missing )");
+        i++;
+        if (isForm(a)) fail("a function takes a number or an element, not a statement");
+        t = ["ap", t, a];
+      }
+      return t;
+    }
+    function comp() {
+      let t = app();
+      while (s[i] === "∘") {
+        i++;
+        const r = app();
+        if (isForm(t) || isForm(r) || isSet(t) || isSet(r)) fail("∘ joins functions");
+        t = ["∘", t, r];
+      }
+      return t;
+    }
+    function pow() { const t = comp(); if (s[i] !== "^") return t; i++; return ["^", num(t, "^"), num(pow(), "^")]; }
     function prod() { let t = pow(); while (s[i] === "*") { i++; t = ["*", num(t, "·"), num(pow(), "·")]; } return t; }
     function sum() {
       let t = prod();
@@ -637,7 +738,7 @@
 
   /* ---------- machines ---------- */
   function machine(def) {
-    const m = { id: def.id, name: def.name };
+    const m = { id: def.id, name: def.name, ...(def.types ? { types: def.types } : {}) };
     if (def.premises && def.premises.length) { m.premises = def.premises.map(term); m.concl = term(def.concl || def.stmt); }
     else m.stmt = term(def.stmt || def.concl);
     return m;
@@ -652,7 +753,7 @@
     while (!given.length && goal[0] === "∀") { freed.push(goal[1][1]); goal = goal[2]; }
     let concl = goal, n = q.takes == null ? Infinity : q.takes;
     while (concl[0] === "→" && n-- > 0) { premises.push(concl[1]); concl = concl[2]; }
-    const keep = { ...(freed.length ? { all, freed } : {}), ...(q.any ? { any: true } : {}) };
+    const keep = { ...(freed.length ? { all, freed } : {}), ...(q.any ? { any: true } : {}), ...(q.types ? { types: q.types } : {}) };
     if (!premises.length) return { id: q.id, name: q.name, stmt: goal, ...keep };
     return { id: q.id, name: q.name, premises, concl, ...(given.length ? {} : { stmt: goal }), ...keep };
   }
@@ -795,10 +896,10 @@
     return out;
   }
   const asExists = s => { while (s[0] === "≤" || s[0] === "<" || s[0] === "∣") s = unfold(s); return s; };
-  const asForall = (s, avoid) => (s[0] === "⊆" ? unfold(s, avoid) : s);
+  const asForall = (s, avoid) => (s[0] === "⊆" || s[0] === "inj" || s[0] === "surj" ? unfold(s, avoid) : s);
   /* a term as the connective it is read as: x ∈ A ∪ B as an ∨, x ∈ A ∩ B as an ∧, A ⊆ B as a ∀ (the page's goal
      buttons and Cases look through these, as Fix and Specialise do) */
-  const look = t => ((t[0] === "∈" && isDef(t)) || t[0] === "⊆" ? unfold(t) : t);
+  const look = t => ((t[0] === "∈" && isDef(t)) || t[0] === "⊆" || t[0] === "inj" || t[0] === "surj" ? unfold(t) : t);
   const inPlay = (game, c) => new Set([...game.names, ...spoken(c)]);
   /* a letter for a new fixed number: the one asked for if this workshop doesn't speak about it, else the first free one */
   const newName = (c, want) => fresh(want && /^[a-z]$/.test(want) ? want : "a", spoken(c));
@@ -807,7 +908,7 @@
   function translate(sub, as, avoid) {
     if (!sub) throw new Error("no such part");
     const to = as ? folds(sub).find(f => f[0] === as) : unfold(sub, avoid);
-    if (!to) throw new Error(as ? "that isn't the definition of " + (as === "#" ? "a numeral" : as === "∈" ? "a membership" : as) : "only ∧, ∨, ↔, ⊤, ∃, ≤, <, ∣, ⊆, ∉, x ∈ (a ∪, ∩, ∖, ∅ or {y | …}) and numerals unfold");
+    if (!to) throw new Error(as ? "that isn't the definition of " + (as === "#" ? "a numeral" : as === "∈" ? "a membership" : as === "ap" ? "a composition" : as) : "only ∧, ∨, ↔, ⊤, ∃, ≤, <, ∣, ⊆, ∉, x ∈ (a ∪, ∩, ∖, ∅ or {y | …}), (g ∘ f)(x), id(x), Inj, Surj and numerals unfold");
     return to;
   }
   /* the types of the letters bound around the part of stmt at path (by ∀, ∃ and {x | …} on the way down) */
@@ -1148,7 +1249,7 @@
     if (node) {
       const def = unfold(node, inPlay(game, c)), to = [def, ...folds(node)].filter(Boolean);
       for (const t of to) add({ op: onGoal ? "unfoldg" : "unfold", at: where || "", ...(onGoal ? {} : { b }), path: path || [], ...(t === def ? {} : { as: t[0] }) },
-        { name: t === def ? "unfold the definition" : "fold into " + (t[0] === "#" ? "a numeral" : t[0]), from: node, to: t, free: true }, []);
+        { name: t === def ? "unfold the definition" : "fold into " + (t[0] === "#" ? "a numeral" : t[0] === "ap" ? "a composition" : t[0] === "inj" ? "Inj" : t[0] === "surj" ? "Surj" : t[0]), from: node, to: t, free: true }, []);
     }
     // rewrites: equalities on a number part, biconditionals on a statement part (or on the whole block)
     if (node) {
@@ -1291,9 +1392,19 @@
       case "+": return m(value(t[1], env, mod) + value(t[2], env, mod));
       case "*": return m(value(t[1], env, mod) * value(t[2], env, mod));
       case "^": { if (mod) throw new Error("no powers modulo"); const e = value(t[2], env); if (e > 64n) throw new Error("too big"); return value(t[1], env) ** e; }
+      case "ap": return m(BigInt(fval(t[1], env, mod)(Number(value(t[2], env, mod)))));
     }
     throw new Error("not a number");
   }
+  /* a function (#39), as a JS function on element numbers: env gives each function letter one */
+  function fval(t, env, mod) {
+    if (t[0] === "v") { if (typeof env[t[1]] !== "function") throw new Error(t[1] + " is not a function here"); return env[t[1]]; }
+    if (t[0] === "id") return k => k;
+    if (t[0] === "∘") { const g = fval(t[1], env, mod), f = fval(t[2], env, mod); return k => Number(g(Number(f(k)))); }
+    throw new Error("not a function");
+  }
+  /* is t a function (with T, the types of the letters)? */
+  const fnTerm = (t, T) => t[0] === "∘" || t[0] === "id" || (t[0] === "v" && !upper(t[1]) && !!T && !!T.types[t[1]] && T.types[t[1]][0] === "⇒");
   /* a set, as a bit mask of its elements (sets live in a finite model: the tests take mod 3, three elements) */
   function setv(t, env, mod, T) {
     switch (t[0]) {
@@ -1319,7 +1430,15 @@
   function holds(s, env, mod, T) {
     const h = x => holds(x, env, mod, T);
     if (s[0] === "=" && isSet(s[1])) return setv(s[1], env, mod, T) === setv(s[2], env, mod, T);
+    if (s[0] === "=" && (fnTerm(s[1], T) || fnTerm(s[2], T))) {          // functions are equal when they agree everywhere
+      if (!T) throw new Error("functions need a typed model");
+      const r = typeIn(s[1][0] === "id" ? s[2] : s[1], T.types), dom = settle(r.ty, r.st, T.open)[1], n = T.size(dom);
+      const f = fval(s[1], env, mod), g = fval(s[2], env, mod);
+      for (let k = 0; k < n; k++) if (Number(f(k)) !== Number(g(k))) return false;
+      return true;
+    }
     if (s[0] === "=") return value(s[1], env, mod) === value(s[2], env, mod);
+    if (s[0] === "inj" || s[0] === "surj") return h(unfold(s));
     if (s[0] === "∉") return !holds(["∈", s[1], s[2]], env, mod, T);
     if (s[0] === "∈") { const x = value(s[1], env, mod); if (x > 30n) throw new Error("too big"); return ((setv(s[2], env, mod, T) >> Number(x)) & 1) === 1; }
     if (s[0] === "⊆") return (setv(s[1], env, mod, T) & ~setv(s[2], env, mod, T)) === 0;
@@ -1348,7 +1467,7 @@
   }
 
   root.MathcraftLogic = {
-    NAT, PROP, TL, FN, SETOF, unifyT, resolveT, showT, wordT, typesOf, scheme, typeIn, binderT, settle,
+    NAT, PROP, TL, FN, SETOF, parseT, unifyT, resolveT, showT, wordT, typesOf, scheme, typeIn, binderT, settle,
     Z, S, plus, V, eq, same, vars, sorts, look, asImp, sortOf, isSet, toSet, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
     start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, fits, paths, value, holds, tidy, outOfPlay,
   };
