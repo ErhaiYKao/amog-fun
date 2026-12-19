@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=33"></script>
-<script src="/mathcraft/quests.js?v=33"></script>
+<script src="/mathcraft/logic.js?v=34"></script>
+<script src="/mathcraft/quests.js?v=34"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -105,7 +105,7 @@
   .st mark { background: color-mix(in srgb, var(--g3) 24%, transparent); color: inherit; border-radius: 5px; padding: 1px 2px; }
   .st.small { font-size: 17px; }
   .st sup { font-size: .68em; line-height: 0; }
-  .scroll { overflow-x: auto; min-width: 0; }
+  .scroll { overflow-x: auto; min-width: 0; padding: 2px .3em 2px .15em; }   /* room for an italic f, which reaches past its box (airetho) */
 
   #quest h2 { font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1.1; margin: 0 0 6px; }
   #quest p { margin: 8px 0 0; color: #d3cfc5; font-size: 16.5px; }
@@ -437,6 +437,7 @@
   // o: { live: parts are tappable, sel: path string of the selection, fit: Set of path strings, hi: path to mark, slot }
   function tHtml(t, o = {}, path = [], paren = false) {
     const p = path.join("."), top = !path.length;
+    if (top && save.tyq && typeof game !== "undefined" && game && game.types) t = L.annotate(t, game.types, game.def);   // "∀x : X" (airetho)
     const cls = q => `t${o.sel === q ? " sel" : ""}${o.fit && o.fit.has(q) ? " fit" : ""}`;
     // parts are counted as the engine counts them (L.at): a quantifier's is its body, a predicate's are its arguments.
     // A quantifier reaches as far right as it can, so inside anything but another quantifier it gets brackets.
@@ -464,7 +465,10 @@
     else if (neg(t)) inner = (o.live && top ? `<span class="neg ${cls("")}" data-p="" title="the whole block">¬</span>` : "¬") + kid(0, "=≤<∣∈∉⊆→∧∨↔");   // A → ⊥, written ¬A
     else if (t[0] === "→" || t[0] === "↔") inner = kid(0, "→↔") + sign(t[0]) + kid(1, "→↔");
     else if (t[0] === "∧" || t[0] === "∨") inner = kid(0, "→∧∨↔") + sign(t[0]) + kid(1, "→∧∨↔");
-    else if (t[0] === "∀" || t[0] === "∃") inner = handle(`${t[0]}<i>${esc(t[1][1])}</i>.`, "neg") + " " + kid(0, null);
+    else if (t[0] === "∀" || t[0] === "∃") inner = handle(`${t[0]}<i>${esc(t[1][1])}</i>${t[1].length > 2 ? " : " + esc(L.showT(t[1][2], true)) : ""}.`, "neg") + " " + kid(0, null);   // ∀x : X. (#39)
+    else if (t[0] === "↦") inner = `(<i>${esc(t[1][1])}</i> ↦ ` + kid(0, null) + ")";   // x ↦ t, always bracketed
+    else if (t[0] === "img") inner = kid(0, "∘") + "[" + kid(1, null) + "]";
+    else if (t[0] === "pre") inner = kid(0, "∘") + "<sup>−1</sup>(" + kid(1, null) + ")";
     else if (t[0] === "@") inner = handle(`<i${o.slot ? ' class="slot"' : ""}>${esc(t[1][1])}</i>`, "neg") + "(" + t.slice(2).map((_, i) => kid(i, "")).join(", ") + ")";
     else if (t[0] === "id") inner = "id";                                // functions (#39)
     else if (t[0] === "ap") inner = kid(0, "∘") + "(" + kid(1, "") + ")";
@@ -560,8 +564,9 @@
     ["set", `${A} ⊆ ${B}`, `∀${x}. ${x} ∈ ${A} → ${x} ∈ ${B}`], ["set", `${x} ∈ ${A} ∪ ${B}`, `${x} ∈ ${A} ∨ ${x} ∈ ${B}`],
     ["set", `${x} ∈ ${A} ∩ ${B}`, `${x} ∈ ${A} ∧ ${x} ∈ ${B}`], ["set", `${x} ∈ ${A} ∖ ${B}`, `${x} ∈ ${A} ∧ ${x} ∉ ${B}`],
     ["set", `${x} ∉ ${A}`, `¬(${x} ∈ ${A})`], ["set", `${y} ∈ {${x} | ${V("P")}(${x})}`, `${V("P")}(${y})`], ["set", `${y} ∈ ∅`, "⊥"],
-    ["fun", `(${V("g")} ∘ ${V("f")})(${x})`, `${V("g")}(${V("f")}(${x}))`], ["fun", `id(${x})`, x],
+    ["fun", `(${x} ↦ ${V("t")})(${a})`, `${V("t")} with ${a} for ${x}`],
     ["fun", `Inj ${V("f")}`, `∀${x}. ∀${y}. ${V("f")}(${x}) = ${V("f")}(${y}) → ${x} = ${y}`], ["fun", `Surj ${V("f")}`, `∀${y}. ∃${x}. ${V("f")}(${x}) = ${y}`],
+    ["img", `${x} ∈ ${V("f")}<sup>−1</sup>(${B})`, `${V("f")}(${x}) ∈ ${B}`], ["img", `${y} ∈ ${V("f")}[${A}]`, `∃${x}. ${x} ∈ ${A} ∧ ${V("f")}(${x}) = ${y}`],
   ]; })();
   const defsHtml = () => {
     const w = item && !item.bounty && !item.own ? item.world : null, rows = DEFS.filter(d => Q.sees(w, d[0]));
@@ -665,6 +670,7 @@
     if (wasPin && ["rw", "rule", "spec"].includes(step.op) && flash >= 0) flash++;       // a pinned block stays: what was made is next to it
     if (step.op === "refl") typed = "";
     if (step.op === "have") lemmaText = "";
+    if (step.op === "fix" || step.op === "obtain") wname = "";
     if (/^b\d+$/.test(openM || "")) { const k = where === at0 && usedAs ? L.ctxAt(game, where).bench.findIndex(x => L.show(x.s) === usedAs) : -1; openM = k >= 0 ? "b" + k : null; }
     if (hint === 2) hint = 1;                                             // the next step was asked for once: ask again for another
     settle(wasDone);
@@ -762,12 +768,12 @@
   const refMachines = () => (item.bounty ? Q.playMachines(ALL, undefined, item.worlds) : Q.machinesFor(Q.QUESTS.indexOf(item), ALL));
   const sm = t => st(t, {}, "small");
   /* what a ∀ / ∃ is about, in words (#39): "number", "element of X" (null when the game has no types) */
-  const bound = q => { try { const r = L.binderT(q, game.types || {}), ty = L.settle(r.ty, r.st); return ty[0] === "ℕ" ? "number" : ty[0] === "T" ? "element of " + ty[1] : null; } catch (e) { return null; } };
+  const bound = q => { try { const r = L.binderT(q, game.types || {}), ty = L.settle(r.ty, r.st); return ty[0] === "?" ? null : L.wordT(ty).replace(/^an? /, ""); } catch (e) { return null; } };   // number, element of X, function from X to Y, set of …
   const foldWord = as => (as === "ap" ? "a composition" : as === "#" ? "a numeral" : "an " + as);
-  const asEx = t => { while (t[0] === "≤" || t[0] === "<" || t[0] === "∣") t = L.unfold(t); return t; };
+  const asEx = t => { while (t[0] === "≤" || t[0] === "<" || t[0] === "∣" || (t[0] === "∈" && t[2][0] === "img")) t = L.unfold(t); return t; };
   const mref = id => { const h = /^h(\d+)$/.exec(id); if (h) return "the " + hypName(+h[1]); if (/^b\d+$/.test(id)) return "block " + (+id.slice(1) + 1); const m = mach(id); return `<i>${esc(m ? m.name : id)}</i>`; };
   const isTerm = (text, t) => { try { return L.same(L.term(text), t); } catch (e) { return false; } };
-  const keyed = t => { const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∀/g, "forall ").replace(/∃/g, "exists ").replace(/∉/g, "notin").replace(/∈/g, "in").replace(/⊆/g, "subset").replace(/∪/g, "cup").replace(/∩/g, "cap").replace(/∖/g, "minus").replace(/∅/g, "empty").replace(/∘/g, "circ"); return a === b ? "" : ` (type <b>${esc(b)}</b>)`; };
+  const keyed = t => { const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∀/g, "forall ").replace(/∃/g, "exists ").replace(/∉/g, "notin").replace(/∈/g, "in").replace(/⊆/g, "subset").replace(/∪/g, "cup").replace(/∩/g, "cap").replace(/∖/g, "minus").replace(/∅/g, "empty").replace(/∘/g, "circ").replace(/↦/g, "|->").replace(/⁻¹/g, "^-1"); return a === b ? "" : ` (type <b>${esc(b)}</b>)`; };
   function buyTip(id) {
     const name = `<i>${esc(Q.gate(id).name)}</i>`;
     return { route: true, text: `The next step takes a machine you don't have yet: ${name}. ${arrives(id)}`,
@@ -850,19 +856,25 @@
           quick ? `[data-do="gassume"]` : card || `[data-do="assume"]`);
       }
       case "fix": { const all = L.look(c.goal), thing = bound(all) || (setWorld() ? "element" : "number");
-        return tip(`${["⊆", "inj", "surj"].includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(all)}: it` : "The goal"} says something about every ${thing}. ${up("quick") ? "Tap <b>fix</b> on the goal (or open <b>Fix</b> and run it)" : "Open <b>Fix</b> and run it"}: you get a workshop about one fixed ${thing}, and the goal there is ${sm(all[2])}. Nothing is known about that ${thing}, so what you craft holds for all of them.`,
-        up("quick") ? `[data-do="gfix"]` : card || `[data-do="fix"]`); }
+        const named = s.v && s.v !== all[1][1];                         // Amog names it (so the hint doesn't depend on the order the workshops are played)
+        return tip(`${["⊆", "inj", "surj"].includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(all)}: it` : "The goal"} says something about every ${thing}. ${named ? `Open <b>Fix</b>, type the letter <b>${s.v}</b> in its box and run it` : up("quick") ? "Tap <b>fix</b> on the goal (or open <b>Fix</b> and run it)" : "Open <b>Fix</b> and run it"}: you get a workshop about one fixed ${thing}${named ? ` called ${s.v}` : ""}, and the goal there is ${sm(named ? L.subst(all[2], { [all[1][1]]: ["v", s.v] }) : all[2])}. Nothing is known about that ${thing}, so what you craft holds for all of them.`,
+        named ? card || (wname === s.v ? `[data-do="fix"]` : "#wname") : up("quick") ? `[data-do="gfix"]` : card || `[data-do="fix"]`); }
       case "spec": {
         const t = L.term(s.t);
         let res = ""; try { res = ` The block becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
-        return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, holds for every ${bound(L.look(c.bench[s.b].s)) || (setWorld() ? "element" : "number")}, so ask it about one. Open <b>Specialise</b>, give it <b>${esc(L.show(t))}</b>, then tap the block.${res}`,
+        return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, holds for every ${bound(L.look(c.bench[s.b].s)) || (setWorld() ? "element" : "number")}, so ask it about one. Open <b>Specialise</b>, give it <b>${esc(L.show(t))}</b>${keyed(t)}, then tap the block.${res}`,
           card || (isTerm(numT, t) ? `.block[data-b="${s.b}"]` : "#nterm"));
       }
       case "witness": {
         const t = L.term(s.t);
-        return tip(`${"≤<".includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(asEx(c.goal))}: name the number that fills the gap.` : `The goal says some ${bound(asEx(c.goal)) || "number"} does it: name one.`} Open <b>Witness</b>, give it <b>${esc(L.show(t))}</b> and run it. The goal becomes the statement about ${sm(t)}.`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
+        return tip(`${"≤<".includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(asEx(c.goal))}: name the number that fills the gap.` : `The goal says some ${bound(asEx(c.goal)) || "number"} does it: name one.`} Open <b>Witness</b>, give it <b>${esc(L.show(t))}</b>${keyed(t)} and run it. The goal becomes the statement about ${sm(t)}.`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
       }
-      case "obtain": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, ${"≤<".includes(c.bench[s.b].s[0]) ? `is short for ${sm(asEx(c.bench[s.b].s))}: some number fills the gap` : `says some ${bound(asEx(c.bench[s.b].s)) || "number"} does it`}, without saying which. Open <b>Take a witness</b> and tap the block: you get a workshop that holds the statement about ${(w => (/^e/.test(w) ? "an " : "a ") + w)(bound(asEx(c.bench[s.b].s)) || "number")} with a new name.`, card || `.block[data-b="${s.b}"]`);
+      case "obtain": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, ${"≤<".includes(c.bench[s.b].s[0]) ? `is short for ${sm(asEx(c.bench[s.b].s))}: some number fills the gap` : `says some ${bound(asEx(c.bench[s.b].s)) || "number"} does it`}, without saying which. Open <b>Take a witness</b>${s.v ? `, type the letter <b>${s.v}</b> in its box` : ""} and tap the block: you get a workshop that holds the statement about ${(w => (/^[aeiou]/.test(w) ? "an " : "a ") + w)(bound(asEx(c.bench[s.b].s)) || "number")} ${s.v ? "called " + s.v : "with a new name"}.`, card || (s.v && wname !== s.v ? "#wname" : `.block[data-b="${s.b}"]`));
+      case "have": {                                                     // a lemma mid-proof (fundo, Cantor)
+        const t = L.term(s.s);
+        return tip(`First craft ${sm(t)} on its own, as a lemma. Open <b>Lemma</b>, type <b>${esc(L.show(t))}</b>${keyed(t)} and run it: you prove it in a workshop of its own, then carry on holding it.`,
+          card || (isTerm(lemmaText, t) ? `[data-do="have"]` : "#lemma"));
+      }
       case "byc": return tip(`Nothing on the bench gives ${sm(c.goal)} directly, so suppose it is false. Open <b>Contradiction</b> and run it: you get a workshop that holds ${sm(["→", c.goal, ["⊥"]])}, and the goal there is ⊥.`, card || `[data-do="byc"]`);
       case "cases": {                                                    // x ∈ A ∪ B is looked at as the ∨ it is short for
         const blk = L.look(c.bench[s.b].s), or = blk[0] === "∨";
@@ -935,14 +947,15 @@
      its quests underneath. With "step colours" on, finished quests are coloured by how they compare with Amog. */
   /* The map is a DAG (airetho): each world stands to the right of every world it needs, as [column, row], and the
      lines between them are read off what its first quest comes `after` (without the ones that follow from others). */
-  const MAP = { add: [0, 1], prop: [1, 0], mul: [1, 2], logic: [2, 0], eq: [2, 1], pow: [2, 2], iff: [3, 0], peano: [3, 1], quant: [4, 0], set: [5, 0], ord: [5, 1], div: [5, 2], div2: [6, 1], fun: [6, 0], own: [6, 2] };
+  const MAP = { add: [0, 1], prop: [1, 0], mul: [1, 2], logic: [2, 0], eq: [2, 1], pow: [2, 2], iff: [3, 0], peano: [3, 1], quant: [4, 0], set: [5, 0], ord: [5, 1], div: [5, 2], div2: [6, 1], fun: [6, 0], img: [7, 0], own: [6, 2] };
   const EDGES = (() => {
     const worldOf = id => Q.QUESTS.find(q => q.id === id).world, into = {};
     for (const [w] of Q.WORLDS) into[w] = [...new Set((Q.QUESTS.find(q => q.world === w).after || []).map(worldOf))].filter(v => v !== w);
     const above = w => new Set(into[w].flatMap(v => [v, ...above(v)]));
     return Object.keys(into).flatMap(w => into[w].filter(v => !into[w].some(u => u !== v && above(u).has(v))).map(v => [v, w]));
   })();
-  const mapLines = () => `<svg viewBox="0 0 700 300" preserveAspectRatio="none" aria-hidden="true">` + EDGES.map(([v, w]) => {
+  const COLS = Math.max(...Object.values(MAP).map(p => p[0])) + 1;   // the map grows a column when a world needs one
+  const mapLines = () => `<svg viewBox="0 0 ${COLS * 100} 300" preserveAspectRatio="none" aria-hidden="true">` + EDGES.map(([v, w]) => {
     const [x0, y0] = [MAP[v][0] * 100 + 86, MAP[v][1] * 100 + 50], [x1, y1] = [MAP[w][0] * 100, MAP[w][1] * 100 + 50], m = Math.min(14, x1 - x0) / 2;
     // level until the gap before the target's column, then across to its row
     return `<path class="${Q.QUESTS.filter(q => q.world === w).some(unlocked) ? "lit" : ""}" d="M${x0} ${y0}H${x1 - 2 * m}C${x1 - m} ${y0} ${x1 - m} ${y1} ${x1} ${y1}"/>`;
@@ -958,6 +971,7 @@
         <span class="meta">${save.cmp ? "step counts: your best, Amog's count and a verdict on every proof" : "step counts: just the counter. Your best is still kept, and nothing is compared"}</span></div>` +
       (save.cmp ? sw("moves", save.moves, "step colours", "colour finished quests on the map by how they compare with Amog's proof") : "") +
       sw("plain", save.plain, "write ¬P as P → ⊥", "¬P is only a way of writing P → ⊥; this spells it out everywhere") +
+      sw("tyq", save.tyq, "∀x : X", "write what each letter bound by ∀ or ∃ ranges over: ∀x : X. … instead of ∀x. …") +
       sw("flat", save.flat, "fewer brackets", "a + b + c for (a + b) + c, and P → Q → R for P → (Q → R): + · ∧ ∨ group from the left, → from the right, as you type them") +
       (up("scanner") ? sw("more", save.more !== false, "Scanner: fits anything", "also list the moves that fit any part at all") : "") +
       sw("wide", save.wide, "wide workbench", "use the whole width of a large screen") +
@@ -993,7 +1007,7 @@
     if (fresh()) return put($("quests"), top);                           // the first level: no map yet
     const side = ("zadd" in save.done || lemmas().length || !item ? extra("own", "Playground", lemmas().length ? `${lemmas().length} of your own` : "your own conjectures") : "");
     const was = document.querySelector("#quests .map"), x = was ? was.scrollLeft : null;
-    put($("quests"), top + `<div class="map"><div class="dag">${mapLines()}${Q.WORLDS.map(w => node(w[0])).join("")}${side}</div></div>` +
+    put($("quests"), top + `<div class="map"><div class="dag" style="grid-template-columns:repeat(${COLS}, minmax(0, 1fr));min-width:${COLS * 123}px">${mapLines()}${Q.WORLDS.map(w => node(w[0])).join("")}${side}</div></div>` +
       `<div class="chips">${list}</div>`);
     // on a narrow screen the map scrolls sideways: stay where it was, or start at the open world
     const map = document.querySelector("#quests .map"), on = map.querySelector(".wnode.on");
@@ -1008,7 +1022,7 @@
     const times = [...(game.machines.some(m => m.id === "mul0" || m.id === "mulS") ? ["·"] : []), ...(game.machines.some(m => m.id === "pow0" || m.id === "powS") ? ["^"] : [])];
     const sets = names.filter(v => (game.sorts || {})[v] === "s").sort();
     const fns = Object.values(game.types || {}).some(ty => ty[0] === "⇒" && ty[2][0] !== "Prop");   // functions (#39)
-    const keys = sets.length ? ["∅", "∪", "∩", "∖", "(", ")", ...sets, "⌫"] : fns ? ["(", ")", "∘", "id", ...names.filter(v => !L.upper(v)), "⌫"] : ["0", "S(", ")", "+", ...times, ...names.filter(v => !L.upper(v)), "⌫"];   // sets (#33)
+    const keys = sets.length ? ["∅", "∪", "∩", "∖", "(", ")", ...sets, "⌫"] : fns ? ["(", ")", "∘", "id", "↦", "[", "]", "⁻¹", ...names.filter(v => !L.upper(v)), "⌫"] : ["0", "S(", ")", "+", ...times, ...names.filter(v => !L.upper(v)), "⌫"];   // sets (#33)
     return `<div class="keys">` + keys.map(k => `<button data-key="${k}" aria-label="${k === "⌫" ? "delete" : k}">${k}</button>`).join("") + `</div>`;
   }
   function drawNew() {
@@ -1223,7 +1237,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
       } else if (m.kind === "cases") {
         h += `<p class="what">${BLURB[m.kind]}</p>`;
       } else if (m.kind === "fix") {
-        h += `<p class="what">${BLURB.fix}</p><div class="row"><button class="mini" data-do="fix">run</button></div>`;
+        h += `<p class="what">${BLURB.fix}</p><div class="row"><input class="term" id="wname" maxlength="1" value="${esc(wname)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="a letter for the fixed one"><button class="mini" data-do="fix">run</button><span class="meta">a name for it, if you like (blank: one is picked)</span></div>`;
       } else if (m.kind === "spec" || m.kind === "witness") {
         const nums = [...(setWorld() ? [] : ["0"]), ...names.filter(v => !L.upper(v)).sort()];
         h += `<p class="what">${BLURB[m.kind]}</p><div class="row"><input class="term" id="nterm" value="${esc(numT)}" placeholder="${setWorld() ? "an element, like x" : "a number, like 0 or S(a)"}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the number">` +
@@ -1416,7 +1430,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
   $("panel").addEventListener("input", e => {
     if (e.target.id === "rterm") { typed = e.target.value; point(coach()); }
     else if (e.target.id === "iv") { letter = e.target.value.trim(); point(coach()); }
-    else if (e.target.id === "wname") wname = e.target.value.trim();
+    else if (e.target.id === "wname") { wname = e.target.value.trim(); point(coach()); }
     else if (e.target.dataset.need) { needVals[e.target.dataset.need] = e.target.value.trim(); point(coach()); }
     else if (e.target.dataset.slot) point(coach());
     else if (e.target.id === "lemma") lemmaText = e.target.value;
@@ -1458,7 +1472,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
     else if (d.refl !== undefined) act({ op: "refl", at: where, t: reflSides(c)[+d.refl] });
     else if (d.do === "assume") act({ op: "assume", at: where });
     else if (d.do === "byc") act({ op: "byc", at: where });
-    else if (d.do === "fix") act({ op: "fix", at: where });
+    else if (d.do === "fix") act({ op: "fix", at: where, ...(wname ? { v: wname } : {}) });
     else if (d.do === "witness") act({ op: "witness", at: where, t: numT.trim() });
     else if (d.num !== undefined) { numT = d.num; msg = ""; draw(); }
     else if (d.do === "have") act({ op: "have", at: where, s: lemmaText.trim() });
@@ -1622,7 +1636,7 @@ const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[
     if (m.locked) { msg = "That machine isn't yours yet."; openM = id; return draw(); }
     const path = t && t.dataset.p ? t.dataset.p.split(".").map(Number) : [], c = L.ctxAt(game, where);
     if (gl) {
-      if (m.kind === "assume" || m.kind === "byc" || m.kind === "fix") return void act({ op: m.kind, at: where });
+      if (m.kind === "assume" || m.kind === "byc" || m.kind === "fix") return void act({ op: m.kind, at: where, ...(m.kind === "fix" && wname ? { v: wname } : {}) });
       if (m.kind === "unfold" && t) { const tr = translation(L.at(c.goal, path)); if (tr) return void act({ op: "unfoldg", at: where, path, ...tr }); }
       if (rewrites(m) && !up("goalrw")) { msg = "Rewriting the goal needs the Goal lever upgrade."; return draw(); }
       if (!rewrites(m) || !t) { msg = m.name + " doesn't work on the goal like that."; return draw(); }

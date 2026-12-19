@@ -27,7 +27,7 @@ test("parse and show round-trip", () => {
   assert.equal(L.show(L.parse("x in A cup B and A subset B \\ C")), "x ∈ A ∪ B ∧ A ⊆ B ∖ C");
   assert.equal(L.show(L.parse("x notin empty")), "x ∉ ∅");
   assert.deepEqual(L.parse("P=Q"), ["=", ["s", "P"], ["s", "Q"]], "= between capitals is between sets");
-  for (const bad of ["A ∈ B", "x ∈ y", "x ⊆ A", "S(A)+0 = 0", "A ∪ b", "x ∈ (P→Q)"]) assert.throws(() => L.parse(bad), bad);
+  for (const bad of ["A ∈ B", "S(A)+0 = 0", "x ∈ (P→Q)"]) assert.throws(() => L.parse(bad), bad);
   assert.equal(L.show(L.parse("P -> Q iff not Q -> not P")), "(P → Q) ↔ (¬Q → ¬P)", "↔ binds loosest");
   assert.equal(L.show(L.parse("a^b^c")), "a^(b^c)", "^ groups to the right");
   assert.equal(L.show(L.parse("2^2")), "2^2");
@@ -44,7 +44,7 @@ test("every quest's reference proof replays to done, using only earlier quests a
   Q.QUESTS.forEach((q, i) => {
     const g = L.replay(q, Q.machinesFor(i, allDone(i)), q.proof, Q.PIN);
     assert.ok(L.closeAll(g).root.done, q.id);
-    assert.ok(Q.par(q) >= 1 && Q.par(q) <= 16, q.id + " par");
+    assert.ok(Q.par(q) >= 1 && Q.par(q) <= 17, q.id + " par");
     for (let k = 0; k < q.proof.length; k++) assert.ok(!L.replay(q, Q.machinesFor(i, allDone(i)), q.proof.slice(0, k), Q.PIN).root.done, q.id + " done early");
     // `needs` is exactly the shop machines the proof uses that no quest on the way here asked for
     const pre = [...before(q)].map(id => Q.QUESTS[idx(id)]), owned = new Set([...pre, q].flatMap(x => x.needs || []));
@@ -788,7 +788,7 @@ test("quests open in branches and machines go on sale when a quest needs them", 
   assert.deepEqual(sale(done(["refl0"])), ["add0"]);
   assert.deepEqual(sale(done(["refl0", "zz"])), ["add0", "addS", "induct", "assume"]);
   assert.match(Q.canBuy("mul0", done(["refl0", "zz"]), new Set(["add0"])), /not on sale/);
-  assert.deepEqual(Q.SHOP.filter(x => x.gate && !x.extra).map(x => x.id).sort(), Q.QUESTS.flatMap(q => q.needs || []).sort(), "every machine sold is needed by exactly one quest's `needs`");
+  assert.deepEqual(Q.SHOP.filter(x => x.gate && !x.extra).map(x => x.id).sort(), Q.QUESTS.flatMap(q => (q.needs || []).filter(id => !Q.SHOP.some(x => x.id === id && x.extra))).sort(), "every machine sold is needed by exactly one quest's `needs`");
   assert.deepEqual(Q.SHOP.filter(x => x.gate).map(x => x.id), Q.GATES.map(m => m.id));
   assert.deepEqual([...new Set(Q.QUESTS.map(q => q.world))].sort(), Q.WORLDS.map(w => w[0]).sort());
 });
@@ -1165,7 +1165,7 @@ test("sets (#33): elements and sets are sorts, ⊆ ∪ ∩ ∖ ∅ are definitio
   assert.deepEqual(g.sorts, { A: "s", B: "s", C: "s" });
   L.step(g, { op: "assume", at: "" }); L.step(g, { op: "assume", at: "a" });
   assert.throws(() => L.step(g, { op: "spec", at: "aa", b: 0, t: "A" }), /number/, "an element, not a set");
-  assert.throws(() => L.step(g, { op: "make", at: "aa", m: "ext", fill: { A: "x", B: "A" } }), /set/);
+  assert.throws(() => L.step(g, { op: "make", at: "aa", m: "ext", fill: { A: "x", B: "A" } }), /set|nothing called x/);
   assert.throws(() => L.step(g, { op: "make", at: "aa", m: "ext", fill: { A: "P", B: "A" } }), /there is nothing called P/);
   L.step(g, { op: "make", at: "aa", m: "ext", fill: { A: "A cup B", B: "C" } });
   assert.equal(bench(g, "aa")[2], "(∀x. x ∈ A ∪ B ↔ x ∈ C) → A ∪ B = C");
@@ -1392,7 +1392,7 @@ test("random play with types: every block is well typed, and true with 0 to 3 el
 
 /* functions (#39): a model gives each type letter its own size, 0 to 3, and each function a table */
 const funModel = (types, rnd, sizes) => {
-  const sz = sizes || { X: rnd(4), Y: rnd(4), Z: rnd(4), W: rnd(4) }, size = ty => (ty[0] === "ℕ" ? 5 : ty[0] === "T" ? sz[ty[1]] : 2);
+  const sz = sizes || { X: rnd(4), Y: rnd(4), Z: rnd(4), W: rnd(4) }, size = ty => (ty[0] === "ℕ" ? 5 : ty[0] === "T" ? sz[ty[1]] : ty[0] === "⇒" && ty[2][0] === "Prop" ? 1 << size(ty[1]) : 2);
   const env = {};
   for (const [v, ty] of Object.entries(types)) {
     if (ty[0] === "⇒" && ty[2][0] !== "Prop") {
@@ -1417,13 +1417,18 @@ test("functions (#39): f(x), ∘, id, Inj and Surj read, type, unfold and fold",
   assert.throws(() => L.typesOf([L.parse("f(x) = x")], { f: "X -> Y" }), /x is an element of X, but .* needs an element of Y/);
   assert.throws(() => L.typesOf([L.parse("x(y) = 0 & x = 0")]), /not a function|is a number/);
   assert.throws(() => L.parse("f(P)"), /not a statement/);
-  assert.equal(L.show(L.unfold(L.parse("(g ∘ f)(x) = y")[1])), "g(f(x))");
-  assert.equal(L.show(L.unfold(L.parse("id(x) = y")[1])), "x");
+  assert.equal(L.unfold(L.parse("(g ∘ f)(x) = y")[1]), null, "∘ and id are machines now, not definitions (airetho)");
+  assert.equal(L.show(L.unfold(L.parse("(x |-> g(f(x)))(a) = y")[1])), "g(f(a))");
   assert.equal(L.show(L.unfold(L.parse("Inj f"))), "∀x. ∀y. f(x) = f(y) → x = y");
   assert.equal(L.show(L.unfold(L.parse("Surj f"), ["y"])), "∀z. ∃x. f(x) = z");
   for (const s of ["Inj (g ∘ f)", "Surj f"]) assert.deepEqual(L.folds(L.unfold(L.parse(s))).map(L.show), [s]);
-  assert.deepEqual(L.folds(L.parse("g(f(x)) = y")[1]).map(L.show), ["(g ∘ f)(x)"]);
-  assert.ok(L.sameDef(L.parse("(h ∘ (g ∘ f))(x) = y"), L.parse("((h ∘ g) ∘ f)(x) = y")));
+  // step 3: x ↦ t, ∀x : X, images and preimages, and sets that are f(x)
+  for (const s of ["∃f. ∀x : X. f(x) = x", "(x ↦ g(f(x)))(a) = g(f(a))", "(g ∘ f)⁻¹(C) = f⁻¹(g⁻¹(C))", "A ⊆ f⁻¹(f[A])", "f(w) = {x | x ∉ f(x)}", "w ∈ f(w)"]) assert.equal(L.show(L.parse(s)), s);
+  assert.equal(L.show(L.unfold(L.parse("y in f[A]"))), "∃x. x ∈ A ∧ f(x) = y");
+  assert.equal(L.show(L.unfold(L.parse("x in f^-1(B)"))), "f(x) ∈ B");
+  assert.deepEqual(L.folds(L.parse("exists x. x in A & f(x) = y")).map(L.show), ["y ∈ f[A]"]);
+  assert.throws(() => L.parse("g cirf f circ h"), /did you mean “circ”/);
+  assert.ok(!L.same(L.parse("∃f. ∀x : X. f(x) = x"), L.parse("∃f. ∀x. f(x) = x")), "a type written on a binder is part of the statement");
 });
 
 test("functions (#39): every quest of the Functions world is true for types of 0 to 3 elements, and the traps are not", () => {
@@ -1434,9 +1439,13 @@ test("functions (#39): every quest of the Functions world is true for types of 0
     for (let k = 0; k < 3000; k++) { const m = funModel(ty, rnd); if (m && !L.holds(s, m.env, 5, m.T)) return false; }
     return true;
   };
-  const fun = Q.QUESTS.filter(q => q.world === "fun");
-  assert.equal(fun.length, 13);
-  for (const q of fun) { assert.ok(q.types, q.id + " says its types"); assert.ok(valid(q.goal, q.types), q.id + " is true"); }
+  const fun = Q.QUESTS.filter(q => q.world === "fun" || q.world === "img");
+  assert.equal(fun.length, 23);
+  for (const q of fun) { assert.ok(q.types || q.id === "fexid", q.id + " says its types"); assert.ok(valid(q.goal, q.types), q.id + " is true"); }
+  assert.ok(!valid("f[A inter B] = f[A] inter f[B]", { f: "X -> Y" }), "only an injective f does better");
+  assert.ok(!valid("f^-1(f[A]) subset A", { f: "X -> Y" }));
+  assert.ok(!valid("exists f. forall x : X. f(x) = f(f(x)) -> false", {}), "an empty X");
+  assert.ok(!valid("inj f -> false", { f: "X -> Set X" }), "Cantor is about Surj");
   const XY = { f: "X -> Y", g: "Y -> Z" };
   assert.ok(!valid("Inj (g ∘ f) → Inj g", XY), "the model sees a wrong inner/outer");
   assert.ok(!valid("Surj (g ∘ f) → Surj f", XY));
