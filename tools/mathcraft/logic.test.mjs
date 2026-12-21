@@ -754,11 +754,13 @@ test("bounties are provable from the finished quests", () => {
   }
   // a bounty is closed until the machines Amog's proof of it uses are there (airetho)
   const by = id => Q.BOUNTIES.find(b => b.id === id), d = ids => Object.fromEntries(ids.map(id => [id, 1]));
-  assert.deepEqual(by("b11").tools.sort(), ["add0", "addS"]);
+  assert.deepEqual(by("b22").tools.sort(), ["add0", "addS"]);
   assert.deepEqual(by("ln").tools.sort(), ["assume", "mp", "pswap"]);
   assert.ok(Q.BOUNTIES.every(b => !Q.bountyOpen(b, {}, new Set())), "none at the start");
-  assert.ok(!Q.bountyOpen(by("b11"), {}, new Set(["add0"])) && Q.bountyOpen(by("b11"), {}, new Set(["add0", "addS"])));
-  assert.ok(!Q.bountyOpen(by("bswap"), d(["comm"]), new Set(["add0", "addS"])) && Q.bountyOpen(by("bswap"), d(["comm", "assoc"]), new Set()));
+  const two = { oneone: 3 };
+  assert.ok(!Q.bountyOpen(by("b22"), two, new Set(["add0"])) && Q.bountyOpen(by("b22"), two, new Set(["add0", "addS"])));
+  assert.ok(Q.BOUNTIES.every(b => !Q.bountyOpen(b, { refl0: 1, zz: 2, isone: 1 }, new Set(Q.GATES.map(m => m.id)))), "none before 1 + 1 = 2 (airetho)");
+  assert.ok(!Q.bountyOpen(by("bswap"), d(["oneone", "comm"]), new Set(["add0", "addS"])) && Q.bountyOpen(by("bswap"), d(["oneone", "comm", "assoc"]), new Set()));
   assert.ok(Q.BOUNTIES.every(b => Q.bountyOpen(b, d(Q.QUESTS.map(q => q.id)), new Set(Q.GATES.map(m => m.id)))));
 });
 
@@ -777,16 +779,20 @@ test("quests open in branches and machines go on sale when a quest needs them", 
   const open = d => Q.QUESTS.filter(q => !(q.id in d) && Q.isOpen(q, d)).map(q => q.id);
   assert.deepEqual(open({}), ["refl0"]);
   assert.deepEqual(open(done(["refl0"])), ["zz"]);
-  assert.deepEqual(open(done(["refl0", "zz"])), ["zadd", "pid"], "the fork: induction or propositions");
-  assert.deepEqual(open(done(["refl0", "zz", "pid"])), ["sym", "zadd", "pk"], "equality opens once Assume is known");
-  assert.deepEqual(open(done(["refl0", "zz", "pid", "sym"])), ["trans", "zadd", "pk"]);
+  assert.deepEqual(open(done(["refl0", "zz"])), ["isone", "pid"], "the fork: numbers or propositions");
+  assert.deepEqual(open(done(["refl0", "zz", "isone"])), ["oneone", "pid"]);
+  assert.deepEqual(open(done(["refl0", "zz", "isone", "oneone"])), ["zadd", "pid"], "induction comes after 1 + 1 = 2 (airetho)");
+  assert.deepEqual(open(done(["refl0", "zz", "pid"])), ["isone", "sym", "pk"], "equality opens once Assume is known");
+  assert.deepEqual(open(done(["refl0", "zz", "pid", "sym"])), ["isone", "trans", "pk"]);
   assert.deepEqual(open(done(Q.QUESTS.filter(q => q.world === "add").map(q => q.id))), ["pid", "mz"]);
-  assert.deepEqual(open(done(["refl0", "zz", "pid", "pk"])), ["sym", "zadd", "mp"], "Modus ponens is a quest now, between Weakening and Chain");
-  assert.deepEqual(open(done(["refl0", "zz", "pid", "pk", "mp", "pchain"])), ["sym", "zadd", "pswap", "lnn"], "four ways on");
+  assert.deepEqual(open(done(["refl0", "zz", "pid", "pk"])), ["isone", "sym", "mp"], "Modus ponens is a quest now, between Weakening and Chain");
+  assert.deepEqual(open(done(["refl0", "zz", "pid", "pk", "mp", "pchain"])), ["isone", "sym", "pswap", "lnn"], "four ways on");
   const sale = d => Q.SHOP.filter(x => x.gate && Q.onSale(x.id, d)).map(x => x.id);
   assert.deepEqual(sale({}), []);
   assert.deepEqual(sale(done(["refl0"])), ["add0"]);
-  assert.deepEqual(sale(done(["refl0", "zz"])), ["add0", "addS", "induct", "assume"]);
+  assert.deepEqual(sale(done(["refl0", "zz"])), ["add0", "assume"]);
+  assert.deepEqual(sale(done(["refl0", "zz", "isone"])), ["add0", "addS", "assume"]);
+  assert.deepEqual(sale(done(["refl0", "zz", "isone", "oneone"])), ["add0", "addS", "induct", "assume"]);
   assert.match(Q.canBuy("mul0", done(["refl0", "zz"]), new Set(["add0"])), /not on sale/);
   assert.deepEqual(Q.SHOP.filter(x => x.gate && !x.extra).map(x => x.id).sort(), Q.QUESTS.flatMap(q => (q.needs || []).filter(id => !Q.SHOP.some(x => x.id === id && x.extra))).sort(), "every machine sold is needed by exactly one quest's `needs`");
   assert.deepEqual(Q.SHOP.filter(x => x.gate).map(x => x.id), Q.GATES.map(m => m.id));
@@ -1536,4 +1542,17 @@ test("random play with functions: every block is well typed, and true whatever t
     if (q.trap) assert.ok(!L.ctxAt(g, "").done, q.id + " is false and must stay unproved");
   }
   assert.ok(checked > 3000, checked + " checks");
+});
+
+test("in the two numeral quests before induction, refl does not read through numerals (airetho)", () => {
+  for (const id of ["isone", "oneone"]) assert.ok(Q.QUESTS[idx(id)].strict, id);
+  const i = idx("isone"), g = fresh(i);
+  assert.throws(() => L.step(g, { op: "reflg", at: "" }), /two sides are the same/);
+  L.step(g, { op: "unfoldg", at: "", path: [1] });
+  L.step(g, { op: "reflg", at: "" });
+  assert.ok(g.root.done && L.count(g.steps) === 1, "unfolding is free");
+  // everywhere else refl still reads 1 as S(0)
+  const h = L.start({ id: "t", goal: "S(0)=1" }, []);
+  L.step(h, { op: "reflg", at: "" });
+  assert.ok(h.root.done);
 });

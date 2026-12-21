@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=34"></script>
-<script src="/mathcraft/quests.js?v=34"></script>
+<script src="/mathcraft/logic.js?v=35"></script>
+<script src="/mathcraft/quests.js?v=35"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -302,9 +302,9 @@
     ["goal", () => !!game && !game.root.done, "#quest .goal", "#quest .goal", "This is the <b>goal</b>. You need to prove this to complete the level."],
     ["machine", () => !!game && !game.root.done, "#floor .card", "#floor .floor", "This is a <b>machine</b>. You can use it to accomplish a specific kind of task. This machine, refl, finishes any goal of the form <i>t</i> = <i>t</i>. Tap it to open it."],
     ["bench", () => !!game && !game.root.done && L.ctxAt(game, where).bench.length > 0, "#shop .bench", "#shop .bench", "This is your <b>workbench</b>. It holds statements which you've crafted or been given (true in this workshop). A machine can take a block, change a part of it, or be one: an equation on the bench works as a machine through its <b>use</b> button. A block that is the same as the goal finishes the level."],
-    ["coin", () => !fresh(), "#quests .bal", "#quests .top", "These are <b>tombstones</b>, ∎, the mark that ends a proof. Every theorem you craft pays some. Later they buy upgrades: conveniences, never proofs."],
+    ["coin", () => !fresh(), "#quests .bal", "#quests .top", "These are <b>tombstones</b>, ∎, the mark that ends a proof. You collect them by proving theorems."],
     ["map", () => !fresh(), "#quests .map", "#quests .map", "This is the <b>map</b>. A world is a chain of quests, listed underneath. Every theorem you craft becomes a machine for the quests after it. More worlds open as you go."],
-    ["sections", () => !!game && "zz" in save.done, "#floor .sub", "#floor .find, #floor .label", "The floor is sorted. <b>Axioms</b> are taken as given. <b>Theorems</b> are what you have crafted. <b>Tactics</b> (the first one is Induction) don't make blocks: they change the goal, or split the work into smaller workshops."],
+    ["sections", () => !!game && "zz" in save.done, "#floor .sub", "#floor .find, #floor .label", "The machine floor is sorted into axioms, theorems, and tactics. <b>Axioms</b> are the foundational rules of math. <b>Theorems</b> are the statements you have proven true so far. <b>Tactics</b> are special techniques that help with proofs, and are often more convenient ways to use existing axioms or theorems."],
     ["store", () => !!game && !$("store").hidden, "#store", "#store .label", "<b>Upgrades</b> are bought with ∎. They save typing and tapping; none of them proves anything for you."],
   ];
   const fresh = () => !("refl0" in save.done);                           // the very first level: nothing but the goal, the bench and refl
@@ -357,6 +357,11 @@
     if (!s.empty0) {                                                             // so was Nothing in the empty set, an axiom given out after Out of an intersection:
       if ("sinl" in s.done && !("enone" in s.done)) s.done.enone = 1;           // now ∅ is {x | ⊥} and it is a quest. Once, for saves from before (#33)
       s.empty0 = 1;
+    }
+    if (!s.nums) {                                                               // S(0) = 1 and 1 + 1 = 2 became quests before induction (#40):
+      if ("zadd" in s.done || "b11" in s.done)                                   // whoever is past them keeps the machines they had
+        for (const id of ["isone", "oneone"]) if (!(id in s.done)) s.done[id] = Q.par(Q.QUESTS.find(q => q.id === id));
+      s.nums = 1;
     }
     if (!s.pin) s.pin = {};
     if (!s.pinB) s.pinB = {};
@@ -574,14 +579,14 @@
   };
   const BLURB = {
     refl: "Anything equals itself. When the two sides of the goal read the same, refl closes it. Its Block press stamps the block <i>t</i> = <i>t</i> for any term <i>t</i> you feed it.",
-    induct: "Feed it a letter from the goal. It splits the workshop in two: craft the goal for 0, then craft it for S(<i>n</i>) while holding it for <i>n</i> as a fact. Anything this workshop holds about the letter goes back into the goal first, as <i>A</i> → …",
-    eq: "Rewrites a part of a block. Set the lever, then tap the part to feed it. Or drag this machine from the floor onto the part: it runs there, whichever way round fits.",
+    induct: "Feed it a letter from the goal. It splits the workshop in two: craft the goal for 0, then craft it for S(<i>n</i>) while holding it for <i>n</i> as a fact, which starts on the bench as a pinned block with a <b>use</b> button. Anything this workshop holds about the letter goes back into the goal first, as <i>A</i> → …",
+    eq: "Rewrites a part of a block or of the goal. Set the lever, then tap the part to feed it. Or drag this machine from the floor onto the part: it runs there, whichever way round fits.",
     iff: "An equivalence: wherever a block has a part that reads like one side, it may read like the other. Set the lever, then tap the part to feed it (a connective stands for the part it joins; the main one for the whole block), or drag this machine from the floor onto the part.",
     hyp: "A fact about these particular numbers and statements. It rewrites a part of a block, but only where the block says exactly the same thing.",
-    fix: "For a goal of the form ∀<i>a</i>. … It opens a workshop about one number, fixed but arbitrary: nothing is known about it, so what you craft for it holds for every number. A goal <i>A</i> ⊆ <i>B</i> counts: it is ∀<i>x</i>. <i>x</i> ∈ <i>A</i> → <i>x</i> ∈ <i>B</i>, about elements.",
-    spec: "Uses a ∀ you have as a block: name a number, then tap the block ∀<i>a</i>. … and it becomes the same statement about that number. A block <i>A</i> ⊆ <i>B</i> counts: about an element <i>x</i> it says <i>x</i> ∈ <i>A</i> → <i>x</i> ∈ <i>B</i>.",
+    fix: "For a goal of the form ∀<i>a</i>. … It opens a workshop about one number, fixed but arbitrary: nothing is known about it, so what you craft for it holds for every number. A goal <i>A</i> ⊆ <i>B</i> counts: it is ∀<i>x</i>. <i>x</i> ∈ <i>A</i> → <i>x</i> ∈ <i>B</i>, about elements. So do Inj <i>f</i> and Surj <i>f</i>.",
+    spec: "Uses a ∀ you have as a block: name a number, then tap the block ∀<i>a</i>. … and it becomes the same statement about that number. A block <i>A</i> ⊆ <i>B</i> counts: about an element <i>x</i> it says <i>x</i> ∈ <i>A</i> → <i>x</i> ∈ <i>B</i>. So do Inj <i>f</i> and Surj <i>f</i>.",
     witness: "For a goal of the form ∃<i>a</i>. … Name the number that does it, and the goal becomes the statement about that number. A goal <i>a</i> ≤ <i>b</i> counts: name the number that added to <i>a</i> gives <i>b</i>.",
-    obtain: "Uses an ∃ you have as a block: tap ∃<i>a</i>. … and you get a workshop that holds the statement about one number with a new name. Nothing else is known about that number. A block <i>a</i> ≤ <i>b</i> counts: you get a number with <i>a</i> + it = <i>b</i>.",
+    obtain: "Uses an ∃ you have as a block: tap ∃<i>a</i>. … and you get a workshop that holds the statement about one number with a new name. Nothing else is known about that number. A block <i>a</i> ≤ <i>b</i> counts: you get a number with <i>a</i> + it = <i>b</i>. A &lt; block is read the same way.",
     cases: "Takes a block apart. Tap <i>P</i> ∧ <i>Q</i> (or <i>P</i> ↔ <i>Q</i>) and it becomes two blocks. Tap <i>P</i> ∨ <i>Q</i> and the workshop splits in two: one where you hold <i>P</i>, one where you hold <i>Q</i>, with the same goal in both. <i>x</i> ∈ <i>A</i> ∩ <i>B</i> and <i>x</i> ∈ <i>A</i> ∪ <i>B</i> count as the ∧ and the ∨ they are short for.",
     held: "A fact you hold in this workshop. It is about these particular statements, so it has no slots.",
     assume: "For a goal of the form <i>A</i> → <i>B</i>. It opens a workshop where <i>A</i> is a fact you hold, and the goal is <i>B</i>.",
@@ -910,7 +915,7 @@
   /* off Amog's route: what the shape of the goal suggests */
   function generic(c) {
     const g = c.goal, lost = "This isn't the way Amog went, so there is no single next step to point at";
-    if (g[0] === "=" && L.same(L.expand(g)[1], L.expand(g)[2])) return say({ op: "reflg", at: where }, c);
+    if (L.reflable(game, g)) return say({ op: "reflg", at: where }, c);
     if (g[0] === "→" || g[0] === "∉") return say({ op: "assume", at: where }, c);   // an explicit implication or a ¬ (not an ∧ / ∨ / ↔)
     if (g[0] === "∀" || g[0] === "⊆") return say({ op: "fix", at: where }, c);
     if ((L.look(g)[0] === "∧" || g[0] === "↔") && has("apply") && has("landi")) return say({ op: "apply", at: where, m: "landi" }, c);
@@ -998,7 +1003,7 @@
     const extra = (w, name, text) => `<button class="wnode ${cur === w ? "on" : ""}" data-w="${w}" ${place(w)}><b>${name}</b><span>${text}</span></button>`;
     // a world's bounties (airetho): optional theorems, listed after its quests, open once their machines are there
     const bchip = q => chip(q.id, `${esc(q.name)}${finished(q) ? "" : ` <span class="coin">∎${q.pay}</span>`}`, "bounty", !openB(q), "opens once you have " + and(q.tools.map(tool)));
-    const homeB = Q.BOUNTIES.filter(q => q.home === cur), bnote = homeB.length ? `<span class="meta bnote" title="optional theorems: each pays once, the first time you craft it">bounties</span>` + homeB.map(bchip).join("") : "";
+    const homeB = Q.BOUNTIES.filter(q => q.home === cur && (Q.bountiesOut(save.done) || finished(q))), bnote = homeB.length ? `<span class="meta bnote" title="optional theorems: each pays once, the first time you craft it">bounties</span>` + homeB.map(bchip).join("") : "";
     const list = cur === "own" ? lemmas().map(q => chip(q.id, esc(q.name), "own")).join("") + `<button data-id="new" class="own ${item ? "" : "on"}">+ your own</button>`
       : Q.QUESTS.filter(q => q.world === cur).map((q, k) => chip(q.id, `${cur === "add" ? k : k + 1}. ${esc(q.name)}`, "", !unlocked(q), "", colours() && finished(q) ? grade(q) : "")).join("") + bnote;
     const top = `<div class="top">` + (fresh() ? "" : `<span class="bal" title="tombstones: earned by finishing crafts, spent on upgrades">∎ ${bal()}</span><span class="meta">to spend</span>`) + `<span class="spacer"></span>` +
@@ -1116,7 +1121,7 @@
     // the goal is only tappable once something can be done to it: unfolding (logic) or the Goal lever (#33)
     const tappable = !c.done && (hasUnfold() || up("goalrw"));
     // Goal buttons (upgrade): refl on a goal t = t, assume on an implication
-    const quick = c.done || !up("quick") ? "" : ((c.goal[0] === "=" && L.same(L.expand(c.goal)[1], L.expand(c.goal)[2])) || (c.goal[0] === "↔" && has("ir") && L.same(c.goal[1], c.goal[2]))) ? `<button class="use" data-do="grefl" title="${c.goal[0] === "=" ? "both sides are the same: refl closes the goal" : "make this block (If and only if, stamped) and use it"} (one step)">refl ✓</button>`
+    const quick = c.done || !up("quick") ? "" : (L.reflable(game, c.goal) || (c.goal[0] === "↔" && has("ir") && L.same(c.goal[1], c.goal[2]))) ? `<button class="use" data-do="grefl" title="${c.goal[0] === "=" ? "both sides are the same: refl closes the goal" : "make this block (If and only if, stamped) and use it"} (one step)">refl ✓</button>`
       : explicitImp(c.goal) && has("assume") ? `<button class="use" data-do="gassume" title="run Assume on this goal">assume</button>`
       : L.look(c.goal)[0] === "∀" && has("fix") ? `<button class="use" data-do="gfix" title="run Fix on this goal">fix</button>` : "";
     const lg = L.look(c.goal);                                           // x ∈ A ∪ B is an ∨, x ∈ A ∩ B an ∧ (#33)
@@ -1215,8 +1220,9 @@
       if (m.locked) {
         h += `<p class="what">${BLURB[m.kind]}</p><p class="meta">Not here yet. ${arrives(m.id)}</p>`;
       } else if (m.kind === "refl") {
-const same = !c.done && !c.kids && c.goal[0] === "=" && L.same(L.expand(c.goal)[1], L.expand(c.goal)[2]);
-        h += `<p class="what">${BLURB.refl}</p><div class="row"><button class="mini ${same ? "on" : ""}" data-do="reflg" ${same ? "" : "disabled"}>close the goal</button><span class="meta">${same ? "both sides of the goal are the same" : "the goal's two sides aren't the same yet: rewrite the goal first"}</span></div>
+const same = !c.done && !c.kids && L.reflable(game, c.goal);
+        const written = !same && !c.done && !c.kids && c.goal[0] === "=" && L.sameDef(c.goal[1], c.goal[2]);   // equal, but not to the eye (a strict quest)
+        h += `<p class="what">${BLURB.refl}</p><div class="row"><button class="mini ${same ? "on" : ""}" data-do="reflg" ${same ? "" : "disabled"}>close the goal</button><span class="meta">${same ? "both sides of the goal are the same" : written ? "the two sides are the same number written differently: unfold one first" : "the goal's two sides aren't the same yet: rewrite the goal first"}</span></div>
           <div class="row" style="margin-top:12px"><span class="meta">block press</span><input class="term" id="rterm" value="${esc(typed)}" placeholder="a term, like S(0)+0" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the term to stamp as t = t"><button class="mini" data-do="refl">stamp t = t</button></div>` + keypad(names);
         if (up("autofill")) {
           const sides = reflSides(c);

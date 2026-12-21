@@ -880,8 +880,11 @@
     const def = defaultFor(quest.types), old = DEF;
     DEF = def;
     try { types = typesOf([goal, ...hyps], quest.types); } catch (e) { typeError = e.message; } finally { DEF = old; }
-    return { quest, machines: machines.slice(), root, names, sorts: kinds, types, def, typeError, steps: [], pin };
+    return { quest, machines: machines.slice(), root, names, sorts: kinds, types, def, typeError, steps: [], pin, strict: !!quest.strict };
   }
+  /* can refl close this goal? It reads through definitions, except in a `strict` quest (airetho, #40: the two numeral
+     quests before induction), where both sides have to be written the same */
+  const reflable = (game, goal) => { const g = game.strict ? goal : expand(goal); return g[0] === "=" && same(g[1], g[2]); };
   /* what a workshop holds, as the block that starts on its bench (pinned, if this game pins) */
   const heldBlock = (game, s, n, ih) => ({ s, deps: [n], ...(game.pin === true || (ih && game.pin) ? { pin: true } : {}) });
   /* In the base case of an induction on a (and below it), a is not in play: the case is about 0 (airetho). Only
@@ -1295,8 +1298,7 @@
       case "reflg": {
         if (c.kids) throw new Error("this workshop is split: finish its parts");
         if (c.closed) throw new Error("this workshop is already done");
-        const g = expand(c.goal);
-        if (g[0] !== "=" || !same(g[1], g[2])) throw new Error("refl closes a goal whose two sides are the same");
+        if (!reflable(game, c.goal)) throw new Error("refl closes a goal whose two sides are the same");
         return () => { c.closed = true; };
       }
       case "pin": { const b = block(st.b); return () => { c.bench[st.b] = b.pin ? { s: b.s, deps: b.deps } : { ...b, pin: true }; }; }
@@ -1620,6 +1622,6 @@
   root.MathcraftLogic = {
     NAT, PROP, TL, FN, SETOF, parseT, unifyT, annotate, resolveT, showT, wordT, typesOf, scheme, typeIn, binderT, settle,
     Z, S, plus, V, eq, same, vars, sorts, look, asImp, sortOf, isSet, toSet, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
-    start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, fits, paths, value, holds, tidy, outOfPlay,
+    start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, reflable, fits, paths, value, holds, tidy, outOfPlay,
   };
 })(typeof window !== "undefined" ? window : globalThis);
