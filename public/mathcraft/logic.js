@@ -582,7 +582,9 @@
     if (!SCHEMES.has(m)) {
       const all = [...(m.premises || []), ...(m.concl ? [m.concl] : []), ...(m.stmt ? [m.stmt] : []), ...(m.all ? [m.all] : [])];
       let ty = null;
-      try { ty = typesOf(all, m.types || {}, !!m.any); } catch (e) { ty = null; }
+      const def = DEF;                       // a machine's open types default to ℕ, never to the default of whichever
+      DEF = null;                            // workshop happens to read it first (the result is cached)
+      try { ty = typesOf(all, m.types || {}, !!m.any); } catch (e) { ty = null; } finally { DEF = def; }
       SCHEMES.set(m, ty);
     }
     return SCHEMES.get(m);
