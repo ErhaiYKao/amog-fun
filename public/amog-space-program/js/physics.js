@@ -108,7 +108,64 @@
     this.guided = cfg.turnEnd > cfg.turnStart;
     this.apMode = 'ascent';
     this.targetAp = cfg.targetAp || 180e3;
+    // Hand flying: the pilot sets throttle and heading (radians from local vertical, + = east, so it
+    // stays put against the horizon as you go round) and stages by hand. hold = keep the nose prograde.
+    this.manual = !!cfg.manual;
+    this.throttle = 1;
+    this.heading = 0;
+    this.hold = false;
+    this.caught = false;      // the held nose is now following the path
+    this.lifted = false;      // has left the pad
+    this.held = false;        // sitting on the pad (engines off, or too heavy to move)
   }
+
+  // Drop the current stage, fuel left in it and all, and light the next one.
+  Flight.prototype._dropStage = function () {
+    var cfg = this.cfg, sm = stageMasses(cfg.stages[this.stageIndex]);
+    this.mass -= sm.dry + Math.max(0, this.stageFuel);
+    this.events.push({ t: this.t, type: this.stageIndex + 1 < cfg.stages.length ? 'staging' : 'burnout' });
+    this.stageIndex++;
+    this.stageFuel = this.stageIndex < cfg.stages.length ? stageMasses(cfg.stages[this.stageIndex]).fuel : 0;
+  };
+  // The pilot's stage button. The last stage can't be dropped: there would be nothing left to light.
+  Flight.prototype.stage = function () {
+    if (this.status !== 'flying' || this.stageIndex + 1 >= this.cfg.stages.length) return false;
+    this._dropStage();
+    return true;
+  };
+  // No propellant left in this stage or any above it
+  Flight.prototype.outOfFuel = function () {
+    if (this.stageFuel > 1e-9) return false;
+    for (var i = this.stageIndex + 1; i < this.cfg.stages.length; i++) if (stageMasses(this.cfg.stages[i]).fuel > 0) return false;
+    return true;
+  };
+  // Autopilot -> hand: keep doing what it was doing
+  Flight.prototype.takeOver = function () {
+    if (this.manual) return;
+    this.manual = true;
+    this.hold = false;
+    this.throttle = this.apMode === 'coast' ? 0 : 1;
+  };
+  // Hand -> autopilot (needs a pitch program)
+  Flight.prototype.engage = function () {
+    if (!this.guided) return false;
+    this.manual = false;
+    this.hold = false;
+    this.apMode = 'ascent';
+    this.circAlt = undefined;
+    return true;
+  };
+  // Seconds until the next apoapsis on the current orbit (Kepler, ignoring drag); Infinity if escaping
+  Flight.prototype.timeToApo = function () {
+    var el = this._orbitElements();
+    if (el.eps >= 0) return Infinity;
+    if (el.e < 1e-9) return 0;
+    var r = Math.sqrt(this.x * this.x + this.y * this.y);
+    var sinE = (this.x * this.vx + this.y * this.vy) / (el.e * Math.sqrt(C.MU_EARTH * el.a));
+    var E = Math.atan2(sinE, (1 - r / el.a) / el.e);
+    var n = Math.sqrt(C.MU_EARTH / (el.a * el.a * el.a));
+    return (Math.PI - (E - el.e * Math.sin(E))) / n;
+  };
 
   Flight.prototype.alt = function () {
     return Math.sqrt(this.x * this.x + this.y * this.y) - C.R_EARTH;
@@ -139,12 +196,15 @@
     while (remaining > 0 && this.status === 'flying' && steps++ < MAX_STEPS) {
       var r = Math.sqrt(this.x * this.x + this.y * this.y);
       var h = r - C.R_EARTH;
+      var hand = this.manual;
       var stage = cfg.stages[this.stageIndex];
-      var haveFuel = !!stage && this.stageFuel > 0;
+      // the autopilot never sits on an empty stage (the pilot may have left it one)
+      if (!hand && stage && this.stageFuel <= 1e-9 && this.stageIndex + 1 < cfg.stages.length) { this._dropStage(); continue; }
+      var haveFuel = !!stage && this.stageFuel > 1e-9;
 
       // Guidance phases above the thick atmosphere:
       //   insertion (closed-loop burn) -> coast (to apoapsis) -> circ (burn)
-      if (this.guided && haveFuel && h > 40e3) {
+      if (!hand && this.guided && haveFuel && h > 40e3) {
         var elG = this._orbitElements();
         var vrG = (this.x * this.vx + this.y * this.vy) / r;
         if (this.apMode === 'ascent') this.apMode = 'insertion';
@@ -161,7 +221,7 @@
           }
         }
       }
-      var burning = haveFuel && this.apMode !== 'coast';
+      var burning = haveFuel && (hand ? this.throttle > 0 : this.apMode !== 'coast');
       var padHeld = false;
 
       // adaptive dt: fine while thrusting and through the orbit-decision band
@@ -179,20 +239,32 @@
       var ax = -gMag * this.x * invR;
       var ay = -gMag * this.y * invR;
 
-      // thrust along the pitch program
+      var upx = this.x * invR, upy = this.y * invR;       // local vertical
+      var eastx = upy, easty = -upx;                       // local east: at (0,R), up=(0,1) so east=(1,0)
+      // Prograde hold. Low down, a nose already tipped further over than the path stays put until the
+      // path swings round to meet it (that's how you start a gravity turn); otherwise it snaps on.
+      if (!hand || !this.hold) this.caught = false;
+      else if (this.lifted) {
+        var vu = this.vx * upx + this.vy * upy, vh0 = this.vx * eastx + this.vy * easty;
+        if (vu * vu + vh0 * vh0 > 25) {
+          var va = Math.atan2(vh0, vu), lead = this.heading - va;
+          if (!this.caught && h < 40e3 && lead * this.heading > 0 && Math.abs(lead) > 0.01 && Math.abs(lead) < 1.2) {
+            // not there yet
+          } else { this.caught = true; this.heading = va; }
+        }
+      }
+
+      // thrust along the pilot's heading, or the pitch program
       this.thrusting = false;
       if (burning) {
-        var thrust = stage.engine.thrust * stage.engineCount;
+        var thrust = stage.engine.thrust * stage.engineCount * (hand ? this.throttle : 1);
         // pitch: 0 (radial out) -> pi/2 (prograde-east) between turn altitudes
-        var pitch = 0;
-        if (cfg.turnEnd > cfg.turnStart) {
+        var pitch = hand ? this.heading : 0;
+        if (!hand && cfg.turnEnd > cfg.turnStart) {
           var f = (h - cfg.turnStart) / (cfg.turnEnd - cfg.turnStart);
           f = f < 0 ? 0 : (f > 1 ? 1 : f);
           pitch = f * f * (3 - 2 * f) * (Math.PI / 2); // smoothstep
         }
-        var upx = this.x * invR, upy = this.y * invR;       // local vertical
-        var eastx = upy, easty = -upx;                       // local east (+x at launch... see note)
-        // note: at (0,R), up=(0,1) so east=(1,0). Good.
         var tx = upx * Math.cos(pitch) + eastx * Math.sin(pitch);
         var ty = upy * Math.cos(pitch) + easty * Math.sin(pitch);
         // Above the thick atmosphere the guidance computer flies closed-loop:
@@ -200,7 +272,7 @@
         // with a radial correction that steers apoapsis toward the target and
         // damps vertical speed. This is how real upper-stage guidance behaves.
         var aT = thrust / this.mass;
-        if (this.guided && h > 40e3 && (this.apMode === 'insertion' || this.apMode === 'circ')) {
+        if (!hand && this.guided && h > 40e3 && (this.apMode === 'insertion' || this.apMode === 'circ')) {
           var vr = (this.x * this.vx + this.y * this.vy) / r;
           var edir = (this.vx * eastx + this.vy * easty) >= 0 ? 1 : -1;
           var vh = Math.abs(this.vx * eastx + this.vy * easty);
@@ -225,8 +297,9 @@
           var cosP = Math.sqrt(1 - sinP * sinP);
           tx = eastx * edir * cosP + upx * sinP; ty = easty * edir * cosP + upy * sinP;
         }
+        if (!hand) this.heading = Math.atan2(tx * eastx + ty * easty, tx * upx + ty * upy);
         // don't lift off until TWR > 1 (clamped to the pad)
-        if (h <= 0.5 && aT * (tx * upx + ty * upy) <= gMag) {
+        if (h <= 0.5 && !(hand && this.lifted) && aT * (tx * upx + ty * upy) <= gMag) {
           // engines on, going nowhere — burn fuel in place
           ax = 0; ay = 0;
           padHeld = true;
@@ -240,15 +313,18 @@
         this.mass -= burned;
         this.dvSpent += (thrust / this.mass) * dt * (this.thrusting ? 1 : 0);
         if (this.stageFuel <= 1e-9) {
-          // burnout: jettison stage
-          var sm = stageMasses(stage);
-          this.mass -= sm.dry;
-          this.events.push({ t: this.t, type: this.stageIndex + 1 < cfg.stages.length ? 'staging' : 'burnout' });
-          this.stageIndex++;
-          this.stageFuel = this.stageIndex < cfg.stages.length ?
-            stageMasses(cfg.stages[this.stageIndex]).fuel : 0;
+          // burnout: the autopilot jettisons the stage, a pilot presses the button (the last stage goes
+          // by itself either way: the payload coasts on alone)
+          if (hand && this.stageIndex + 1 < cfg.stages.length) { this.stageFuel = 0; this.events.push({ t: this.t, type: 'dry' }); }
+          else this._dropStage();
         }
+      } else if (hand && !this.lifted && h <= 0.5) {
+        // engines off on the pad: wait, unless there is nothing left to light
+        if (this.outOfFuel()) { this.status = 'landed'; break; }
+        ax = 0; ay = 0;
+        padHeld = true;
       }
+      this.held = padHeld;
 
       // drag
       var v = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
@@ -269,6 +345,7 @@
       var r2 = Math.sqrt(this.x * this.x + this.y * this.y);
       var h2 = r2 - C.R_EARTH;
       var v2 = this.speed();
+      if (h2 > 1) this.lifted = true;
       if (h2 > this.maxAlt) this.maxAlt = h2;
       if (v2 > this.maxSpeed) this.maxSpeed = v2;
 

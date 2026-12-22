@@ -36,7 +36,8 @@
       contracts: [],           // {id, kind, target, payload, funds, sci, expires, stretch}
       contractSeq: 0, nextContractAt: 20,
       autolaunch: false, crewLock: false,
-      lastYield: null,         // crew job: {funds, sci, orbit, cost, t, name} of the last free flight (pre-multiplier)
+      lastYield: null,         // crew job: {funds, sci, orbit, cost, t, name, key} of the last free flight (pre-multiplier)
+      handOrbit: false,        // has flown to orbit by hand (the flight coach goes quiet)
       ships: [],               // {uid, engine, ratio, mode, star, progressLy, cruiseC, name}
       colonies: {},            // starId -> true
       flybys: {},              // starId -> number of flybys
@@ -209,6 +210,16 @@
     if (s.lastYield && !isNum(s.lastYield.cost)) s.lastYield.cost = 0;
     if (s.lastYield && !isNum(s.lastYield.t)) s.lastYield.t = 0;
     s.crewLock = s.crewLock === true;
+    s.handOrbit = s.handOrbit === true;
+    // research that automated missions is switched off for now: give the money back
+    D.RESEARCH.forEach(function (r) {
+      if (!G.researchOff(r)) return;
+      if (s.research[r.id]) {
+        delete s.research[r.id];
+        s.funds += r.cost.funds || 0; s.sci += r.cost.sci || 0;
+      }
+      s.autoMissions = {};
+    });
     if (s.migratedFrom) claimPassedMilestones(s);
     s.migrationShown = s.migrationShown !== false;
     s.v = SAVE_VERSION;
@@ -220,6 +231,7 @@
     flight: null,      // active P.Flight
     flightMeta: null,  // {spaceDv, manual, payload, cost, objective}
     warp: 1,
+    scripted: false,   // the tests and the balance bot: every launch flies itself, standing in for a pilot
     log: [],           // {t, text, kind}
     listeners: {},
     rng: Math.random,  // the balance bot swaps in a seeded one
@@ -627,14 +639,34 @@
     return '';
   };
 
+  // The autopilot flies free flights and jobs, never missions (while D.AUTO_MISSIONS is off)
+  G.autopilotAllowed = function (objective) {
+    objective = objective === undefined ? G.state.objective : objective;
+    if (!G.state.research.guidance) return false;
+    return D.AUTO_MISSIONS || !(objective && objective.kind === 'mission');
+  };
+  // Switch the flight in progress between the autopilot and the pilot
+  G.setAutopilot = function (on) {
+    var f = G.flight, meta = G.flightMeta;
+    if (!f || f.status !== 'flying') return false;
+    if (!on) { f.takeOver(); return true; }
+    return G.autopilotAllowed(meta.objective) && f.engage();
+  };
+
   G.launch = function (manual) {
     if (G.launchBlocker()) return false;
     G.warpTouched = false;
     var st = G.state;
     var r = G.resolveDesign();
     var cost = G.launchCost(); // settled when the flight ends, out of its earnings
-    G.flight = G.makeFlight(r);
-    G.flightMeta = { spaceDv: r.spaceDv, manual: !!manual, payload: r.probe, cost: cost,
+    var canAuto = G.autopilotAllowed();
+    var hand = !G.scripted && !(canAuto && st.design.guidanceOn);
+    // a hand flight still carries the pitch program, so the autopilot can be switched on part-way
+    G.flight = G.makeFlight(hand && canAuto
+      ? Object.assign({}, r, { turnStart: st.design.turnStart, turnEnd: st.design.turnEnd }) : r);
+    G.flight.manual = hand;
+    // t0: a mission's launch window is the one you lifted off in, however long the climb takes
+    G.flightMeta = { t0: st.clock, spaceDv: r.spaceDv, manual: !!manual, payload: r.probe, cost: cost,
       objective: st.objective ? Object.assign({}, st.objective) : null,
       design: JSON.parse(JSON.stringify(st.design)) };
     G.warp = 1;   // watch the ascent; main.js speeds up the boring coast
@@ -741,11 +773,11 @@
     } else if (obj && obj.kind === 'mission' && inSpace) {
       var m = findBy(D.MISSIONS, obj.id);
       if (m) {
-        var need = G.missionNeed(m, obj.traj);
+        var need = G.missionNeed(m, obj.traj, meta.t0);
         var avail = result.budget + G.ionHelp(m, meta.spaceDv);
-        var why = G.dispatchBlocker(m, avail, meta.payload, 0, obj.traj);
+        var why = G.dispatchBlocker(m, avail, meta.payload, 0, obj.traj, meta.t0);
         if (!why) {
-          result.mission = startMission(m, obj.traj, result.budget, meta.spaceDv, true);
+          result.mission = startMission(m, obj.traj, result.budget, meta.spaceDv, true, meta.t0);
         } else {
           result.missionShort = Math.max(0, need - avail);
           result.missionWhy = why;
@@ -753,11 +785,15 @@
       }
     }
     if (gotOrbit && !result.mission && st.sats < G.satCap()) { st.sats++; result.satDeployed = true; }
+    if (gotOrbit && f.manual) st.handOrbit = true;
 
     // the ground crew re-flies your latest free flight (unless you pinned one)
-    if (meta.manual && !obj && !st.crewLock) {
+    // Flying the same rocket worse than last time doesn't teach the crew the worse flight.
+    var jobKey = JSON.stringify(meta.design.stages), old = st.lastYield;
+    var worse = old && old.key === jobKey && G.flightNet(funds / mult, meta.cost) < G.flightNet(old.funds, old.cost || 0);
+    if (meta.manual && !obj && !st.crewLock && !worse) {
       st.lastYield = { funds: funds / mult, sci: sci / mult, orbit: gotOrbit, cost: meta.cost,
-        t: f.t, name: vehicleName(meta.design), status: f.status, maxAlt: f.maxAlt };
+        t: f.t, name: vehicleName(meta.design), status: f.status, maxAlt: f.maxAlt, key: jobKey };
       result.crewJob = true;
     }
     G.lastResult = result;
@@ -811,8 +847,9 @@
     for (var i = 0; i < r.requires.length; i++) if (!G.state.research[r.requires[i]]) return false;
     return true;
   };
+  G.researchOff = function (r) { return !!r.auto && !D.AUTO_MISSIONS; };
   G.researchVisible = function (r) {
-    return G.researchPrereqsMet(r) && !G.researchGate(r);
+    return !G.researchOff(r) && G.researchPrereqsMet(r) && !G.researchGate(r);
   };
   G.researchCost = function (r) {
     return { funds: (r.cost && r.cost.funds) || 0, sci: (r.cost && r.cost.sci) || 0 };
@@ -837,7 +874,7 @@
   // (buy the data off someone who flew it), so surplus money is never useless. Phase 3 (Voyager) stays earned.
   G.licensable = function (r) {
     var st = G.state;
-    if (!r || st.research[r.id] || !r.requiresMission || r.requiresStar || !st.gotOrbit) return false;
+    if (!r || G.researchOff(r) || st.research[r.id] || !r.requiresMission || r.requiresStar || !st.gotOrbit) return false;
     if (D.LICENSE.exclude.indexOf(r.requiresMission) >= 0 || st.missionsDone[r.requiresMission]) return false;
     return G.researchPrereqsMet(r) && !(r.requiresAlt && st.bestAlt < r.requiresAlt);
   };
@@ -938,8 +975,10 @@
 
   function tickContracts() {
     var st = G.state;
+    // a job being flown doesn't expire under the pilot
+    var flying = G.flightMeta && G.flightMeta.objective && G.flightMeta.objective.id;
     for (var i = st.contracts.length - 1; i >= 0; i--) {
-      if (st.contracts[i].expires <= st.clock) {
+      if (st.contracts[i].expires <= st.clock && st.contracts[i].id !== flying) {
         var gone = st.contracts.splice(i, 1)[0];
         if (st.objective && st.objective.kind === 'contract' && st.objective.id === gone.id) {
           st.objective = null;
@@ -1022,8 +1061,8 @@
   // Hohmann transfer, double the budget roughly halves the trip. Gravity
   // assists take longer, and so do ion legs: ion = the share of the need the
   // tug covers, an all-ion trip takes 1 + D.ION.slow times as long.
-  G.missionDuration = function (m, budget, traj, ion) {
-    var need = G.missionNeed(m, traj);
+  G.missionDuration = function (m, budget, traj, ion, t) {
+    var need = G.missionNeed(m, traj, t);
     var ratio = need > 0 ? budget / need : 1;
     var timeMult = Math.max(0.5, Math.min(1, 2 / (1 + ratio)));
     var ionShare = ion === true ? 1 : Math.max(0, Math.min(1, +ion || 0));
@@ -1033,28 +1072,29 @@
 
   // '' if mission m can depart with this much dv and payload, else why not.
   // extraCost: the vehicle's hardware (0 when it already flew).
-  G.dispatchBlocker = function (m, budget, payload, extraCost, traj) {
+  // t: when it lifted off (for the launch window), now if not given
+  G.dispatchBlocker = function (m, budget, payload, extraCost, traj, t) {
     var st = G.state;
     if (!st.gotOrbit) return 'Reach orbit first.';
     if (!G.missionVisible(m)) return 'Locked.';
     if (st.missions.length >= G.missionSlots()) return 'All mission slots busy.';
     if (payload < m.payload) return 'Payload too light (' + m.payload + ' kg needed).';
-    var need = G.missionNeed(m, traj);
+    var need = G.missionNeed(m, traj, t);
     if (budget < need) return 'Short by ' + D.fmtSpeed(need - budget) + '.';
     if (st.funds < G.missionOps(m) + (extraCost || 0)) return 'Can’t afford it.';
     return '';
   };
 
-  function startMission(m, traj, budget, ionDv, manual) {
+  function startMission(m, traj, budget, ionDv, manual, t) {
     var st = G.state;
-    var need = G.missionNeed(m, traj);
+    var need = G.missionNeed(m, traj, t);
     // the tug only flies the part chemistry can't (ion legs are slow)
     var ionUse = budget < need ? Math.min(G.ionHelp(m, ionDv), need - budget) : 0;
     var ion = ionUse > 0;
     var ops = G.missionOps(m);
     st.funds -= ops;
     earn('missions', -ops, 0);
-    var am = { uid: ++st.uid, id: m.id, t0: st.clock, dur: G.missionDuration(m, budget + ionUse, traj, need > 0 ? ionUse / need : 0),
+    var am = { uid: ++st.uid, id: m.id, t0: st.clock, dur: G.missionDuration(m, budget + ionUse, traj, need > 0 ? ionUse / need : 0, t),
       traj: traj === 'assist' && G.canAssist(m) ? 'assist' : 'direct', mult: 1, ion: ion, manual: !!manual };
     st.missions.push(am);
     G.addLog('Mission underway: ' + m.name + (am.traj === 'assist' ? ' (gravity assist)' : '') +
@@ -1090,7 +1130,7 @@
   // Re-fly a proven vehicle for mission id (no flight to watch).
   G.dispatch = function (id, traj, manual) {
     var m = findBy(D.MISSIONS, id), st = G.state;
-    if (!m) return null;
+    if (!m || !D.AUTO_MISSIONS) return null;
     traj = traj === 'assist' && G.canAssist(m) ? 'assist' : 'direct';
     var plan = G.dispatchPlan(m, traj);
     if (!plan.vehicle || plan.why) return null;
@@ -1144,7 +1184,7 @@
     // auto-dispatch: only inside launch windows, only when it can pay, and
     // (once you have two or more slots) never into the last free one — that
     // one is kept for whatever you fly yourself
-    if (st.research.dispatch) {
+    if (D.AUTO_MISSIONS && st.research.dispatch) {
       var reserve = G.missionSlots() >= 2 ? 1 : 0;
       Object.keys(st.autoMissions).forEach(function (id) {
         var m = findBy(D.MISSIONS, id);

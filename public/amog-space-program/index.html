@@ -65,8 +65,9 @@
       <div id="stages"></div>
       <button id="add-stage" class="ghost hidden">+ add stage</button>
       <div id="guidance" class="hidden">
-        <h3>Guidance program</h3>
-        <label class="toggle"><input type="checkbox" id="guidance-on"> fly the gravity turn</label>
+        <h3>Autopilot</h3>
+        <label class="toggle"><input type="checkbox" id="guidance-on"> fly the ascent for me</label>
+        <p class="hint hidden" id="guidance-why">Missions you fly yourself, for now.</p>
         <label>Pitch-over start <span id="ts-val"></span>
           <input type="range" id="turn-start" min="200" max="5000" step="100"></label>
         <label>Fully sideways by <span id="te-val"></span>
@@ -74,7 +75,7 @@
         <button id="tune-pitch" class="ghost tiny" title="Fly this rocket headless with many pitch programs and keep the one that leaves the most Δv in orbit">auto-tune for this rocket</button>
         <details class="tips"><summary>tips</summary>
           <p>Orbit is mostly <em>sideways</em> speed. Turn too early and drag eats you; too late and gravity does.</p>
-          <p>With the gravity turn off, the rocket flies straight up, which goes higher until the rocket is orbit-class.</p>
+          <p>Untick the box to fly it yourself. You can switch during a flight (T).</p>
         </details>
       </div>
       <div id="design-stats"></div>
@@ -136,7 +137,8 @@
         <button id="save-reset" class="ghost danger">Reset everything</button>
       </div>
       <p class="hint" id="stats-line"></p>
-      <p class="hint">Keys: Space = launch · E = abort · , and . = sim speed · shift-click ± = ±5</p>
+      <p class="hint">Keys: Space = launch · E = end flight · , and . = sim speed · shift-click ± = ±5<br>
+        In flight: ← → turn · ↑ ↓ throttle · Z full · X cut · space stage · P prograde · H flat · C coast · M map · T autopilot</p>
     </section>
   </aside>
 
@@ -147,8 +149,10 @@
         <div class="hudrow">
           <span>ALT <b id="hud-alt">0</b></span>
           <span>SPD <b id="hud-spd">0</b></span>
+          <span>VERT <b id="hud-vert">0</b></span>
+          <span>TILT <b id="hud-tilt">0°</b></span>
+          <span>STAGE <b id="hud-stage">1/1</b></span>
           <span>Δv left <b id="hud-dv">0</b></span>
-          <span>MASS <b id="hud-mass">0</b></span>
           <span>TWR <b id="hud-twr">0</b></span>
           <span>DRAG <b id="hud-drag">0</b></span>
         </div>
@@ -157,14 +161,38 @@
           <span id="hud-mode"></span>
           <span id="hud-obj"></span>
         </div>
+        <div id="hud-coach"></div>
       </div>
-      <div id="warpbar" class="hidden">
-        <span class="wlabel">sim speed</span>
-        <span id="warp-buttons"></span>
-        <span id="warp-more" class="hint hidden">+R&amp;D</span>
-        <button id="end-flight" class="danger" title="Score only what you've flown so far (E)">abort ✕</button>
+      <div id="flightdock">
+        <div id="flightpad" class="hidden">
+          <div class="padgroup">
+            <button data-ctl="left" class="big" title="Turn west (← or A)" aria-label="turn west">◀</button>
+            <button data-ctl="right" class="big" title="Turn east (→ or D)" aria-label="turn east">▶</button>
+            <button data-ctl="prograde" title="Keep the nose along your path (low down, it first waits for the path to reach the nose)">prograde <kbd>P</kbd></button>
+            <button data-ctl="flat" title="Point east, along the horizon">flat <kbd>H</kbd></button>
+          </div>
+          <div class="padgroup">
+            <button data-ctl="down" class="big" title="Less throttle (↓ or S)" aria-label="less throttle">−</button>
+            <span id="thr-read" title="Throttle">100%</span>
+            <button data-ctl="up" class="big" title="More throttle (↑ or W)" aria-label="more throttle">+</button>
+            <button data-ctl="full">full <kbd>Z</kbd></button>
+            <button data-ctl="cut">cut <kbd>X</kbd></button>
+            <button data-ctl="stage" id="stage-btn" title="Drop this stage and light the next">STAGE <kbd>space</kbd></button>
+          </div>
+          <div class="padgroup">
+            <button data-ctl="coast" title="Cut the engine and speed up time until just before apoapsis">coast <kbd>C</kbd></button>
+            <button data-ctl="map">map <kbd>M</kbd></button>
+            <button data-ctl="auto">autopilot <kbd>T</kbd></button>
+          </div>
+        </div>
+        <div id="warpbar" class="hidden">
+          <span class="wlabel">sim speed</span>
+          <span id="warp-buttons"></span>
+          <span id="warp-more" class="hint hidden">+R&amp;D</span>
+          <button id="end-flight" class="danger" title="Score only what you've flown so far (E)">end flight ✕</button>
+        </div>
       </div>
-      <div id="idle-hint">Assemble a rocket and hit LAUNCH.<br><span class="small">Like Learn to Fly, but with the actual rocket equation.<br>Space = launch · E = abort</span></div>
+      <div id="idle-hint">Assemble a rocket and hit LAUNCH.<br><span class="small">Then fly it: ← → turn, ↑ ↓ throttle, space drops a stage.<br>Space = launch · E = end flight</span></div>
     </div>
     <div id="toasts"></div>
   </section>
@@ -183,6 +211,7 @@
 <script src="js/data.js"></script>
 <script src="js/game.js"></script>
 <script src="js/render.js"></script>
+<script src="js/fly.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

@@ -35,6 +35,8 @@ function fresh() {
   G.flight = null; G.flightMeta = null; G.log = []; G.ledger = {}; G._autoT = 0;
   G.missionHold = false; G.listeners = {}; G.warp = 1;
   G.rng = seeded(7);
+  // the autopilot stands in for the pilot, and the (switched off) mission automation stays covered
+  G.scripted = true; D.AUTO_MISSIONS = true;
   return G.state;
 }
 function researchAll(pred) {
@@ -593,6 +595,189 @@ test('offline progress advances missions and the crew on the game clock', () => 
   assert.equal(st.missions.length, 0);
   assert.equal(st.missionsDone.weather, 1);
   assert.ok(st.funds > f0 + 600 / G.autoInterval() * 1000 * 0.9);
+});
+
+// ---- Flying by hand (#41) -------------------------------------------------------
+
+const DEG = Math.PI / 180;
+const flagship = () => [stage('raptor', 1, 28, 0.055), stage('merlin', 1, 14, 0.055, true), stage('kestrel', 1, 5, 0.055, true)];
+function handFlight(stages, cdA = D.BASE_CDA) {
+  return new P.Flight({ stages, payload: D.PAYLOAD_MASS, cdA, turnStart: 0, turnEnd: 0, manual: true });
+}
+// A pilot using nothing but the buttons: kick over at 800 m and press prograde, cut at a 180 km apoapsis,
+// coast, burn flat (lifting the nose while sinking)
+function pilot(f, kick) {
+  let phase = 'up';
+  while (f.status === 'flying' && f.t < 3000) {
+    if (f.stageFuel <= 0) f.stage();
+    f._orbitElements();
+    const vert = (f.x * f.vx + f.y * f.vy) / Math.hypot(f.x, f.y);
+    if (phase === 'up' && f.alt() > 800) { f.heading = kick * DEG; f.hold = true; phase = 'turn'; }
+    else if (phase === 'turn' && f.apoapsis > 180e3) { f.throttle = 0; f.hold = false; phase = 'coast'; }
+    else if (phase === 'coast' && f.alt() > 100e3 && (f.timeToApo() < 80 || vert < 0)) { f.throttle = 1; phase = 'burn'; }
+    if (phase === 'burn') f.heading = (vert < -30 ? 70 : vert < 0 ? 82 : 90) * DEG;
+    f.advance(1);
+  }
+  return f;
+}
+
+test('hand flying: the buttons alone reach orbit, and a good pilot can beat the autopilot', () => {
+  const cdA = D.BASE_CDA * 0.4;
+  const auto = fly(flagship(), { cdA, turnStart: 1000, turnEnd: 30000 });
+  const rough = pilot(handFlight(flagship(), cdA), 25);
+  const good = pilot(handFlight(flagship(), cdA), 45);
+  assert.equal(rough.status, 'orbit'); assert.equal(good.status, 'orbit');
+  assert.ok(rough.remainingDv() < auto.remainingDv(), 'a rough ascent costs Δv');
+  assert.ok(good.remainingDv() > auto.remainingDv(), 'a good one beats the autopilot');
+});
+
+test('hand flying: waits on the pad, stages only when told, never drops the last stage', () => {
+  const f = handFlight([stage('fizz', 1, 1), stage('fizz', 1, 1)]);
+  f.throttle = 0; f.advance(30);
+  assert.equal(f.status, 'flying'); assert.ok(f.held); assert.equal(f.alt(), 0);
+  f.throttle = 1;
+  while (f.stageFuel > 0) f.advance(1);
+  const m = f.mass;
+  f.advance(1);
+  assert.equal(f.stageIndex, 0, 'an empty stage stays on until staged');
+  assert.equal(f.mass, m);
+  assert.equal(f.outOfFuel(), false);
+  assert.ok(f.stage());
+  assert.ok(f.mass < m);
+  assert.equal(f.stage(), false, 'nothing to light after the last one');
+  while (f.status === 'flying' && f.t < 600) f.advance(10);
+  assert.equal(f.status, 'crashed');
+  // throttle scales the burn
+  const half = handFlight([stage('kestrel', 1, 8)]), full = handFlight([stage('kestrel', 1, 8)]);
+  half.throttle = 0.5; half.advance(5); full.advance(5);
+  const used = (x) => P.stageMasses(x.cfg.stages[0]).fuel - x.stageFuel;
+  assert.ok(Math.abs(used(half) / used(full) - 0.5) < 1e-6);
+});
+
+test('hand flying: straight up at full throttle is the flight the game always had', () => {
+  const a = fly([stage('kestrel', 1, 8)]), h = handFlight([stage('kestrel', 1, 8)]);
+  while (h.status === 'flying' && h.t < 7200) h.advance(120);
+  assert.ok(Math.abs(a.maxAlt - h.maxAlt) < 1, `${a.maxAlt} vs ${h.maxAlt}`);
+});
+
+test('prograde waits for the path when you tip over, and snaps on otherwise', () => {
+  const f = handFlight(flagship(), D.BASE_CDA * 0.4);
+  const path = () => Math.atan2(f.vx * f.y - f.vy * f.x, f.vx * f.x + f.vy * f.y);
+  while (f.alt() < 800) f.advance(1);
+  f.heading = 30 * DEG; f.hold = true;
+  f.advance(1);
+  assert.equal(f.heading, 30 * DEG, 'held while the path is still steeper');
+  assert.ok(path() > 0 && path() < 30 * DEG);
+  while (!f.caught) f.advance(1);
+  f.advance(5);
+  assert.ok(Math.abs(f.heading - path()) < 0.5 * DEG, 'now following');
+  // nose pulled back up: pressing prograde goes straight to the path
+  f.hold = false; f.advance(0.1); f.heading = 0; f.hold = true; f.advance(0.1);
+  assert.ok(Math.abs(f.heading - path()) < 0.5 * DEG);
+});
+
+test('time to apoapsis is right, so coasting stops in the right place', () => {
+  const f = handFlight(flagship(), D.BASE_CDA * 0.4);
+  pilotUntilCoast(f);
+  const t = f.timeToApo();
+  assert.ok(t > 60 && t < 1500, `${t}`);
+  f.advance(t);
+  const vert = (f.x * f.vx + f.y * f.vy) / Math.hypot(f.x, f.y);
+  assert.ok(Math.abs(vert) < 5, `vertical speed at apoapsis ${vert}`);
+});
+function pilotUntilCoast(f) {
+  f.heading = 0;
+  while (f.alt() < 800) f.advance(1);
+  f.heading = 30 * DEG; f.hold = true;
+  while (f.apoapsis < 180e3) { if (f.stageFuel <= 0) f.stage(); f.advance(1); f._orbitElements(); }
+  f.throttle = 0;
+  while (f.alt() < 145e3) f.advance(1);
+}
+
+test('the autopilot and the pilot can swap mid-flight', () => {
+  const st = fresh();
+  researchAll(phase1);
+  G.scripted = false; D.AUTO_MISSIONS = false;
+  st.structure.tanks = 28; st.structure.engines = 8;
+  st.design = { stages: [{ engine: 'raptor', count: 3, tanks: 30 }, { engine: 'raptor', count: 1, tanks: 30 },
+    { engine: 'kestrel', count: 1, tanks: 8 }], guidanceOn: false, turnStart: 1000, turnEnd: 30000 };
+  assert.ok(G.launch(true));
+  const f = G.flight;
+  assert.equal(f.manual, true);
+  f.advance(20);
+  assert.ok(G.setAutopilot(true));
+  f.advance(40);
+  assert.equal(f.manual, false);
+  assert.ok(f.heading > 0, 'the nose has started over');
+  G.setAutopilot(false);
+  assert.equal(f.manual, true);
+  G.setAutopilot(true);
+  while (f.status === 'flying') f.advance(120);
+  assert.equal(f.status, 'orbit');
+});
+
+test('missions are flown by hand: no autopilot on them, no dispatch, Mission Control refunded', () => {
+  const st = orbitalState();
+  G.scripted = false; D.AUTO_MISSIONS = false;
+  st.design = { stages: [{ engine: 'raptor', count: 1, tanks: 20 }], guidanceOn: true, turnStart: 1000, turnEnd: 30000 };
+  assert.ok(G.launch(true));
+  assert.equal(G.flight.manual, false, 'free flights may use the autopilot');
+  G.flight.status = 'aborted'; G.endFlight();
+  assert.ok(G.setObjective({ kind: 'mission', id: 'weather' }));
+  assert.ok(G.launch(true));
+  assert.equal(G.flight.manual, true);
+  assert.equal(G.setAutopilot(true), false);
+  G.flight.status = 'aborted'; G.endFlight();
+
+  st.vehicles.push({ key: 'v', name: 'V', payload: 500, budget: 9000, ionDv: 0, stages: [{ engine: 'merlin', count: 1, tanks: 10 }] });
+  assert.equal(G.dispatch('weather'), null);
+  delete st.research.dispatch;
+  st.missionsDone.weather = 1;
+  assert.equal(G.canResearch('dispatch'), false);
+  assert.equal(G.licensable(G.researchById('dispatch')), false);
+  const r = G.researchById('dispatch');
+  const s = G.sanitizeState({ v: 2, funds: 10, sci: 1, research: { dispatch: true }, autoMissions: { weather: 'direct' } });
+  assert.equal(s.funds, 10 + r.cost.funds); assert.equal(s.sci, 1 + r.cost.sci);
+  assert.equal(s.research.dispatch, undefined);
+  assert.deepEqual(s.autoMissions, {});
+  assert.equal(G.sanitizeState(s).funds, 10 + r.cost.funds, 'refunded once');
+});
+
+test('a mission keeps the launch window it lifted off in, and a job being flown does not expire', () => {
+  const st = orbitalState();
+  G.scripted = false; D.AUTO_MISSIONS = false;
+  st.missionsDone = { weather: 1, meo: 1, moonFlyby: 1, moonOrbit: 1 };
+  const m = G.missionById('marsFlyby');
+  st.clock = 0;
+  while (!G.missionWindow(m).open) st.clock += 1;
+  assert.ok(G.setObjective({ kind: 'mission', id: 'marsFlyby' }));
+  st.structure.tanks = 28;
+  st.design.stages = [{ engine: 'raptor', count: 1, tanks: 20 }];
+  assert.ok(G.launch(true));
+  // a long climb: the window shuts on the way up
+  st.clock += m.window * D.WINDOW.open + 1;
+  assert.equal(G.missionWindow(m).open, false);
+  G.flight.status = 'orbit';
+  G.flight.remainingDv = () => m.dv + 10;
+  assert.ok(G.endFlight().mission, 'departs on the lift-off window');
+
+  st.missions = [];
+  st.contracts = [{ id: 'c99', kind: 'alt', target: 1, payload: 25, funds: 10, sci: 0, expires: st.clock + 5 }];
+  assert.ok(G.setObjective({ kind: 'contract', id: 'c99' }));
+  assert.ok(G.launch(true));
+  G.tick(60);
+  assert.equal(st.contracts.filter((c) => c.id === 'c99').length, 1);
+});
+
+test('flying the same rocket worse does not downgrade the crew’s job', () => {
+  const st = fresh();
+  st.research.engKestrel = true;
+  G.setStageEngine(0, 'kestrel');
+  const go = (seconds) => { assert.ok(G.launch(true)); G.flight.advance(seconds); if (G.flight.status === 'flying') G.flight.status = 'aborted'; return G.endFlight(); };
+  go(600);
+  const best = st.lastYield.funds;
+  go(2);
+  assert.equal(st.lastYield.funds, best);
 });
 
 // ---- Pacing guard (the headless bot plays the real game) ----------------------

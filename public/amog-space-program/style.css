@@ -219,8 +219,31 @@ details.tips p + p { margin-top: 4px; }
 .hudrow { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
 .hudrow b { color: var(--text); margin-left: 4px; }
 .hudrow.small { font-size: 11px; margin-top: 3px; }
+#flightdock {
+  position: absolute; bottom: 10px; left: 8px; right: 8px; z-index: 3;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+}
+#flightdock > * { pointer-events: auto; }
+#flightpad { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.padgroup {
+  display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center;
+  background: rgba(8, 12, 24, 0.72); border: 1px solid var(--edge); border-radius: 10px; padding: 5px 7px;
+}
+#flightpad button {
+  padding: 5px 9px; font-size: 12px; background: var(--panel2); color: var(--text);
+  border: 1px solid var(--edge); min-height: 30px;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#flightpad button.big { font-size: 17px; min-width: 38px; padding: 2px 9px; }
+#flightpad button.active { background: var(--accent); color: #241505; border-color: var(--accent); }
+#flightpad #stage-btn { background: #24406e; }
+#flightpad #stage-btn.urgent { background: var(--accent); color: #241505; animation: urgent 0.8s steps(2) infinite; }
+@keyframes urgent { 50% { filter: brightness(1.45); } }
+#flightpad kbd { font: 10px ui-monospace, monospace; opacity: 0.55; margin-left: 3px; }
+#thr-read { min-width: 42px; text-align: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#hud-coach { color: var(--good); font-size: 13px; margin-top: 4px; }
+#hud-coach:empty { display: none; }
 #warpbar {
-  position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
   display: flex; gap: 6px; align-items: center;
   background: rgba(8, 12, 24, 0.72); border: 1px solid var(--edge);
   border-radius: 10px; padding: 6px 10px; font-size: 12px; color: var(--dim);
@@ -342,8 +365,19 @@ ul.changes li { margin-bottom: 4px; }
   .btnrow button.tiny { min-height: 36px; }
   /* mirrored in the panel strip on small screens */
   #currencies .cur { display: none; }
-  #warpbar { flex-wrap: wrap; justify-content: center; max-width: 96%; padding: 4px 6px; gap: 4px; bottom: 6px; }
+  #warpbar { flex-wrap: wrap; justify-content: center; max-width: 100%; padding: 4px 6px; gap: 4px; }
   #warpbar .wlabel, #warp-more { display: none; }
   #warpbar button[data-warp] { padding: 6px 7px; font-size: 12px; min-height: 0; min-width: 0; }
   #warpbar #end-flight { padding: 6px 10px; min-height: 0; }
+  /* in flight a phone is all cockpit: the builder comes back when the flight ends */
+  body.flying { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  body.flying #topbar, body.flying #left, body.flying footer { display: none; }
+  body.flying #viewwrap { min-height: 0; }
+  #flightdock { bottom: 6px; left: 4px; right: 4px; gap: 4px; }
+  #flightpad { gap: 4px; }
+  #flightpad kbd { display: none; }
+  #flightpad button { min-height: 40px; font-size: 13px; }
+  #flightpad button.big { min-width: 46px; font-size: 20px; }
+  #hud { top: 6px; left: 6px; right: 6px; padding: 6px 8px; }
+  #hud .hudrow { gap: 4px 10px; font-size: 12px; }
 }

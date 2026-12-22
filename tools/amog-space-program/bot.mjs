@@ -230,6 +230,7 @@ export function capabilityTable(opts = {}) {
   const payloads = opts.payloads || [...new Set(D.MISSIONS.map((m) => m.payload))].sort((a, b) => a - b);
   const say = opts.log || (() => {});
   simCache.clear(); bestMemo.clear(); resultMemo.clear();
+  G.scripted = true;
   G.state = G.freshState();
   const s = G.state;
   P1_RESEARCH.forEach((id) => { s.research[id] = true; });
@@ -282,6 +283,7 @@ export function runBot(opts = {}) {
   const grind = opts.grind || 'smart'; // 'smart': grind by hand only until the ground crew exists
   const say = opts.log || (() => {});
   simCache.clear(); bestMemo.clear(); resultMemo.clear();
+  G.scripted = true;   // the autopilot stands in for the pilot
   G.state = opts.state ? G.sanitizeState(clone(opts.state)) : G.freshState();
   G.rng = seeded(opts.seed || 1);
   G.log = []; G.flight = null; G.flightMeta = null; G._autoT = 0; G.missionHold = false;
@@ -314,7 +316,7 @@ export function runBot(opts = {}) {
     while (left > 1e-9) { const dt = Math.min(1, left); G.tick(dt); left -= dt; }
   }
 
-  function fly(design, objective) {
+  function fly(design, objective, warp) {
     const s = st();
     s.design = clone(design);
     G.clampDesign();
@@ -323,9 +325,26 @@ export function runBot(opts = {}) {
     const f = G.flight;
     while (f.status === 'flying' && f.t < 7200) f.advance(120);
     if (f.status === 'flying') f.status = 'aborted';
-    advance(overhead + f.t / G.maxWarp());
+    advance(overhead + f.t / (warp || G.maxWarp()));
     flights++;
     return G.endFlight();
+  }
+
+  // A pilot can't skim through their own flight at full sim speed
+  const HAND_WARP = 4;
+  const handFly = (design, objective) => fly(design, objective, Math.min(HAND_WARP, G.maxWarp()));
+
+  // Send a proven vehicle on mission m: dispatch it, or (while missions aren't automated) fly it again
+  function send(m, traj, plan) {
+    if (D.AUTO_MISSIONS) {
+      if (!G.dispatch(m.id, traj, true)) return false;
+      dispatches++;
+      return true;
+    }
+    const v = plan.vehicle;
+    const r = handFly({ stages: v.stages, guidanceOn: v.guidanceOn, turnStart: v.turnStart, turnEnd: v.turnEnd },
+      { kind: 'mission', id: m.id, traj });
+    return !!(r && r.mission);
   }
 
   function buyStuff() {
@@ -437,7 +456,7 @@ export function runBot(opts = {}) {
       const plan = G.dispatchPlan(m, traj);
       if (plan.vehicle && !plan.why) {
         if (win.open || G.capableVehicles(m, traj).length) {
-          const am = G.dispatch(m.id, traj, true); if (am) { dispatches++; return true; }
+          if (send(m, traj, plan)) return true;
         }
       }
       // design one
@@ -448,7 +467,7 @@ export function runBot(opts = {}) {
       const needNow = G.missionNeed(m, traj);
       const needWin = Math.round(needNow / (win.open ? 1 : D.WINDOW.offPenalty));
       if (avail >= needNow && G.designCost(best.design) + G.missionOps(m) <= s.funds) {
-        const r = fly(best.design, { kind: 'mission', id: m.id, traj });
+        const r = (D.AUTO_MISSIONS ? fly : handFly)(best.design, { kind: 'mission', id: m.id, traj });
         if (r && r.mission) return true;
         acted = true;
       } else if (avail >= needWin && !win.open) {
@@ -466,9 +485,9 @@ export function runBot(opts = {}) {
         if (!plan.vehicle || plan.why) continue;
         const rw = G.missionReward(m, s.missionsDone[m.id]);
         const net = (rw.funds * G.globalMult() - plan.cost) / G.missionDuration(m, plan.vehicle.budget, traj, false);
-        if (net > bestNet) { bestNet = net; bestM = [m, traj]; }
+        if (net > bestNet) { bestNet = net; bestM = [m, traj, plan]; }
       }
-      if (bestM) { G.dispatch(bestM[0].id, bestM[1], true); dispatches++; return true; }
+      if (bestM && send(...bestM)) return true;
     }
     return acted;
   }

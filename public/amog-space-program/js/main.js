@@ -5,14 +5,21 @@
  */
 (function () {
   'use strict';
-  var G = window.ASP.game, R = window.ASP.render, UI = window.ASP.ui;
+  var G = window.ASP.game, R = window.ASP.render, UI = window.ASP.ui, F = window.ASP.fly;
 
   function boot() {
     G.load();
     R.init(document.getElementById('view'));
     UI.init();
+    F.init();
     G.addLog('Welcome to Amog Space Program. Rockets go up. Eventually, sideways.', 'info');
     if (G.offlineSummary) UI.toast(G.offlineSummary, 'good');
+    if (G.state.totalLaunches > 0) UI.announce('fly-1',
+      '<h2>🕹 YOU FLY IT NOW</h2>' +
+      '<p>Turn, throttle and stage your rockets yourself: <b>← →</b> turn, <b>↑ ↓</b> throttle, <b>space</b> drops a stage. Phones get buttons.</p>' +
+      '<p>Missions are flown by hand for now, so Dispatch is gone (Mission Control, if you bought it, is refunded). ' +
+      'The autopilot still flies free flights and jobs when its box is ticked, and the ground crew still works.</p>' +
+      '<button id="modal-close">Give me the stick</button>');
     if (G.state.won && !G.state.wonShown) UI.showWin(); // won while away
     UI.announce('aqua-1',
       '<h2>💧 A DIVINE MESSAGE</h2>' +
@@ -29,12 +36,13 @@
       if (dt <= 0) return;
 
       var f = G.flight;
-      if (f && f.status === 'flying') {
+      // a hand flight waits for its pilot: no flying on while the tab is hidden
+      if (f && f.status === 'flying' && !(f.manual && document.hidden)) {
         // nothing left to burn -> nothing left to decide: bump the warp ONCE
         // at burnout (and again for high vacuum coasts). It's a suggestion,
         // not a floor — and the moment the player touches a warp button this
         // flight, the autopilot keeps its hands off the throttle entirely.
-        var spent = f.stageIndex >= f.cfg.stages.length;
+        var spent = f.outOfFuel();
         if (spent && !G.warpTouched) {
           if (!f._warpBump1) { f._warpBump1 = true; if (G.warp < 16) G.setWarp(16); }
           if (!f._warpBump2 && f.alt() > 150e3) {
@@ -43,7 +51,7 @@
             if (G.warp < w) G.setWarp(w);
           }
         }
-        f.advance(dt * G.warp);
+        f.advance(F.step(f.manual ? Math.min(dt, 1) : dt));
         if (f.status !== 'flying') G.endFlight();
       }
       G.tick(dt);

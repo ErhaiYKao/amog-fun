@@ -146,7 +146,7 @@
     { id: 'stage3',   name: 'Triple staging',    cost: { funds: 80000, sci: 450 }, requires: ['stage2'], requiresAlt: 50e3,
       desc: 'A third stage slot. Now you’re thinking with logarithms.' },
     { id: 'guidance', name: 'Guidance computer', cost: { funds: 150000, sci: 700 }, requiresAlt: 100e3,
-      desc: 'Gravity turn + closed-loop orbital insertion. Orbit is 90% sideways — unlocks the pitch-over sliders.' },
+      desc: 'An autopilot for the ride to orbit on free flights and jobs: gravity turn and orbital insertion, with pitch-over sliders and a prediction. Missions you fly yourself.' },
     { id: 'warp2',    name: 'Flight computer II', cost: { funds: 80000, sci: 400 }, requires: ['warp1'], requiresAlt: 100e3,
       desc: 'Sim speed 128× and 256×.' },
     { id: 'engRaptor', name: 'Raptor-class',     cost: { funds: 250000, sci: 900 }, requires: ['engMerlin'], requiresAlt: 100e3,
@@ -166,7 +166,7 @@
       desc: 'Stage 1 lands on a barge: 75% of its hardware cost comes back every launch. Big cheap first stages are now a strategy.' },
     { id: 'station',  name: 'Space station',     cost: { funds: 600000, sci: 2000 }, requiresOrbit: true,
       desc: 'A lab in orbit: +3 science/s.' },
-    { id: 'dispatch', name: 'Mission Control',   cost: { funds: 500000, sci: 1500 }, requiresMission: 'weather',
+    { id: 'dispatch', name: 'Mission Control',   cost: { funds: 500000, sci: 1500 }, requiresMission: 'weather', auto: true,
       desc: 'Auto-dispatch: tick “auto” on a mission and it re-launches with your cheapest proven vehicle whenever a slot is free and its window is open. With 2+ slots it always leaves one free for you.' },
     { id: 'engHydra', name: 'Hydrolox upper stage', cost: { funds: 800000, sci: 3000 }, requiresMission: 'meo',
       desc: 'Hydra: ve 4.3 km/s vacuum engine (stages 2+ only). Hydrogen tanks weigh 1.6× more.' },
@@ -262,6 +262,10 @@
   // of paper's thrust wastes about half of it, real low-thrust escapes do too),
   // and each ion leg stretches the trip by up to `slow` (all-ion = slowest).
   var ION = { spiral: 0.5, slow: 0.5 };
+  // Missions flown without you (Dispatch, auto-dispatch, the autopilot on a mission flight). airetho asked
+  // for none of that for now (#41), so it is switched off; Mission Control research (auto: true) is hidden
+  // and refunded. Turn back on here.
+  var AUTO_MISSIONS = false;
   // Repeat missions: the public stops caring, slowly. Funds decay to a floor
   // (a repeat is a real, rate-limited job); science decays to ~nothing.
   var REPEAT = { funds: 0.3, fundsDecay: 0.8, fundsFloor: 0.08, sci: 0.25, sciDecay: 0.5 };
@@ -392,7 +396,7 @@
     ALT_MILESTONES: ALT_MILESTONES, SPEED_MILESTONES: SPEED_MILESTONES,
     ORBIT_MILESTONE: ORBIT_MILESTONE, ESCAPE_MILESTONE: ESCAPE_MILESTONE,
     RESEARCH: RESEARCH, MISSIONS: MISSIONS, WINDOW: WINDOW, ION: ION, REPEAT: REPEAT, FAME_PER_MISSION: FAME_PER_MISSION,
-    CONTRACTS: CONTRACTS, LICENSE: LICENSE, STARS: STARS, FLYBY: FLYBY, COLONY: COLONY,
+    AUTO_MISSIONS: AUTO_MISSIONS, CONTRACTS: CONTRACTS, LICENSE: LICENSE, STARS: STARS, FLYBY: FLYBY, COLONY: COLONY,
     effectiveAlt: effectiveAlt,
     launchPayout: launchPayout, launchScience: launchScience, structureCost: structureCost,
     outsourceCost: outsourceCost, outsourceSci: outsourceSci,

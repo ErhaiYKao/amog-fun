@@ -1,7 +1,7 @@
 /* Amog Space Program — DOM UI. */
 (function (root) {
   'use strict';
-  var P = root.ASP.physics, D = root.ASP.data, G = root.ASP.game;
+  var P = root.ASP.physics, D = root.ASP.data, G = root.ASP.game, F;
   var $ = function (id) { return document.getElementById(id); };
 
   var currentTab = 'rocket';
@@ -98,7 +98,7 @@
         'Expires in ' + clock(c.expires - st.clock) + '.</div>';
     } else if (info.mission) {
       var m = info.mission, w = G.missionWindow(m);
-      html += '<div class="hint">Reach orbit with <b>' + m.payload + ' kg</b> and <b>≥ ' +
+      html += '<div class="hint">Fly it to orbit with <b>' + m.payload + ' kg</b> and <b>≥ ' +
         D.fmtSpeed(G.missionNeed(m, info.traj)) + '</b> of Δv left. ' + windowText(m, w) +
         (st.missions.length >= G.missionSlots() ? ' <span class="bad">All mission slots busy.</span>' : '') + '</div>' +
         tips('obj', '<p>Make orbit with that much Δv to spare and the probe departs on its own.' + ionText(m) + '</p>' +
@@ -136,7 +136,7 @@
     w = w || G.missionWindow(m);
     if (w.always) return '';
     return w.open
-      ? '<span class="win open">window open · closes in ' + clock(w.left) + '</span>'
+      ? '<span class="win open">window open · lift off within ' + clock(w.left) + '</span>'
       : '<span class="win shut">window opens in ' + clock(w.left) + ' (now ×' + D.WINDOW.offPenalty + ' Δv)</span>';
   }
 
@@ -255,9 +255,10 @@
   function predictionHtml() {
     var st = G.state;
     if (!st.research.guidance) return '';
-    var p = G.predict();
+    // what the autopilot would do with this rocket, whether or not it is the one flying
+    var p = G.predict(Object.assign({}, st.design, { guidanceOn: true }));
     if (!p) return '';
-    var html = 'Predicted: ';
+    var html = G.autopilotAllowed() && st.design.guidanceOn ? 'Predicted: ' : 'The autopilot would get: ';
     if (p.status === 'orbit' || p.status === 'escape') {
       html += (p.status === 'orbit' ? '<b class="good">orbit</b>' : '<b class="good">escapes Earth</b>') +
         ', <b>' + D.fmtSpeed(p.budget) + '</b> left' + (p.ionDv ? ' + ' + D.fmtSpeed(p.ionDv) + ' ion' : '') + '.';
@@ -269,7 +270,7 @@
       }
     } else {
       html += '<b class="bad">no orbit</b>, tops out at ' + D.fmtDist(p.maxAlt) + ', ' + D.fmtSpeed(p.maxSpeed) + '.' +
-        (st.design.guidanceOn ? ' Try auto-tune or more Δv low down.' : ' Turn on the gravity turn.');
+        ' Try auto-tune or more Δv low down.';
     }
     return html;
   }
@@ -384,7 +385,7 @@
       return (G.researchGate(a) ? 1 : 0) - (G.researchGate(b) ? 1 : 0);
     });
     list.forEach(function (r) {
-      if (st.research[r.id]) return;
+      if (st.research[r.id] || G.researchOff(r)) return;
       if (r.requiresOrbit && !st.gotOrbit && st.bestAlt < 100e3) return;
       // hide entries whose research prerequisites are unmet (keeps the tree
       // tidy); altitude/orbit/mission gates show as visible locks with goals
@@ -408,7 +409,7 @@
           var hint = { stage2: ' Use “+ add stage” in the Rocket tab.',
                        stage3: ' Use “+ add stage” in the Rocket tab.',
                        stage4: ' Use “+ add stage” in the Rocket tab.',
-                       guidance: ' Toggle + sliders are in the Rocket tab.',
+                       guidance: ' Tick “autopilot” in the Rocket tab.',
                        crew1: ' The crew re-flies your latest free flight — see under LAUNCH.',
                        dispatch: ' Tick “auto” on a mission in the Missions tab.',
                        warp1: ' Faster sim speeds are on the warp bar during flights.' }[r.id] ||
@@ -467,8 +468,8 @@
     $('budget-box').innerHTML =
       '<div class="budget">Mission slots: <b>' + st.missions.length + ' / ' + slots + '</b> in flight' +
       ' · public interest <b class="good">×' + G.fameMult().toFixed(2) + '</b></div>' +
-      tips('missions', '<p>Two ways to send a probe: <b>Plan flight</b> makes the mission your flight objective, then fly a rocket ' +
-        'to orbit with enough Δv left; or <b>Dispatch</b> re-flies a proven vehicle (any design that reached orbit with that payload) without watching.</p>' +
+      tips('missions', '<p><b>Fly it</b> makes the mission your flight objective. Then fly a rocket to orbit with enough Δv left.</p>' +
+        (D.AUTO_MISSIONS ? '<p><b>Dispatch</b> re-flies a proven vehicle (any design that reached orbit with that payload) without watching.</p>' : '') +
         '<p>Each mission unlocks the next. Every new one adds +' + Math.round(D.FAME_PER_MISSION * 100) +
         '% to all income; repeats pay less but keep the lights on.</p>' +
         (st.research.engIon ? '<p>Ion tugs: ×1 = every m/s counts, ×0.5 = half counts (and the trip is slower), none on landings.</p>' : '') +
@@ -501,7 +502,7 @@
       var need = G.missionNeed(m, traj);
       var rw = G.missionReward(m);
       var mult = G.globalMult();
-      var plan = G.dispatchPlan(m, traj);
+      var plan = D.AUTO_MISSIONS ? G.dispatchPlan(m, traj) : null;
       var card = el('div', 'card mission' + (done ? ' done' : ''));
       var more = (m.note ? '<p>' + txt(m.note) + '</p>' : '') +
         (m.descent ? '<p>🕹 You fly the landing yourself: a soft touchdown pays ×1.5, a crater ×0.5.</p>' : '') +
@@ -516,19 +517,21 @@
         '<em>' + (rw.first ? 'first: ' : 'repeat: ') + '+$' + D.fmt(rw.funds * mult) + ' +' + D.fmt(rw.sci * mult) + '⚗' +
         (G.missionOps(m) ? ' · ops −$' + D.fmt(G.missionOps(m)) : '') + '</em>';
       var row = el('div', 'btnrow');
-      var planB = el('button', 'ghost tiny', 'Plan flight');
+      var planB = el('button', D.AUTO_MISSIONS ? 'ghost tiny' : 'tiny', D.AUTO_MISSIONS ? 'Plan flight' : 'Fly it');
       planB.title = 'Set as the flight objective and go to the Rocket tab';
       planB.onclick = function () { G.setObjective({ kind: 'mission', id: m.id, traj: traj }); switchTab('rocket'); };
       row.appendChild(planB);
-      var disp = el('button', 'tiny', plan.vehicle ? 'Dispatch — $' + D.fmt(plan.cost) : 'Dispatch');
-      disp.disabled = !plan.vehicle || !!plan.why;
-      disp.title = plan.vehicle ? 'Re-fly “' + plan.vehicle.name + '” (' + plan.vehicle.payload + ' kg, ' +
-        D.fmtSpeed(plan.vehicle.budget) + ' in orbit)' : '';
-      disp.onclick = function () {
-        var am = G.dispatch(m.id, traj, true);
-        if (am) { toast('Dispatched: ' + m.name + ' — ETA ' + D.fmtTime(am.dur), 'good'); refresh(); }
-      };
-      row.appendChild(disp);
+      if (plan) {
+        var disp = el('button', 'tiny', plan.vehicle ? 'Dispatch — $' + D.fmt(plan.cost) : 'Dispatch');
+        disp.disabled = !plan.vehicle || !!plan.why;
+        disp.title = plan.vehicle ? 'Re-fly “' + plan.vehicle.name + '” (' + plan.vehicle.payload + ' kg, ' +
+          D.fmtSpeed(plan.vehicle.budget) + ' in orbit)' : '';
+        disp.onclick = function () {
+          var am = G.dispatch(m.id, traj, true);
+          if (am) { toast('Dispatched: ' + m.name + ' — ETA ' + D.fmtTime(am.dur), 'good'); refresh(); }
+        };
+        row.appendChild(disp);
+      }
       if (G.canAssist(m)) {
         var tb = el('button', 'ghost tiny', traj === 'assist' ? 'via assist ⇄' : 'direct ⇄');
         tb.title = 'Toggle trajectory: direct (more Δv, faster) or gravity assist (less Δv, 60% longer)';
@@ -546,7 +549,7 @@
         row.appendChild(lab);
       }
       card.appendChild(row);
-      if (plan.why) card.appendChild(el('span', 'hint why', txt(plan.why)));
+      if (plan && plan.why) card.appendChild(el('span', 'hint why', txt(plan.why)));
       if (more) card.insertAdjacentHTML('beforeend', tips('m:' + m.id, more));
       list.appendChild(card);
     });
@@ -851,6 +854,8 @@
     $('hud').classList.toggle('hidden', !flying);
     $('warpbar').classList.toggle('hidden', !flying);
     $('idle-hint').classList.toggle('hidden', flying || G.state.totalLaunches > 0);
+    document.body.classList.toggle('flying', flying);
+    F.update();
     if (flying) renderWarpButtons();
     document.querySelectorAll('#warpbar button[data-warp]').forEach(function (b) {
       b.classList.toggle('active', +b.dataset.warp === G.warp);
@@ -859,33 +864,38 @@
     $('hud-alt').textContent = D.fmtDist(Math.max(0, f.alt()));
     $('hud-spd').textContent = D.fmtSpeed(f.speed());
     $('hud-dv').textContent = D.fmtSpeed(f.remainingDv());
-    $('hud-mass').textContent = (f.mass / 1000).toFixed(2) + ' t';
+    var rr = Math.sqrt(f.x * f.x + f.y * f.y);
+    var vert = (f.x * f.vx + f.y * f.vy) / rr;
+    $('hud-vert').textContent = (vert < -0.5 ? '−' : '') + D.fmtSpeed(Math.abs(vert));
+    var tilt = Math.round(f.heading * 180 / Math.PI);
+    $('hud-tilt').textContent = Math.abs(tilt) + '°' + (tilt ? (tilt > 0 ? ' E' : ' W') : '');
+    $('hud-stage').textContent = Math.min(f.stageIndex + 1, f.cfg.stages.length) + '/' + f.cfg.stages.length +
+      (f.stageIndex < f.cfg.stages.length ? ' · ' + Math.round(100 * f.stageFuel / (P.stageMasses(f.cfg.stages[f.stageIndex]).fuel || 1)) + '% fuel' : '');
     var r2 = Math.sqrt(f.x * f.x + f.y * f.y);
     var g = P.C.MU_EARTH / (r2 * r2);
     var stage = f.cfg.stages[f.stageIndex];
     var twr = stage && f.stageFuel > 0
-      ? (stage.engine.thrust * stage.engineCount) / (f.mass * g) : 0;
+      ? (stage.engine.thrust * stage.engineCount * (f.manual ? f.throttle : 1)) / (f.mass * g) : 0;
     $('hud-twr').textContent = twr ? twr.toFixed(2) : '—';
     $('hud-drag').textContent = f.lastDrag > 1 ? D.fmt(f.lastDrag / 1000) + ' kN' : '0';
     var o = '';
-    if (f.alt() > 60e3 && f.ecc < 1 && f.apoapsis > 0) {
-      o = 'apo ' + D.fmtDist(f.apoapsis) + ' · peri ' +
-        (f.periapsis > 0 ? D.fmtDist(f.periapsis) : 'underground');
+    f._orbitElements();
+    if (f.alt() > 20e3 && f.ecc < 1) {
+      var tta = f.timeToApo();
+      o = 'apoapsis ' + D.fmtDist(Math.max(0, f.apoapsis)) + (vert > 0 && f.alt() > 50e3 ? ' in ' + clock(tta) : '') +
+        ' · periapsis ' + (f.periapsis > 0 ? D.fmtDist(f.periapsis) : 'underground');
     }
     $('hud-orbit').textContent = o;
-    var spent = f.stageIndex >= f.cfg.stages.length;
-    $('hud-mode').textContent =
-      f.apMode === 'insertion' ? 'guidance: closed-loop insertion' :
-      f.apMode === 'coast' && f.stageFuel > 0 ? 'guidance: coasting to apoapsis' :
-      f.apMode === 'circ' ? 'guidance: circularization burn' :
-      f.thrusting ? 'burn: stage ' + (f.stageIndex + 1) :
-      f.stageFuel > 0 ? 'pad hold (TWR<1) — burning down to liftoff weight' :
-      spent ? 'ballistic' : 'coasting';
+    $('hud-mode').textContent = f.manual ? '' :
+      f.apMode === 'insertion' ? 'autopilot: closed-loop insertion' :
+      f.apMode === 'coast' && f.stageFuel > 0 ? 'autopilot: coasting to apoapsis' :
+      f.apMode === 'circ' ? 'autopilot: circularization burn' : 'autopilot';
+    $('hud-coach').textContent = F.coach(f, G.flightMeta);
     var meta = G.flightMeta, obj = '';
     if (meta && meta.objective) {
       if (meta.objective.kind === 'mission') {
         var m = G.missionById(meta.objective.id);
-        if (m) obj = '🎯 ' + m.name + ': need ' + D.fmtSpeed(G.missionNeed(m, meta.objective.traj)) + ' left in orbit';
+        if (m) obj = '🎯 ' + m.name + ': need ' + D.fmtSpeed(G.missionNeed(m, meta.objective.traj, meta.t0)) + ' left in orbit';
       } else {
         var c = G.state.contracts.filter(function (x) { return x.id === meta.objective.id; })[0];
         if (c) obj = '🎯 ' + G.contractText(c);
@@ -950,8 +960,8 @@
       '<li><b>Research unlocks engines directly</b> — no second purchase. Engines you owned are researched.</li>' +
       '<li><b>Hardware comes out of each flight’s earnings</b>, but never more than half: every flight pays you at least 50% of what it earns. The <b>ground crew</b> re-flies your latest free flight back to back.</li>' +
       '<li><b>Contracts</b>: rotating jobs with their own payloads and targets.</li>' +
-      '<li><b>Missions are flown</b>: set one as the flight objective and reach orbit with enough Δv to spare, or dispatch a proven vehicle. ' +
-      'Several at once (Deep Space Network), launch windows, gravity assists, aerobraking, auto-dispatch.</li>' +
+      '<li><b>Missions are flown</b>: set one as the flight objective and reach orbit with enough Δv to spare. ' +
+      'Several at once (Deep Space Network), launch windows, gravity assists, aerobraking.</li>' +
       '<li><b>Sim speed</b> up to 16× from the start; faster speeds are research.</li>' +
       '<li><b>Interstellar</b>: shipyard slots, precursor targets, and repeat flybys no longer print money.</li>' +
       '</ul>' +
@@ -1086,7 +1096,10 @@
     var gd = $('guidance');
     gd.classList.toggle('hidden', !st.research.guidance);
     if (st.research.guidance) {
-      $('guidance-on').checked = st.design.guidanceOn === true;
+      var canAuto = G.autopilotAllowed();
+      $('guidance-on').checked = canAuto && st.design.guidanceOn === true;
+      $('guidance-on').disabled = !canAuto;
+      $('guidance-why').classList.toggle('hidden', canAuto);
       $('turn-start').value = st.design.turnStart;
       $('turn-end').value = st.design.turnEnd;
       $('ts-val').textContent = D.fmtDist(st.design.turnStart);
@@ -1135,12 +1148,18 @@
       G.state.design.guidanceOn = $('guidance-on').checked;
       refresh();
     };
-    // keyboard: Space/Enter = launch (or dismiss modal), E = abort, , . = warp
+    // keyboard: Space/Enter = launch (or dismiss modal), E = abort, , . = warp; in flight the rest is fly.js
+    F = root.ASP.fly;
+    document.addEventListener('keyup', function (ev) { if (G.flight) F.key(ev, false); });
     document.addEventListener('keydown', function (ev) {
       if (descentActive) return; // the minigame owns the keyboard
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       var t = ev.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      var typing = t && (t.tagName === 'TEXTAREA' || t.isContentEditable || (t.tagName === 'INPUT' && t.type === 'text'));
+      if (typing || (!G.flight && t && (t.tagName === 'INPUT' || t.tagName === 'SELECT'))) return;
+      if (G.flight && $('modal-back').classList.contains('hidden') && F.key(ev, true)) { ev.preventDefault(); return; }
       if (ev.code === 'Space' || ev.code === 'Enter') {
+        if (ev.repeat) { ev.preventDefault(); return; }
         ev.preventDefault();
         if (!$('modal-back').classList.contains('hidden')) {
           var c = $('modal-close');
