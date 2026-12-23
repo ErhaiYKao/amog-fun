@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=35"></script>
-<script src="/mathcraft/quests.js?v=35"></script>
+<script src="/mathcraft/logic.js?v=37"></script>
+<script src="/mathcraft/quests.js?v=37"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -285,14 +285,14 @@
   const put = (el, html) => { el.innerHTML = html.replace(/∎/g, '<i class="ts"></i>'); };
 
   const TIPS = [
-    ["undo", () => game.steps.length >= 4 && !game.root.done, "<b>undo</b> takes back one step at a time (so does Ctrl or ⌘ + Z) and <b>redo</b> puts it back (⇧ as well), and ✕ on a block throws it away for free."],
-    ["shop", () => "zz" in save.done && !Q.SHOP.some(x => !x.gate && up(x.id)), `∎ also buys conveniences. See <a href="#store">Upgrades</a> at the bottom of the page: Autofill types for you, and the Scanner lists every machine that fits a part you tap.`],
-    ["worlds", () => "zz" in save.done && !("pid" in save.done), "the quest list at the top has more than one world. Implication is open next to Addition: switch whenever you like. Each world needs machines of its own."],
-    ["bounty", () => Q.BOUNTIES.some(b => !finished(b) && openB(b)), "a <b>bounty</b> has opened: it is listed after the quests of its world, marked with ∎. Bounties are optional theorems that pay ∎ once."],
-    ["dragm", () => "refl0" in save.done && L.ctxAt(game, where).bench.length > 0 && !game.root.done, "you can drag a machine from the floor onto the part of a block it should change. It runs there, whichever way round fits."],
-    ["drag", () => has("mp") && L.ctxAt(game, where).bench.length > 1, "with Modus ponens you can also drag a block by its ⠿ handle onto another block, or into a machine, instead of opening the machine."],
-    ["pinme", () => game.pin && !game.root.done && (c => !c.kids && !c.done && c.hyps.some(h => !c.bench.some(b => L.same(b.s, h))))(L.ctxAt(game, where)), "something this workshop held has been used up. <b>undo</b> brings it back, and ⚲ on a block pins it: a pinned block is never used up, so pin first when you need a block twice."],
-    ["own", () => "comm" in save.done || "pdist" in save.done, "<b>+ your own</b> at the end of the quest list is a playground: type any conjecture and craft it. What you prove there becomes a machine for your later lemmas."],
+    ["undo", () => game.steps.length >= 4 && !game.root.done, "<b>undo</b> takes back one step, and so does Ctrl or ⌘ + Z. <b>redo</b> puts it back (add ⇧ on the keyboard). ✕ on a block throws it away for free."],
+    ["shop", () => "zz" in save.done && !Q.SHOP.some(x => !x.gate && up(x.id)), `∎ also buys <a href="#store">upgrades</a>, at the bottom of the page. Autofill types for you, and the Scanner lists every machine that fits the part you tap.`],
+    ["worlds", () => "zz" in save.done && !("pid" in save.done), "Implication is now open next to Addition. Pick either one on the map, and switch whenever you like."],
+    ["bounty", () => Q.BOUNTIES.some(b => !finished(b) && openB(b)), "A <b>bounty</b> is an optional theorem that pays ∎ once. One has opened. It is listed after the quests of its world, marked with ∎."],
+    ["dragm", () => "refl0" in save.done && L.ctxAt(game, where).bench.length > 0 && !game.root.done, "You can drag a machine from the floor onto the part of a block it should change. It runs there, whichever way round fits."],
+    ["drag", () => has("mp") && L.ctxAt(game, where).bench.length > 1, "You can also run Modus ponens by dragging one block onto another by its ⠿ handle. Dragging a block into a machine feeds it to that machine."],
+    ["pinme", () => game.pin && !game.root.done && (c => !c.kids && !c.done && c.hyps.some(h => !c.bench.some(b => L.same(b.s, h))))(L.ctxAt(game, where)), "Something this workshop held has been used up. <b>undo</b> brings it back. When you need a block twice, pin it first with ⚲. A pinned block is never used up."],
+    ["own", () => "comm" in save.done || "pdist" in save.done, "<b>+ your own</b>, at the end of the quest list, takes any conjecture you type. What you prove there becomes a machine for your later lemmas."],
   ];
 
   /* The tour (#33): one pop-up at a time, each next to the thing it names and shown until dismissed. [id, when, the
@@ -301,11 +301,11 @@
   const TOUR = [
     ["goal", () => !!game && !game.root.done, "#quest .goal", "#quest .goal", "This is the <b>goal</b>. You need to prove this to complete the level."],
     ["machine", () => !!game && !game.root.done, "#floor .card", "#floor .floor", "This is a <b>machine</b>. You can use it to accomplish a specific kind of task. This machine, refl, finishes any goal of the form <i>t</i> = <i>t</i>. Tap it to open it."],
-    ["bench", () => !!game && !game.root.done && L.ctxAt(game, where).bench.length > 0, "#shop .bench", "#shop .bench", "This is your <b>workbench</b>. It holds statements which you've crafted or been given (true in this workshop). A machine can take a block, change a part of it, or be one: an equation on the bench works as a machine through its <b>use</b> button. A block that is the same as the goal finishes the level."],
+    ["bench", () => !!game && !game.root.done && L.ctxAt(game, where).bench.length > 0, "#shop .bench", "#shop .bench", "This is your <b>workbench</b>. It holds statements which you've crafted or been given (true in this workshop). You need to craft a statement which is the same as the goal to beat the level, then press <b>✓ use it</b> on that block. An equation on the bench can also work as a machine, through its <b>use</b> button."],
     ["coin", () => !fresh(), "#quests .bal", "#quests .top", "These are <b>tombstones</b>, ∎, the mark that ends a proof. You collect them by proving theorems."],
-    ["map", () => !fresh(), "#quests .map", "#quests .map", "This is the <b>map</b>. A world is a chain of quests, listed underneath. Every theorem you craft becomes a machine for the quests after it. More worlds open as you go."],
+    ["map", () => !fresh(), "#quests .map", "#quests .map", "This is the <b>map</b>. Each world is a chain of quests, listed underneath. Every theorem you prove becomes a machine for later quests. More worlds open as you go."],
     ["sections", () => !!game && "zz" in save.done, "#floor .sub", "#floor .find, #floor .label", "The machine floor is sorted into axioms, theorems, and tactics. <b>Axioms</b> are the foundational rules of math. <b>Theorems</b> are the statements you have proven true so far. <b>Tactics</b> are special techniques that help with proofs, and are often more convenient ways to use existing axioms or theorems."],
-    ["store", () => !!game && !$("store").hidden, "#store", "#store .label", "<b>Upgrades</b> are bought with ∎. They save typing and tapping; none of them proves anything for you."],
+    ["store", () => !!game && !$("store").hidden, "#store", "#store .label", "<b>Upgrades</b> are bought with ∎. They save typing and tapping, but none of them proves anything for you."],
   ];
   const fresh = () => !("refl0" in save.done);                           // the very first level: nothing but the goal, the bench and refl
   const touring = () => TOUR.find(t => !save.tut[t[0]] && t[1]());
@@ -602,7 +602,7 @@
   const leaves = () => L.shops(game).filter(x => !x.c.kids);
   const firstOpen = () => { const ls = leaves(); return (ls.find(l => !l.c.done) || ls[0]).at; };
   const shopName = at => {
-    const parts = [...at].map(ch => ({ b: "Base case", s: "Step", a: "Assume", l: "Lemma", c: "With the lemma", x: "Contradiction", p: "Case 1", q: "Case 2", f: "Fix", w: "Witness", o: "With a witness" }[ch] || "Goal " + ch));
+    const parts = [...at].map(ch => ({ b: "Base case", s: "Step", a: "Assume", l: "Lemma", c: "With the lemma", x: "Contradiction", p: "Case 1", q: "Case 2", f: "Fix", w: "Use", o: "With a witness" }[ch] || "Goal " + ch));
     return (parts.length > 3 ? "… › " : "") + parts.slice(-3).join(" › ");
   };
   /* the number terms refl is most likely wanted for: the sides of the goal, if it is an equation */
@@ -845,6 +845,8 @@
       }
       case "make": {
         const m = mach(s.m), fill = Object.fromEntries(Object.entries(s.fill || {}).map(([v, t]) => [v, L.term(t)])), vs = Object.keys(fill).sort();
+        if (s.m === "ir" && up("quick") && c.goal[0] === "↔" && L.same(L.subst(m.stmt, fill), c.goal))
+          return tip(`Both sides of the goal read the same now. Tap <b>refl ✓</b> on the goal.`, `[data-do="grefl"]`);
         const typedIn = v => { const el = document.querySelector(`#panel [data-slot="${v}"]`); return el ? el.value : ""; };
         const miss = card ? null : vs.find(v => !isTerm(typedIn(v), fill[v]));
         return tip(`Open ${mref(s.m)} and stamp its statement, ${sm(m.stmt)}, as a block: put ${and(vs.map(v => `${sm(fill[v])}${keyed(fill[v])} for <i>${v}</i>`))}, then press <b>make the block</b>. You get ${sm(L.subst(m.stmt, fill))}.`,
@@ -872,7 +874,7 @@
       }
       case "witness": {
         const t = L.term(s.t);
-        return tip(`${"≤<".includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(asEx(c.goal))}: name the number that fills the gap.` : `The goal says some ${bound(asEx(c.goal)) || "number"} does it: name one.`} Open <b>Witness</b>, give it <b>${esc(L.show(t))}</b>${keyed(t)} and run it. The goal becomes the statement about ${sm(t)}.`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
+        return tip(`${"≤<".includes(c.goal[0]) ? `The goal ${sm(c.goal)} is short for ${sm(asEx(c.goal))}: name the number that fills the gap.` : `The goal says some ${bound(asEx(c.goal)) || "number"} does it: name one.`} Open <b>Use</b>, give it <b>${esc(L.show(t))}</b>${keyed(t)} and run it. The goal becomes the statement about ${sm(t)}.`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
       }
       case "obtain": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, ${"≤<".includes(c.bench[s.b].s[0]) ? `is short for ${sm(asEx(c.bench[s.b].s))}: some number fills the gap` : `says some ${bound(asEx(c.bench[s.b].s)) || "number"} does it`}, without saying which. Open <b>Take a witness</b>${s.v ? `, type the letter <b>${s.v}</b> in its box` : ""} and tap the block: you get a workshop that holds the statement about ${(w => (/^[aeiou]/.test(w) ? "an " : "a ") + w)(bound(asEx(c.bench[s.b].s)) || "number")} ${s.v ? "called " + s.v : "with a new name"}.`, card || (s.v && wname !== s.v ? "#wname" : `.block[data-b="${s.b}"]`));
       case "have": {                                                     // a lemma mid-proof (fundo, Cantor)
@@ -916,6 +918,7 @@
   function generic(c) {
     const g = c.goal, lost = "This isn't the way Amog went, so there is no single next step to point at";
     if (L.reflable(game, g)) return say({ op: "reflg", at: where }, c);
+    if (g[0] === "↔" && L.same(g[1], g[2]) && has("ir")) return say({ op: "make", at: where, m: "ir", fill: { P: L.show(g[1]) } }, c);
     if (g[0] === "→" || g[0] === "∉") return say({ op: "assume", at: where }, c);   // an explicit implication or a ¬ (not an ∧ / ∨ / ↔)
     if (g[0] === "∀" || g[0] === "⊆") return say({ op: "fix", at: where }, c);
     if ((L.look(g)[0] === "∧" || g[0] === "↔") && has("apply") && has("landi")) return say({ op: "apply", at: where, m: "landi" }, c);
@@ -975,7 +978,7 @@
       <div class="srow"><span class="seg"><button class="mini tiny ${save.cmp ? "" : "on"}" data-set="cmp0" aria-pressed="${!save.cmp}">steps only</button><button class="mini tiny ${save.cmp ? "on" : ""}" data-set="cmp1" aria-pressed="${!!save.cmp}">against Amog</button></span>
         <span class="meta">${save.cmp ? "step counts: your best, Amog's count and a verdict on every proof" : "step counts: just the counter. Your best is still kept, and nothing is compared"}</span></div>` +
       (save.cmp ? sw("moves", save.moves, "step colours", "colour finished quests on the map by how they compare with Amog's proof") : "") +
-      sw("plain", save.plain, "write ¬P as P → ⊥", "¬P is only a way of writing P → ⊥; this spells it out everywhere") +
+      (plainOut() ? sw("plain", save.plain, "write ¬P as P → ⊥", "¬P is only a way of writing P → ⊥; this spells it out everywhere") : "") +
       sw("tyq", save.tyq, "∀x : X", "write what each letter bound by ∀ or ∃ ranges over: ∀x : X. … instead of ∀x. …") +
       sw("flat", save.flat, "fewer brackets", "a + b + c for (a + b) + c, and P → Q → R for P → (Q → R): + · ∧ ∨ group from the left, → from the right, as you type them") +
       (up("scanner") ? sw("more", save.more !== false, "Scanner: fits anything", "also list the moves that fit any part at all") : "") +
@@ -1035,8 +1038,11 @@
       <p>Type a statement you think is always true: an equation between numbers, or capital letters joined by → (type -&gt;) and ↔ (type &lt;-&gt;). Quantifiers are typed forall a. … and exists a. …, and P(a) is a predicate. Sets: x in A, A subset B, x notin A, A cup B, A cap B, A minus B and empty (or ∈ ∉ ⊆ ∪ ∩ ∖ ∅). Functions: f(x), g circ f (or g ∘ f), id, inj f and surj f; a function letter is from numbers to numbers unless the statement says otherwise. You get a workshop for it, with every machine you have. If you can craft it, it becomes a machine for the lemmas you add after it: that is how a long proof gets split into steps.</p>
       <div class="row hint"><input class="term" id="conj" placeholder="a+(b+c) = b+(a+c)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="your conjecture"><button class="mini" data-do="add">open a workshop</button></div>
       <p class="meta">Small letters are numbers (elements, next to ∈), capitals are statements (sets, next to ∈, ⊆, ∪, ∩, ∖ and =), S(a) is the number after a, a*b is a·b, a^b is a power, a<=b is a ≤ b, a&lt;b is strict, and 2 is short for S(S(0)). Statements also take and, or, not, false and true (not P is P → ⊥). Your own lemmas pay no ∎ (0 = 0, 1 = 1, … would print money) and stay out of the quests. The bounties above do pay.</p>
+      <p class="meta">A workshop has every machine you have crafted. Its floor shows the ones that suit your conjecture, with a button for the rest.</p>
       <p class="msg">${esc(msg)}</p>`);
   }
+  /* the second half of a merged equality says what the two became */
+  const joined = q => Q.MERGED.filter(x => x.of.includes(q.id) && x.of.every(id => id in save.done)).map(x => ` With the other inclusion it makes one machine, ${st(L.term(x.goal), { slot: true }, "small")}.`).join("");
   function drawQuest() {
     const q = item, names = [...game.names], n = L.count(game.steps), best = save.done[q.id], qi = Q.QUESTS.indexOf(q), quest = qi >= 0;
     const list = (vs, word) => (vs.length ? [`${word}${vs.length > 1 ? "s" : ""} ${and(vs.map(v => `<i>${v}</i>`))}`] : []);
@@ -1095,7 +1101,7 @@
       const after = !quest ? `<button class="mini" data-do="new">a conjecture of your own</button>`
         : k + 1 < chain.length ? `<button class="mini" data-do="next">next quest →</button>`
         : `<span class="meta">That's all of ${wname.toLowerCase()}. ${Q.QUESTS.every(finished) ? "And all of Mathcraft, for now: the bounties and the playground are still open." : "Other branches are open in the list above."}</span>`;
-      h += `<div class="qed"><b>Q.E.D.</b> ${st(L.term(q.goal), { slot: true }, "small")} is now a machine${quest ? "" : " in the playground"}. ${steps}. ${verdict}${paid}<div class="row">${after}</div></div>`;
+      h += `<div class="qed"><b>Q.E.D.</b> ${st(L.term(q.goal), { slot: true }, "small")} is now a machine${quest ? "" : " in the playground"}.${joined(q)} ${steps}. ${verdict}${paid}<div class="row">${after}</div></div>`;
     }
     put($("quest"), h);
     if (window.amogMath) amogMath($("quest"));
@@ -1180,7 +1186,7 @@
   }
   function scanHtml() {
     const onGoal = sel.b === "g", c = L.ctxAt(game, where), b = onGoal ? { s: c.goal } : c.bench[sel.b], whole = !sel.path.length;
-    shown = L.options(game, where, sel.b, sel.path).filter(o => o.step.op !== "rwg" || up("goalrw"));
+    shown = L.options(game, where, sel.b, sel.path).filter(o => (o.step.op !== "rwg" || up("goalrw")) && !(o.step.m && putAway(o.step.m)));
     const pairs = shown.map((o, i) => [o, i]), tight = pairs.filter(x => !x[0].loose && !x[0].bydef), bydef = pairs.filter(x => !x[0].loose && x[0].bydef), loose = pairs.filter(x => x[0].loose);
     let h = `<p class="label">Scanner<button class="mini tiny widen" style="display:inline-block" data-do="close" title="close the Scanner (so does Esc, or a click on the background)">✕</button></p><div class="row" style="margin-bottom:10px"><span class="meta">selected</span>${whole ? `<span class="meta">${onGoal ? "the whole goal" : `the whole of block ${sel.b + 1}`}</span>` : st(L.at(b.s, sel.path), {}, "small")}${onGoal ? `<span class="meta">of the goal</span>` : ""}
       <button class="mini tiny" data-do="widen" ${whole ? "disabled" : ""}>widen</button></div><div class="opts">`;
@@ -1237,7 +1243,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
       } else if (m.kind === "have") {
         h += `<p class="what">${BLURB.have}</p><div class="row"><input class="term" id="lemma" value="${esc(lemmaText)}" placeholder="a statement, like a+0 = 0+a" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the lemma to craft"><button class="mini" data-do="have">open a workshop</button></div>`;
       } else if (m.kind === "unfold") {
-        h += `<p class="what">${BLURB.unfold}</p>${defsHtml()}<div class="row"><span class="meta">¬<i>P</i> is only a way of writing <i>P</i> → ⊥:</span><button class="mini tiny ${save.plain ? "on" : ""}" data-do="plain">${save.plain ? "showing P → ⊥ everywhere" : "show ¬P as P → ⊥"}</button></div>`;
+        h += `<p class="what">${BLURB.unfold}</p>${defsHtml()}` + (plainOut() ? `<div class="row"><span class="meta">¬<i>P</i> is only a way of writing <i>P</i> → ⊥:</span><button class="mini tiny ${save.plain ? "on" : ""}" data-do="plain">${save.plain ? "showing P → ⊥ everywhere" : "show ¬P as P → ⊥"}</button></div>` : "");
       } else if (m.kind === "obtain") {
         h += `<p class="what">${BLURB.obtain}</p><div class="row"><input class="term" id="wname" maxlength="1" value="${esc(wname)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="a letter for the witness"><span class="meta">a name for the number, if you like (blank: one is picked), then tap the block</span></div>`;
       } else if (m.kind === "cases") {
@@ -1295,14 +1301,23 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
   /* A → B written as such (¬A counts: to prove not A, assume A), not an ∧ / ∨ / ↔ that only unfolds to one. The assume
      button on the goal is for these only (airetho); the Assume machine itself still takes the others. */
   const explicitImp = g => g[0] === "→" || g[0] === "∉";
+  /* the "write ¬P as P → ⊥" switch waits until Triple negation opens (airetho); once on, it can always be switched off */
+  const plainOut = () => !!save.plain || !!(item && item.plain) || (b => finished(b) || openB(b))(Q.BOUNTIES.find(b => b.id === "ln"));
   /* is Unfold on this floor? */
-  const hasUnfold = () => (item.world ? Q.sees(item.world, "logic") : goalKind().logic && (!item.worlds || item.worlds.includes("logic"))) || /[1-9]/.test(L.show(L.term(item.goal)));
+  const hasUnfold = () => !!item.unfold || (item.world ? Q.sees(item.world, "logic") : goalKind().logic && (!item.worlds || item.worlds.includes("logic"))) || /[1-9]/.test(L.show(L.term(item.goal)));
+  /* theorems put away (airetho): toy examples once their whole world is done, and the two halves of a merged equality */
+  function putAway(id) {
+    const q = Q.QUESTS.find(x => x.id === id);
+    if (q && q.toy && Q.QUESTS.every(x => x.world !== q.world || finished(x))) return true;
+    return Q.MERGED.some(x => x.of.includes(id) && game.machines.some(m => m.id === x.id));
+  }
   function drawFloor(tip) {
-    const world = item.world, quests = new Set(Q.QUESTS.map(q => q.id)), mine = game.machines.map(m => m.id);
+    const world = item.world, quests = new Set([...Q.QUESTS, ...Q.MERGED].map(q => q.id));
+    const mine = game.machines.map(m => m.id).filter(id => !putAway(id) || (tip && tip.at && tip.at.includes(`"${id}"`)));
     // bounties and the playground: by default only the worlds the goal is about (airetho)
     const { logic: logicGoal, num: numGoal, ord: ordGoal, set: setGoal, fun: funGoal } = goalKind();
-    const rel = item.worlds || (world || save.allw ? null : [...(numGoal ? ["add", "mul", "eq", "pow"] : []), ...(ordGoal ? ["peano", "ord"] : []), ...(logicGoal ? ["prop", "logic", "iff", "quant"] : []), ...(setGoal ? ["set"] : []), ...(funGoal ? ["eq", "fun"] : [])]);
-    const wOf = id => { const g = Q.gate(id); if (g) return g.w; const q = Q.QUESTS.find(x => x.id === id); return q ? q.world : null; };
+    const rel = item.worlds || (world || save.allw ? null : [...(numGoal ? ["add", "mul", "eq", "pow", "div", "div2", "peano"] : []), ...(ordGoal ? ["peano", "ord"] : []), ...(logicGoal ? ["prop", "logic", "iff", "quant"] : []), ...(setGoal ? ["set"] : []), ...(funGoal ? ["eq", "fun", "img"] : [])]);
+    const wOf = id => { const g = Q.gate(id); if (g) return g.w; const q = [...Q.QUESTS, ...Q.MERGED].find(x => x.id === id); return q ? q.world : null; };
     const shown = id => !rel || !wOf(id) || wOf(id) === "any" || rel.includes(wOf(id));
     const numbers = world ? Q.numeric(world) : numGoal;                  // refl makes equations: no use among pure statements
     const unfolder = hasUnfold(), wanted = game.root.done ? [] : item.needs || [];
@@ -1389,6 +1404,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
     const b = e.target.closest("button"); if (!b || b.disabled) return;
     if (b.dataset.do === "set") { setOpen = !setOpen; drawQuests(); drawTour(); }
     else if (b.dataset.set) setting(b.dataset.set);
+    else if (b.dataset.w === "own") openNew();
     else if (b.dataset.w) { tab = b.dataset.w; drawQuests(); }
     else if (b.dataset.id === "new") openNew();
     else open(b.dataset.id);

@@ -1260,10 +1260,10 @@
         return () => { c.bench = place(c.bench, st.b, [{ s, deps: b.deps }]); };
       }
       case "witness": {
-        if (!have("witness")) throw new Error("you don't have the Witness machine yet");
+        if (!have("witness")) throw new Error("you don't have the Use machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         const ex = asExists(c.goal);                                        // a ≤ b and a < b are read as their ∃
-        if (ex[0] !== "∃") throw new Error("Witness needs a goal of the form ∃a. … (or a ≤ b, a ∣ b)");
+        if (ex[0] !== "∃") throw new Error("Use needs a goal of the form ∃a. … (or a ≤ b, a ∣ b)");
         const t = supplied(game, ex[1][1], st.t != null ? st.t : st.fill && st.fill[ex[1][1]], [], sortFor(letterT(ex)));
         fillT(t, letterT(ex), {}, ex[1][1]);
         const goal = subst(ex[2], { [ex[1][1]]: t });
@@ -1412,7 +1412,7 @@
         try { result = preview(game, st); } catch (e) { return; }
         out.push({ step: st, result, name, tac: true, ...(v ? { open: [v] } : {}) });
       };
-      if (onGoal) { const ex = asExists(c.goal); if (ex[0] === "∃" && !c.kids) tac({ op: "witness", at: where || "" }, "Witness", ex[1][1]); }
+      if (onGoal) { const ex = asExists(c.goal); if (ex[0] === "∃" && !c.kids) tac({ op: "witness", at: where || "" }, "Use", ex[1][1]); }
       else {
         const all = asForall(blk.s, inPlay(game, c)), ex = asExists(blk.s), lk = look(blk.s);
         if (all[0] === "∀") tac({ op: "spec", at: where || "", b }, "Specialise", all[1][1], sortOf(all[1]) === "s" ? "s" : "n");

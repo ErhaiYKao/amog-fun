@@ -741,7 +741,7 @@ test("a world only sees the machines of the worlds it builds on", () => {
   assert.ok(ids("zadd").includes("sym") && ids("massoc").includes("trans") && !ids("pdist").includes("sym"), "the number worlds get the equality rules");
   assert.ok(ids("trans").includes("assume") && ids("trans").includes("sym") && !ids("trans").includes("add0") && !ids("trans").includes("pid"), "equality: Assume and nothing about addition");
   assert.ok(Q.numeric("eq") && Q.numeric("add") && Q.numeric("mul") && !Q.numeric("prop") && !Q.numeric("logic"));
-  assert.equal(everything().length, Q.GATES.length + Q.QUESTS.length);
+  assert.equal(everything().length, Q.GATES.length + Q.QUESTS.length + Q.MERGED.length);
   for (const q of Q.QUESTS) for (const id of q.needs || []) assert.ok(Q.sees(q.world, Q.gate(id).w), `${q.id} needs ${id} from a world it can't see`);
 });
 
@@ -1247,7 +1247,7 @@ test("Scanner order (airetho, #33): exact fits first, the more specific first; b
   assert.equal(L.show(sp.result), "P(b)");
   L.step(h, { ...sp.step, fill: { a: "b" } });
   assert.ok(L.options(h, "aa", 1, []).some(x => x.name === "Cases" && L.show(x.result) === "P(b) ∨ Q(b)"));
-  assert.equal(L.show(L.options(h, "aa", "g", []).find(x => x.name === "Witness").result), "P(b)");
+  assert.equal(L.show(L.options(h, "aa", "g", []).find(x => x.name === "Use").result), "P(b)");
 });
 
 /* ---------- types (#39) ---------- */
@@ -1555,4 +1555,16 @@ test("in the two numeral quests before induction, refl does not read through num
   const h = L.start({ id: "t", goal: "S(0)=1" }, []);
   L.step(h, { op: "reflg", at: "" });
   assert.ok(h.root.done);
+});
+
+test("two inclusions merge into one equality once both are crafted, and it is true", () => {
+  for (const x of Q.MERGED) {
+    const all = allDone(Q.QUESTS.length), but = new Set([...all].filter(id => id !== x.of[1]));
+    assert.ok(Q.playMachines(all).some(m => m.id === x.id) && !Q.playMachines(but).some(m => m.id === x.id));
+    assert.ok(!Q.machinesFor(idx(x.of[1]), all).some(m => m.id === x.id), "not in the quest that proves the second half");
+    const g = L.start({ id: "u", goal: x.goal, types: x.types }, Q.playMachines(all), Q.PIN);
+    L.step(g, { op: "rwg", at: "", path: [0], m: x.id, dir: "lr" });
+    L.step(g, { op: "reflg", at: "" });
+    assert.ok(g.root.closed || g.root.done);
+  }
 });
