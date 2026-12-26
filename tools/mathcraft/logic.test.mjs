@@ -1243,7 +1243,7 @@ test("Scanner order (airetho, #33): exact fits first, the more specific first; b
   // a ∀ block offers Specialise, an ∨ block Cases, an ∃ goal Witness
   const h = L.start({ id: "u", goal: "(forall a. P(a)) -> (P(b) | Q(b) -> exists a. P(a))" }, Q.playMachines(allDone(Q.QUESTS.length)), Q.PIN);
   L.step(h, { op: "assume", at: "" }); L.step(h, { op: "assume", at: "a" });
-  const sp = L.options(h, "aa", 0, []).find(x => x.name === "Specialise");
+  const sp = L.options(h, "aa", 0, []).find(x => x.name === "Specialize");
   assert.equal(L.show(sp.result), "P(b)");
   L.step(h, { ...sp.step, fill: { a: "b" } });
   assert.ok(L.options(h, "aa", 1, []).some(x => x.name === "Cases" && L.show(x.result) === "P(b) ∨ Q(b)"));

@@ -478,7 +478,7 @@
         const a = t[1].length > 2 ? t[1][2] : tvar();
         st.binders.set(t, a);
         const ty = inferT(t[2], st, [...bound, [t[1][1], a]]);
-        if (walkT(ty, st.s)[0] === "Prop") throw new Error("x ↦ … gives a number or an element; a set is written {x | …}");
+        if (walkT(ty, st.s)[0] === "Prop") throw new Error("use x ↦ … for a function and {x | …} for a set");
         return FN(a, ty);
       }
       case "{": case "∀": case "∃": {
@@ -526,7 +526,7 @@
         return letter(t[1]);
       }
     }
-    throw new Error("I can't tell what kind of thing " + show(t) + " is");
+    throw new Error("the type of " + show(t) + " is unclear");
   }
   const newSt = env => ({ s: {}, env: { ...(env || {}) }, sets: [], binders: new WeakMap() });
   /* a type with what is still open settled: what something is a set of becomes X, anything else ℕ (or, with
@@ -675,8 +675,8 @@
   };
   function typo(w) {
     const best = WORDS.map(k => [dist(w.toLowerCase(), k), k]).sort((x, y) => x[0] - y[0])[0];
-    if (best[0] <= Math.max(1, Math.floor(w.length / 3))) return "I don't know the word “" + w + "”: did you mean “" + best[1] + "”?";
-    return "I don't know the word “" + w + "”: every letter stands on its own" + (/^[a-z]+$/.test(w) ? " (a times b is a*b)" : "");
+    if (best[0] <= Math.max(1, Math.floor(w.length / 3))) return "unknown word “" + w + "” · did you mean “" + best[1] + "”?";
+    return "unknown word “" + w + "” · use a single letter for each variable" + (/^[a-z]+$/.test(w) ? " (type a*b for multiplication)" : "");
   }
   function parse(src) {
     const s0 = String(src).replace(/\|->|↦|\bmapsto\b/gi, "↦").replace(/\^\s*\(?\s*-\s*1\s*\)?|⁻¹/g, "ⓟ");
@@ -692,18 +692,18 @@
     const set = (t, what) => toSet(t) || (t[0] === "ap" || (t[0] === "v" && !upper(t[1])) ? t : fail(what + " takes sets (capital letters, ∅, A ∪ B …), not " + (isForm(t) ? "statements" : "numbers")));
     function atom() {
       const c = s[i];
-      if (c === undefined) fail("that ends too early");
+      if (c === undefined) fail("the expression is incomplete");
       if (c === "(") { i++; const e = iff(); if (s[i] !== ")") fail("missing )"); i++; return e; }
       if (c === "S") {
         i++;
-        if (s[i] !== "(") fail("write S(…) with brackets");
+        if (s[i] !== "(") fail("put the argument in parentheses, as in S(a)");
         i++; const e = num(iff(), "S"); if (s[i] !== ")") fail("missing )"); i++;
         return S(e);
       }
       if (/[0-9]/.test(c)) {
         let j = i; while (/[0-9]/.test(s[j] || "")) j++;
         const n = +s.slice(i, j); i = j;
-        if (n > 20) fail("numbers above 20 are a lot of S's; build them yourself");
+        if (n > 20) fail("numerals stop at 20. Use S(20) for 21");
         return n ? ["#", n] : Z;
       }
       if (c === "⊥" || c === "⊤") { i++; return [c]; }
@@ -728,7 +728,7 @@
         i++;
         return ["{", V(x), e];
       }
-      if (c === "¬") { i++; const e = atom(); if (!isForm(e)) fail("not takes a statement"); return ["→", e, ["⊥"]]; }
+      if (c === "¬") { i++; const e = atom(); if (!isForm(e)) fail("put a statement after “not” (for example, not P)"); return ["→", e, ["⊥"]]; }
       if (c === "∀" || c === "∃") {                                       // ∀a. … : everything to the right, up to a closing bracket
         i++;
         const x = s[i];
@@ -745,7 +745,7 @@
       if (/[a-z]/.test(c) && s[i + 1] === "↦") {                          // x ↦ t, a function (#39): t reaches as far right as it can
         i += 2;
         const e = iff();
-        if (isForm(e)) fail("x ↦ … gives a number or an element; a set of the x where something holds is {x | …}");
+        if (isForm(e)) fail("use {x | …} to form a set from a condition on x");
         return ["↦", V(c), e];
       }
       if (/[A-Z]/.test(c) && s[i + 1] === "(") {                          // a predicate: P(a), R(a, b)
@@ -757,7 +757,7 @@
         return ["@", V(c), ...args];
       }
       if (/[a-zA-Z]/.test(c)) { i++; return V(c); }
-      fail("I can't read “" + c + "”");
+      fail("unexpected symbol “" + c + "”");
     }
     /* f(x), (g ∘ f)(x), id(x): a function applied (#39) */
     const fnish = t => (t[0] === "v" && !upper(t[1])) || t[0] === "id" || t[0] === "∘" || t[0] === "ap" || t[0] === "↦";
@@ -841,7 +841,7 @@
       return ["↔", t, r];
     }
     const t = iff();
-    if (i < s.length) fail("I can't read “" + s[i] + "”");
+    if (i < s.length) fail("unexpected symbol “" + s[i] + "”");
     return t;
   }
   const term = t => (typeof t === "string" ? parse(t) : t);
@@ -989,7 +989,7 @@
     const setish = want === "s" && (t[0] === "ap" || (t[0] === "v" && !upper(t[1])));   // a set that is f(x) or a letter (#39)
     if (sortOf(t) !== want && !setish) throw new Error(want === "s" ? v + " stands for a set" : want === "p" ? v + " stands for a statement" : "give a number for " + v + ", not a " + (isSet(t) ? "set" : "statement"));
     for (const x of vars(t)) if (sorts(t)[x] !== "pred" && game.names.has(x) && sortIn(game, x) !== sorts(t)[x] && !also.includes(x)) throw new Error(x + " is " + { n: "a number", p: "a statement", s: "a set" }[sortIn(game, x)] + " here");
-    for (const x of vars(t)) if ((!game.names.has(x) || OUT.has(x)) && !also.includes(x)) throw new Error(OUT.has(x) ? x + " isn't in play in a base case: this case is about 0" : "there is nothing called " + x + " here");
+    for (const x of vars(t)) if ((!game.names.has(x) || OUT.has(x)) && !also.includes(x)) throw new Error(OUT.has(x) ? x + " isn't in play here. The base case uses 0" : "there is nothing called " + x + " here");
     return t;
   }
   /* ... or, for a slot that stmt uses as a predicate, the name of a predicate in play */
@@ -1000,7 +1000,7 @@
       return t;
     }
     const name = String(raw == null ? "" : raw).trim();
-    if (!/^[A-Z]$/.test(name) || !game.names.has(name)) throw new Error(v + " is a predicate here: give the letter of one in play");
+    if (!/^[A-Z]$/.test(name) || !game.names.has(name)) throw new Error(v + " is a predicate. Enter the letter of a predicate in this workshop");
     if (ty && TY && ty.sch && ty.sch[v]) {
       const u = unifyT(inst(ty.sch[v]), typeOfLetter(game, name), ty.s);
       if (!u) throw new Error(name + " is " + wordT(typeOfLetter(game, name)) + ", but " + v + " stands for " + wordT(resolveT(inst(ty.sch[v]), ty.s)));
@@ -1073,7 +1073,7 @@
         let t = term(st.t);
         if (isForm(t) && toSet(t) && [...vars(toSet(t))].every(v => sortIn(game, v) === "s")) t = toSet(t);   // a set: A = A
         if (isForm(t)) throw new Error("give a term, not an equation");
-        for (const v of vars(t)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play in a base case: this case is about 0" : "there is no number called " + v + " here");
+        for (const v of vars(t)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play here. The base case uses 0" : "there is no number called " + v + " here");
         if (TY) typeIn(t, TY);                                             // x + 0 with x an element: refused, in words
         return () => c.bench.push({ s: eq(t, t), deps: [] });
       }
@@ -1090,7 +1090,7 @@
       case "make": {
         const mm = game.machines.find(x => x.id === st.m);
         if (mm && mm.all && !mm.freed.some(v => st.fill && st.fill[v] != null && st.fill[v] !== "")) {   // stamped whole, ∀ and all
-          if (st.one) throw new Error("only a ↔ stamps one way");
+          if (st.one) throw new Error("only a ↔ lets you stamp a single direction");
           return () => c.bench.push({ s: mm.all, deps: [] });
         }
         const e = statement(game, c, st.m);
@@ -1098,7 +1098,7 @@
         const fill = {}, ty = { sch: e.slots === true ? null : e.slots, s: {} };
         for (const v of vars(e.s)) fill[v] = suppliedFor(game, e.s, v, st.fill && st.fill[v], undefined, ty);
         // a ↔ can also stamp one direction of itself (airetho), so it can stand in for the one-way theorems
-        if (st.one && e.s[0] !== "↔") throw new Error("only a ↔ stamps one way");
+        if (st.one && e.s[0] !== "↔") throw new Error("only a ↔ lets you stamp a single direction");
         const s = !st.one ? e.s : st.one === "lr" ? ["→", e.s[1], e.s[2]] : ["→", e.s[2], e.s[1]];
         return () => c.bench.push({ s: tidy(subst(s, fill)), deps: [] });
       }
@@ -1140,7 +1140,7 @@
         let bind = {}, deps = [];
         const sch = m.held == null ? scheme(m) || true : false;
         idx.forEach((i, k) => { const b = block(i); bind = bind && match(m.premises[k], b.s, bind, sch); deps = union(deps, b.deps); });
-        if (m.block != null && idx.includes(m.block)) throw new Error("a block can't be fed to itself");
+        if (m.block != null && idx.includes(m.block)) throw new Error("a block can’t be applied to itself. Choose another block");
         if (m.held != null) deps = union(deps, m.deps || [m.held]);
         if (!bind) throw new Error("those blocks don't fit " + m.name);
         if (m.held == null) for (const v of vars(m.concl)) if (!(v in bind)) {   // a held fact has no slots: its letters are fixed
@@ -1155,7 +1155,7 @@
       case "induct": {
         if (!have("induct")) throw new Error("you don't have the induction machine yet");
         if (c.kids) throw new Error("this workshop is already split");
-        if (!st.v || upper(st.v)) throw new Error("induction runs over a number: give a small letter");
+        if (!st.v || upper(st.v)) throw new Error("choose a small letter that represents a natural number");
         if (game.types && game.types[st.v] && game.types[st.v][0] !== "ℕ") throw new Error("induction runs over a number, and " + st.v + " is " + wordT(game.types[st.v]));
         // what the workshop holds about v goes back into the goal first (airetho): holding a + c = b + c, inducting
         // on c proves a + c = b + c → a = b for every c. Blocks made from those facts are put away with them.
@@ -1189,18 +1189,18 @@
           if (h) { s = c.hyps[+h[1]]; if (!s) throw new Error("no such hypothesis"); }
           else { s = block(st.b).s; used = st.b; }
           while (isDef(s)) s = unfold(s);
-          if (s[0] !== "→") throw new Error("Apply works backwards from a block of the form P → Q");
+          if (s[0] !== "→") throw new Error("Apply works backward from a block of the form P → Q");
           if (!sameDef(s[2], c.goal)) throw new Error("that ends in " + show(s[2]) + ", not in the goal");
           goals = [s[1]];
         } else {
           const m = game.machines.find(x => x.id === st.m);
-          if (!m || !m.premises) throw new Error("Apply takes a block, a fact you hold, or a rule");
+          if (!m || !m.premises) throw new Error("choose a rule or an implication that concludes with this goal");
           const sch = scheme(m) || true;
           let bind = match(m.concl, c.goal, {}, sch);
           if (!bind) throw new Error(m.name + " doesn't conclude anything shaped like the goal");
           const seen = vars(m.concl), ty = { sch: sch === true ? null : sch, s: bind.τ || {} };
           for (const p of m.premises) for (const v of vars(p)) if (!seen.has(v) && !(v in bind)) {
-            if (!st.fill || st.fill[v] == null || st.fill[v] === "") throw new Error("working backwards, " + m.name + " needs to be told what " + v + " is");
+            if (!st.fill || st.fill[v] == null || st.fill[v] === "") throw new Error("working backward, " + m.name + " needs to be told what " + v + " is");
             bind = { ...bind, [v]: suppliedFor(game, p, v, st.fill[v], undefined, ty) };
           }
           goals = m.premises.map(p => tidy(subst(p, bind)));
@@ -1214,8 +1214,8 @@
         if (!have("have")) throw new Error("you don't have the Lemma machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         const s = term(st.s);
-        if (!isForm(s)) throw new Error("a lemma is a statement, like a+0 = 0+a or P → Q");
-        for (const v of vars(s)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play in a base case: this case is about 0" : "there is nothing called " + v + " here");
+        if (!isForm(s)) throw new Error("enter a statement for the lemma, such as a+0 = 0+a or P → Q");
+        for (const v of vars(s)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play here. The base case uses 0" : "there is nothing called " + v + " here");
         if (TY) typeIn(s, TY);
         return () => {
           c.kids = { kind: "have", list: [["l", child(s, c.hyps, carry(c.bench))],
@@ -1244,16 +1244,16 @@
         const all = asForall(c.goal, inPlay(game, c));                        // a goal A ⊆ B is read as its ∀
         if (all[0] !== "∀") throw new Error("Fix needs a goal of the form ∀a. … (or A ⊆ B)");
         const v = st.v || newName(c, all[1][1]);
-        if (!/^[a-z]$/.test(v)) throw new Error("name the number with a small letter");
+        if (!/^[a-z]$/.test(v)) throw new Error("use a small letter for the variable");
         // the fixed number has to be arbitrary: nothing held, and nothing else in the goal, may speak about it
-        if (c.hyps.some(h => vars(h).has(v)) || vars(all).has(v) || sortIn(game, v) !== "n") throw new Error("something here already speaks about " + v + ": pick a letter that is new");
+        if (c.hyps.some(h => vars(h).has(v)) || vars(all).has(v) || sortIn(game, v) !== "n") throw new Error("something here already speaks about " + v + ". Choose an unused letter");
         const goal = subst(all[2], { [all[1][1]]: V(v) }), vt = letterT(all);
         return () => { game.names.add(v); if (vt) game.types[v] = vt; c.kids = { kind: "fix", v, list: [["f", child(goal, c.hyps, carry(c.bench))]] }; };
       }
       case "spec": {
-        if (!have("spec")) throw new Error("you don't have the Specialise machine yet");
+        if (!have("spec")) throw new Error("you don't have the Specialize machine yet");
         const b = block(st.b), all = asForall(b.s, inPlay(game, c));
-        if (all[0] !== "∀") throw new Error("Specialise takes a block of the form ∀a. … (or A ⊆ B)");
+        if (all[0] !== "∀") throw new Error("Specialize takes a block of the form ∀a. … (or A ⊆ B)");
         const t = supplied(game, all[1][1], st.t != null ? st.t : st.fill && st.fill[all[1][1]], [], sortFor(letterT(all)));
         fillT(t, letterT(all), {}, all[1][1]);                              // ask a ∀ over elements about an element
         const s = subst(all[2], { [all[1][1]]: t });
@@ -1273,7 +1273,7 @@
         if (!have("obtain")) throw new Error("you don't have the Take a witness machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         const b = block(st.b), ex = asExists(b.s);                           // a ≤ b and a < b are read as their ∃
-        if (ex[0] !== "∃") throw new Error("Take a witness takes a block of the form ∃a. … (or a ≤ b, a ∣ b)");
+        if (ex[0] !== "∃") throw new Error("choose a block of the form ∃a. … for Take a witness. Inequalities, divisibility, and image membership also work");
         const v = st.v || newName(c, ex[1][1]);
         // the witness is a number nothing else is known about: a letter this workshop doesn't speak about
         if (!/^[a-z]$/.test(v) || spoken(c).has(v)) throw new Error("the witness needs a letter that is new here");
@@ -1290,20 +1290,20 @@
         return () => { c.kids = { kind: "cases", list: [1, 2].map(k => ["pq"[k - 1], child(c.goal, [...c.hyps, s[k]], [...carry(rest), heldBlock(game, s[k], n)])]) }; };
       }
       case "qed": {
-        if (c.kids) throw new Error("this workshop is split: finish its parts");
+        if (c.kids) throw new Error("this workshop is split. Finish each open part");
         if (c.closed) throw new Error("this workshop is already done");
         if (!sameDef(block(st.b).s, c.goal)) throw new Error("that block isn't the goal");
         return () => { c.closed = true; };
       }
       case "reflg": {
-        if (c.kids) throw new Error("this workshop is split: finish its parts");
+        if (c.kids) throw new Error("this workshop is split. Finish each open part");
         if (c.closed) throw new Error("this workshop is already done");
         if (!reflable(game, c.goal)) throw new Error("refl closes a goal whose two sides are the same");
         return () => { c.closed = true; };
       }
       case "pin": { const b = block(st.b); return () => { c.bench[st.b] = b.pin ? { s: b.s, deps: b.deps } : { ...b, pin: true }; }; }
       case "dup": { const b = block(st.b); return () => c.bench.splice(st.b + 1, 0, { s: b.s, deps: b.deps }); }
-      case "del": { if (block(st.b).pin) throw new Error("that block is pinned: unpin it first"); return () => c.bench.splice(st.b, 1); }
+      case "del": { if (block(st.b).pin) throw new Error("that block is pinned. Unpin it before deleting it"); return () => c.bench.splice(st.b, 1); }
     }
     throw new Error("unknown step");
   }
@@ -1415,7 +1415,7 @@
       if (onGoal) { const ex = asExists(c.goal); if (ex[0] === "∃" && !c.kids) tac({ op: "witness", at: where || "" }, "Use", ex[1][1]); }
       else {
         const all = asForall(blk.s, inPlay(game, c)), ex = asExists(blk.s), lk = look(blk.s);
-        if (all[0] === "∀") tac({ op: "spec", at: where || "", b }, "Specialise", all[1][1], sortOf(all[1]) === "s" ? "s" : "n");
+        if (all[0] === "∀") tac({ op: "spec", at: where || "", b }, "Specialize", all[1][1], sortOf(all[1]) === "s" ? "s" : "n");
         if (ex[0] === "∃") tac({ op: "obtain", at: where || "", b }, "Take a witness");
         if ("∧∨↔".includes(lk[0])) tac({ op: "cases", at: where || "", b }, "Cases");
       }

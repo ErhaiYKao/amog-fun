@@ -28,13 +28,13 @@
     "slug": "mathcraft",
     "title": "Mathcraft",
     "signature": "mathcraft : Axioms → Theorems",
-    "blurb": "Prove theorems by crafting them. Axioms are machines that rewrite parts of a block, and every theorem you craft becomes a machine for the next one. A proof of concept: from $a + 0 = a$ and $a + S(b) = S(a+b)$ to $a + b = b + a$, by induction.",
+    "blurb": "Amog gives you $a+0=a$ for free but makes you prove $0+a=a$. The machine you get for that proof can turn $0+(b+c)$ into $b+c$ in one step.",
     "tags": [
       "math",
       "puzzle"
     ],
     "group": "long",
-    "short": "Prove theorems by crafting them; each one becomes a machine.",
+    "short": "Amog gives you a + 0 = a but makes you prove 0 + a = a.",
     "featured": 2
   },
   {

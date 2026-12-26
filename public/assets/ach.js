@@ -110,9 +110,9 @@
     { id: "pal.end", tier: "prop", name: "Return to Sender", desc: "Reach an ending of Palinode." },
     { id: "pal.all", tier: "thm", name: "Palinode", desc: "Find all five endings." },
     // Mathcraft
-    { id: "mc.first", tier: "lemma", name: "Reflexive", desc: "Craft your first theorem in Mathcraft." },
-    { id: "mc.addition", tier: "prop", name: "Commutative Monoid", desc: "Craft every theorem about addition.", math: "$(\\N, +, 0)$ is a commutative monoid: associative, commutative, with identity $0$. All of it follows from two axioms and induction." },
-    { id: "mc.par", tier: "thm", name: "Proof from the Book", desc: "Craft every theorem in no more steps than Amog." },
+    { id: "mc.first", tier: "lemma", name: "Reflexive", desc: "Prove your first theorem in Mathcraft." },
+    { id: "mc.addition", tier: "prop", name: "Commutative Monoid", desc: "Finish every quest in Addition.", math: "From two axioms and induction, you’ve proved that $(\\N,+,0)$ is a commutative monoid. Addition is associative and commutative, and $0$ is its identity." },
+    { id: "mc.par", tier: "thm", name: "Proof from the Book", desc: "Match or beat Amog’s step count on every quest." },
   ];
   const BY = Object.fromEntries(LIST.map(a => [a.id, a]));
 
