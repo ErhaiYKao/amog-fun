@@ -1153,7 +1153,7 @@
         return () => { c.bench = place(c.bench.map((x, i) => (used.includes(i) && !x.pin ? null : x)), st.b, [{ s, deps }]).filter(Boolean); };
       }
       case "induct": {
-        if (!have("induct")) throw new Error("you don't have the induction machine yet");
+        if (!have("induct")) throw new Error("You don’t have the Induction machine yet.");
         if (c.kids) throw new Error("this workshop is already split");
         if (!st.v || upper(st.v)) throw new Error("choose a small letter that represents a natural number");
         if (game.types && game.types[st.v] && game.types[st.v][0] !== "ℕ") throw new Error("induction runs over a number, and " + st.v + " is " + wordT(game.types[st.v]));
@@ -1214,7 +1214,7 @@
         if (!have("have")) throw new Error("you don't have the Lemma machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         const s = term(st.s);
-        if (!isForm(s)) throw new Error("enter a statement for the lemma, such as a+0 = 0+a or P → Q");
+        if (!isForm(s)) throw new Error("Enter a statement for the lemma, such as a+0 = 0+a or P -> Q.");
         for (const v of vars(s)) if (!game.names.has(v) || OUT.has(v)) throw new Error(OUT.has(v) ? v + " isn't in play here. The base case uses 0" : "there is nothing called " + v + " here");
         if (TY) typeIn(s, TY);
         return () => {
@@ -1242,9 +1242,9 @@
         if (!have("fix")) throw new Error("you don't have the Fix machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         const all = asForall(c.goal, inPlay(game, c));                        // a goal A ⊆ B is read as its ∀
-        if (all[0] !== "∀") throw new Error("Fix needs a goal of the form ∀a. … (or A ⊆ B)");
+        if (all[0] !== "∀") throw new Error("Fix needs a goal of the form ∀a. P(a). You can also use it on A ⊆ B, Inj f, or Surj f.");
         const v = st.v || newName(c, all[1][1]);
-        if (!/^[a-z]$/.test(v)) throw new Error("use a small letter for the variable");
+        if (!/^[a-z]$/.test(v)) throw new Error("Choose a lowercase letter for the variable.");
         // the fixed number has to be arbitrary: nothing held, and nothing else in the goal, may speak about it
         if (c.hyps.some(h => vars(h).has(v)) || vars(all).has(v) || sortIn(game, v) !== "n") throw new Error("something here already speaks about " + v + ". Choose an unused letter");
         const goal = subst(all[2], { [all[1][1]]: V(v) }), vt = letterT(all);
@@ -1253,7 +1253,7 @@
       case "spec": {
         if (!have("spec")) throw new Error("you don't have the Specialize machine yet");
         const b = block(st.b), all = asForall(b.s, inPlay(game, c));
-        if (all[0] !== "∀") throw new Error("Specialize takes a block of the form ∀a. … (or A ⊆ B)");
+        if (all[0] !== "∀") throw new Error("Specialize takes a block of the form ∀a. P(a). It also works on A ⊆ B, Inj f, and Surj f.");
         const t = supplied(game, all[1][1], st.t != null ? st.t : st.fill && st.fill[all[1][1]], [], sortFor(letterT(all)));
         fillT(t, letterT(all), {}, all[1][1]);                              // ask a ∀ over elements about an element
         const s = subst(all[2], { [all[1][1]]: t });
@@ -1263,7 +1263,7 @@
         if (!have("witness")) throw new Error("you don't have the Use machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         const ex = asExists(c.goal);                                        // a ≤ b and a < b are read as their ∃
-        if (ex[0] !== "∃") throw new Error("Use needs a goal of the form ∃a. … (or a ≤ b, a ∣ b)");
+        if (ex[0] !== "∃") throw new Error("The Use machine needs a goal of the form ∃a. P(a). It also works on a ≤ b, a < b, a ∣ b, and y ∈ f[A].");
         const t = supplied(game, ex[1][1], st.t != null ? st.t : st.fill && st.fill[ex[1][1]], [], sortFor(letterT(ex)));
         fillT(t, letterT(ex), {}, ex[1][1]);
         const goal = subst(ex[2], { [ex[1][1]]: t });
@@ -1273,10 +1273,10 @@
         if (!have("obtain")) throw new Error("you don't have the Take a witness machine yet");
         if (c.kids) throw new Error("this workshop is already split");
         const b = block(st.b), ex = asExists(b.s);                           // a ≤ b and a < b are read as their ∃
-        if (ex[0] !== "∃") throw new Error("choose a block of the form ∃a. … for Take a witness. Inequalities, divisibility, and image membership also work");
+        if (ex[0] !== "∃") throw new Error("For Take a witness, tap a block of the form ∃a. P(a). Inequalities, divisibility, and image membership also work.");
         const v = st.v || newName(c, ex[1][1]);
         // the witness is a number nothing else is known about: a letter this workshop doesn't speak about
-        if (!/^[a-z]$/.test(v) || spoken(c).has(v)) throw new Error("the witness needs a letter that is new here");
+        if (!/^[a-z]$/.test(v) || spoken(c).has(v)) throw new Error("The witness needs a lowercase letter that’s new here.");
         const s = subst(ex[2], { [ex[1][1]]: V(v) }), rest = without(c.bench, st.b), n = c.hyps.length, vt = letterT(ex);
         return () => { game.names.add(v); if (vt) game.types[v] = vt; c.kids = { kind: "obtain", v, list: [["o", child(c.goal, [...c.hyps, s], [...carry(rest), heldBlock(game, s, n)])]] }; };
       }
@@ -1298,7 +1298,7 @@
       case "reflg": {
         if (c.kids) throw new Error("this workshop is split. Finish each open part");
         if (c.closed) throw new Error("this workshop is already done");
-        if (!reflable(game, c.goal)) throw new Error("refl closes a goal whose two sides are the same");
+        if (!reflable(game, c.goal)) throw new Error("refl closes an equation if its two sides are the same.");
         return () => { c.closed = true; };
       }
       case "pin": { const b = block(st.b); return () => { c.bench[st.b] = b.pin ? { s: b.s, deps: b.deps } : { ...b, pin: true }; }; }

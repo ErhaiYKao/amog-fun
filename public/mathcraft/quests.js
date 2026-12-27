@@ -101,13 +101,13 @@
   const QUESTS = [
     {
       id: "refl0", toy: true, name: "Something from nothing", pay: 2, goal: "0=0", guide: true,
-      intro: "How do you prove something as simple as $0=0$? <b>refl</b> (short for <i>reflexivity</i>) proves $x=x$ for any $x$.",
+      intro: "How can you “prove” something as simple as $0=0$? The <b>refl</b> machine might help. It can prove any equation of the form $x=x$.",
       hint: "Open <b>refl</b> and tap <b>close the goal</b>.",
       proof: [refl("", "0")],
     },
     {
       id: "zz", toy: true, name: "Zero plus zero", pay: 3, needs: ["add0"], goal: "0+0=0", guide: true,
-      intro: "<i>Adding zero</i> lets you replace $a+0$ with $a$. The lever reverses the rule, so you can also put a zero back in.",
+      intro: "You’ve unlocked a new machine, <i>Adding zero</i>. It says that any number plus zero is still that number ($a+0=a$). You can use it to replace $a+0$ with $a$ or vice versa. The idea is to rewrite the goal until it’s easier to prove. Here one rewrite takes you back to the equation you just proved.",
       hint: "Set <i>Adding zero</i> to $a+0 \\to a$ and tap $0+0$ in the goal. Use <b>refl</b> to close $0=0$.",
       proof: [refl("", "0+0"), rw("", [1], "add0")],
     },
@@ -115,13 +115,13 @@
        numeral is unfolded by hand before refl starts reading through them */
     {
       id: "isone", toy: true, name: "1 follows 0", pay: 2, goal: "S(0)=1", strict: true, guide: true, pin: true,
-      intro: "The number after $a$ is its <b>successor</b>, written $S(a)$. Starting at $0$, you can reach any natural number by taking successors. We write $1$ as shorthand for $S(0)$. You can see why we bother once you get to $S(S(S(S(0))))$.",
+      intro: "In Peano arithmetic we build every natural number from $0$ and the <b>successor function</b> $S$. Taking the successor of a number gives you the next one, so $S(6)=7$. Mathcraft treats $2$ as shorthand for $S(1)$, which in turn stands for $S(S(0))$. The <b>Unfold</b> tactic lets you go back and forth one step at a time. Try it on $1$.",
       hint: "Open <b>Unfold</b> and tap $1$. Now both sides say $S(0)$, so <b>refl</b> works.",
       proof: [unfg("", [1]), reflg("")],
     },
     {
       id: "oneone", toy: true, name: "One plus one", pay: 3, needs: ["addS"], goal: "1+1=2", strict: true, pin: true,
-      intro: "To add three, add two and count on one more. In general, <i>Adding a successor</i> gives $a+S(b)=S(a+b)$.",
+      intro: "Since $1=S(0)$, adding one is a special case of <i>Adding a successor</i>. The rule $a+S(b)=S(a+b)$ lets you work out $a+1$ from $a+0$.",
       hint: "Set <i>Adding a successor</i> to $a+S(b) \\to S(a+b)$ and tap $1+1$. Use <i>Adding zero</i> on the $1+0$ inside $S(1+0)$. Unfold $2$ to get $S(1)$ on the right, then close with <b>refl</b>.",
       proof: [rwg("", [0], "addS"), rwg("", [0, 0], "add0"), unfg("", [1]), reflg("")],
       short: { pin: true, hint: "I stamped <i>Adding a successor</i> with $1$ and $0$. That left just the $1+0$ to tidy up", proof: [make("", "addS", { a: "1", b: "0" }), rw("", [1, 0], "add0")] },
@@ -136,13 +136,13 @@
     },
     {
       id: "trans", any: true, world: "eq", name: "Transitivity", pay: 2, goal: "a=b->(b=c->a=c)",
-      intro: "You can use <i>Transitivity</i> and <i>Symmetry</i> on whole equations once you’ve proved them.",
+      intro: "When you write $a=b=c$, you’ve written down two equations. There’s a third one you can read off just by looking at the two ends.",
       hint: "Run <b>Assume</b> twice. Tap <b>use</b> on $b=c$, then tap the $b$ in $a=b$. Finish with <b>✓ use it</b> on $a=c$.",
       proof: [assume(""), assume("a"), rw("aa", [1], "h1")],
     },
     {
       id: "zadd", name: "Zero on the left", pay: 3, needs: ["induct"], goal: "0+a=a", guide: true,
-      intro: "Our two rules for addition cover $a+0$ and $a+S(b)$. Neither tells us what to do with $0+a$ until we know more about $a$. With <b>Induction</b>, we prove the claim for $0$ and show how a proof for $a$ gives us one for $S(a)$.",
+      intro: "<i>Adding zero</i> handles $a+0$, but what about $0+a$? You’ve already proved $0+0=0$. Suppose you can turn a proof of $0+a=a$ into one of $0+S(a)=S(a)$. Starting with your proof for $0$, you’d get one for $1$, then $2$, and so on through all the natural numbers. That’s the idea behind <b>Induction</b>.",
       hint: "Induct on $a$. In the base case use <i>Adding zero</i>. In the step, <i>Adding a successor</i> gives $S(0+a)=S(a)$. Tap <b>use</b> on the pinned induction hypothesis, then tap $0+a$ inside the parentheses. Close each goal with <b>refl</b>.",
       proof: [{ op: "induct", at: "", v: "a" }, refl("b", "0+0"), rw("b", [1], "add0"), refl("s", "0+S(a)"), rw("s", [1], "addS"), rw("s", [1, 0], "h0")],
     },
@@ -174,7 +174,7 @@
     /* ---- propositions: implication only, by assuming and by modus ponens ---- */
     {
       id: "pid", world: "prop", after: ["zz"], name: "Identity", pay: 2, needs: ["assume"], goal: "P->P", guide: true,
-      intro: "$P$ and $Q$ stand for statements. To prove $P \\to Q$ (“if $P$, then $Q$”), assume $P$ and prove $Q$. Here the assumption and the goal are the same.",
+      intro: "The letters $P$ and $Q$ stand for statements. To prove $P \\to Q$ (“if $P$, then $Q$”), you can assume $P$ while you prove $Q$. Try reading this first goal with “it’s raining” in place of $P$.",
       hint: "Run <b>Assume</b>. The $P$ on your bench matches the new goal. Tap <b>✓ use it</b>.",
       proof: [assume("")],
     },
@@ -188,8 +188,8 @@
       /* Modus ponens is Identity with P → Q in its slot (airetho): a theorem, not an axiom. Its id is the old
          shop machine's, so proofs that used the bought one replay unchanged. */
       id: "mp", world: "prop", name: "Modus ponens", pay: 2, goal: "(P->Q)->(P->Q)",
-      intro: "Once you have <i>Modus ponens</i>, you can give it $P \\to Q$ and $P$ to get $Q$. To prove the rule itself, read the goal aloud, pausing at the middle arrow.",
-      hint: "Open <i>Identity</i>. Enter $P \\to Q$ in the $P$ slot and tap <b>make the block</b>.",
+      intro: "A rule of the form $A \\to (B \\to C)$ can take two inputs. A proof of $A$ gives you the rule $B \\to C$, and a proof of $B$ then gives you $C$. For <i>Modus ponens</i>, the two inputs are $P \\to Q$ and $P$, so the output is $Q$.",
+      hint: "The $P$ in <i>Identity</i> can stand for a whole implication. Enter <code>P -&gt; Q</code> in its $P$ slot and tap <b>make the block</b>.",
       proof: [make("", "pid", { P: "P->Q" })],
     },
     {
@@ -206,8 +206,8 @@
     },
     {
       id: "pdist", takes: 2, world: "prop", name: "Distributing an assumption", pay: 5, goal: "(P->(Q->R))->((P->Q)->(P->R))",
-      intro: "A rule normally uses up its inputs. Tap ⚲ to pin a block you’ll need again.",
-      hint: "Assume three times and pin $P$. Use <i>Modus ponens</i> with each implication and $P$. Use it once more with $Q \\to R$ and $Q$.",
+      intro: "Both rules need $P$. One gives you $Q \\to R$ and the other gives you $Q$. If you pin a block, it stays on the bench after you use it.",
+      hint: "Assume three times and pin $P$. With <i>Modus ponens</i>, use $P$ once to get $Q \\to R$ and again to get $Q$. A final use of <i>Modus ponens</i> gives you $R$.",
       proof: [assume(""), assume("a"), assume("aa"), dup("aaa", 2), mp("aaa", 0, 2), mp("aaa", 1, 2), mp("aaa", 0, 1)],
     },
 
@@ -217,12 +217,12 @@
       intro: "We write $\\bot$ for falsehood and $\\lnot P$ for “not $P$.” Mathcraft defines $\\lnot P$ as $P \\to \\bot$. To prove it, assume $P$ and derive a contradiction.",
       hint: "Run <b>Assume</b> twice. Use <i>Modus ponens</i> on $P \\to \\bot$ and $P$.",
       proof: [assume(""), assume("a"), mp("aa", 1, 0)],
-      short: { hint: "Put $\\bot$ in the second slot of <i>Modus ponens</i>. The two assumptions come out in the wrong order. I used <i>Swapping assumptions</i> from Implication", proof: [make("", "mp", { P: "P", Q: "false" }), rule("", 0, "pswap")] },
+      short: { hint: "I put <code>false</code> in the $Q$ slot of <i>Modus ponens</i>. The two assumptions come out in the wrong order. I used <i>Swapping assumptions</i> from Implication", proof: [make("", "mp", { P: "P", Q: "false" }), rule("", 0, "pswap")] },
     },
     {
       id: "lefq", world: "logic", name: "From false, anything", pay: 3, needs: ["dne"], goal: "false->P",
-      intro: "With $\\bot$ on the bench you can prove anything, including that it’s Tuesday. The new axiom <i>Double negation</i> lets you deduce $P$ from $\\lnot\\lnot P$.",
-      hint: "Assume $\\bot$. Use <i>Weakening</i> with $\\lnot P$ in the spare slot. That gives $\\lnot P \\to \\bot$, so <i>Double negation</i> finishes the proof.",
+      intro: "With $\\bot$ on the bench you can prove anything, including that it’s Tuesday. After all, for $\\bot \\to P$ to be false, its premise would have to be true. You can prove it here with <i>Double negation</i>, the new axiom that lets you deduce $P$ from $\\lnot\\lnot P$.",
+      hint: "Assume $\\bot$. On <i>Weakening</i>, enter <code>not P</code> in the $Q$ slot in the “tell it” row. Tap the $\\bot$ block to get $\\lnot P \\to \\bot$. Give that block to <i>Double negation</i>.",
       proof: [assume(""), rule("a", 0, "pk", [], { Q: "P->false" }), rule("a", 0, "dne")],
     },
     {
@@ -230,24 +230,24 @@
       intro: "Every square is a rectangle. If a shape isn’t a rectangle, it can’t be a square.",
       hint: "Assume twice. Use <i>Chain</i> on $P \\to Q$ and $Q \\to \\bot$ to get $P \\to \\bot$.",
       proof: [assume(""), assume("a"), rule("aa", 0, "pchain", [1])],
-      short: { hint: "<i>Chain</i> has three slots. I put $\\bot$ in the last one", proof: [make("", "pchain", { P: "P", Q: "Q", R: "false" })] },
+      short: { hint: "<i>Chain</i> has three slots. I put <code>false</code> in the last one", proof: [make("", "pchain", { P: "P", Q: "Q", R: "false" })] },
     },
     {
       id: "le", world: "logic", name: "Or: from the left", pay: 3, goal: "P->P|Q",
-      intro: "In Mathcraft, $P \\lor Q$ means $\\lnot P \\to Q$. You can use <b>Assume</b> on an “or” goal without unfolding it first.",
-      hint: "Assume twice. Use <i>Modus ponens</i> on $\\lnot P$ and $P$ to get $\\bot$. Now use <i>From false, anything</i> to get $Q$.",
+      intro: "Suppose I tell you I ordered tea or coffee. I might have ordered both, but if I didn’t order tea, I must have ordered coffee. Mathcraft uses that last implication, $\\lnot P \\to Q$, as its definition of $P \\lor Q$.",
+      hint: "Assume $P$. Open the <b>Assume</b> machine and tap <b>run</b> again. It reads $P \\lor Q$ as $\\lnot P \\to Q$, so you get $\\lnot P$. Use <i>Modus ponens</i> on $\\lnot P$ and $P$ to get $\\bot$. On <i>From false, anything</i>, put $Q$ in the “tell it” row and tap the $\\bot$ block.",
       proof: [assume(""), assume("a"), mp("aa", 1, 0), rule("aa", 0, "lefq", [], { P: "Q" })],
     },
     {
       id: "lre", world: "logic", name: "Or: from the right", pay: 2, goal: "Q->P|Q",
-      intro: "Knowing $Q$ is enough too.",
+      intro: "If you saw me order coffee, you can vouch for “tea or coffee” without asking about the tea.",
       hint: "Assume $Q$, then $\\lnot P$. Finish with the $Q$ already on the bench.",
       proof: [assume(""), assume("a")],
       short: { hint: "Written out in full, $Q \\to (\\lnot P \\to Q)$ is an instance of <i>Weakening</i>", proof: [make("", "pk", { P: "Q", Q: "P->false" })] },
     },
     {
       id: "landi", takes: 2, world: "logic", name: "And: make", pay: 3, goal: "P->(Q->P&Q)",
-      intro: "We write $P \\land Q$ for “$P$ and $Q$.” Mathcraft defines it as $\\lnot(P \\to \\lnot Q)$. If you know both $P$ and $Q$, can you rule out $P \\to \\lnot Q$?",
+      intro: "“If I ordered tea, I didn’t order coffee.” The only way that can be false is if I ordered both. That’s how Mathcraft defines $P \\land Q$ (“$P$ and $Q$”). It’s the negation of $P \\to \\lnot Q$, written $\\lnot(P \\to \\lnot Q)$.",
       hint: "Assume $P$, $Q$, and $P \\to \\lnot Q$. Use <i>Modus ponens</i> to get $\\lnot Q$, then use it again with $Q$.",
       proof: [assume(""), assume("a"), assume("aa"), mp("aaa", 2, 0), mp("aaa", 1, 0)],
     },
@@ -259,7 +259,7 @@
     },
     {
       id: "landr", world: "logic", name: "And: right", pay: 3, goal: "P&Q->Q",
-      intro: "Compare your step count here with the one for <i>And: left</i>.",
+      intro: "On paper you might get away with writing “similarly.” Here the definition $\\lnot(P \\to \\lnot Q)$ makes it a little easier to get $Q$ out than it was to get $P$ out.",
       hint: "Assume $P \\land Q$, apply <i>Double negation</i>, and assume $\\lnot Q$. Apply the $P \\land Q$ block, then assume $P$. The goal is now the $\\lnot Q$ you assumed earlier.",
       proof: [assume(""), applyR("a", "dne"), assume("a1"), applyB("a1a", 0), assume("a1a1")],
     },
@@ -290,13 +290,13 @@
     {
       id: "lo", world: "logic", name: "Or commutes", pay: 4, goal: "P|Q->Q|P",
       intro: "The proof has to work even if you don’t know which alternative is true.",
-      hint: "Assume $P \\lor Q$ and split it with <b>Cases</b>. In the $P$ workshop use <i>Or: from the right</i> with $Q$ on the left. In the $Q$ workshop use <i>Or: from the left</i> with $P$ on the right.",
+      hint: "Assume $P \\lor Q$ and use <b>Cases</b> on the block. The goal in each workshop is $Q \\lor P$. With $P$ on the bench, tap <b>right</b> on the goal. With $Q$, tap <b>left</b>.",
       proof: [assume(""), cases("a", 0), rule("ap", 0, "lre", [], { P: "Q" }), rule("aq", 0, "le", [], { Q: "P" })],
     },
     {
       id: "lt", world: "logic", name: "True can be dropped", pay: 2, goal: "(true->P)->P",
       intro: "We have a symbol for truth too, $\\top$. It stands for $\\bot \\to \\bot$.",
-      hint: "Assume $\\top \\to P$. Stamp <i>Identity</i> with $\\bot$, then fold $\\bot \\to \\bot$ into $\\top$ with <b>Unfold</b>. Use <i>Modus ponens</i> to finish.",
+      hint: "Assume $\\top \\to P$. On <i>Identity</i>, enter <code>false</code> in the $P$ slot and tap <b>make the block</b>. It says $\\bot \\to \\bot$, usually shown as $\\lnot\\bot$. Use <b>Unfold</b> to fold it into $\\top$, then finish with <i>Modus ponens</i>.",
       proof: [assume(""), make("a", "pid", { P: "false" }), { op: "unfold", at: "a", b: 1, path: [], as: "⊤" }, mp("a", 0, 1)],
     },
     {
@@ -304,11 +304,11 @@
       intro: "If it had rained, the grass would be wet. The grass is dry, so it hasn’t rained.",
       hint: "Assume the conjunction and split it with <b>Cases</b>. To prove $\\lnot P$, assume $P$. Use <i>Modus ponens</i> to get $Q$ and again to get $\\bot$.",
       proof: [assume(""), cases("a", 0), assume("a"), mp("aa", 0, 2), mp("aa", 1, 0)],
-      short: { hint: "I put $\\bot$ in the last slot of <i>Chain</i> again. <i>Uncurrying</i> puts the two premises on a single block", proof: [make("", "pchain", { P: "P", Q: "Q", R: "false" }), applyR("", "lu")] },
+      short: { hint: "I put <code>false</code> in the last slot of <i>Chain</i> again. <i>Uncurrying</i> puts the two premises on a single block", proof: [make("", "pchain", { P: "P", Q: "Q", R: "false" }), applyR("", "lu")] },
     },
     {
       id: "lem", world: "logic", name: "Excluded middle", pay: 2, goal: "P|(P->false)",
-      intro: "You can prove this without settling $P$.",
+      intro: "I either ordered tea or I didn’t. You can prove $P \\lor \\lnot P$ without finding out what I ordered.",
       curious: "Mathcraft defines $P \\lor Q$ as $\\lnot P \\to Q$. So $P \\lor \\lnot P$ amounts to $\\lnot P \\to \\lnot P$, which holds even in intuitionistic logic. Where did we use classical logic? In <i>Or: by cases</i>, we needed double negation elimination to justify reasoning by cases with this definition. In intuitionistic logic, $P \\lor Q$ implies $\\lnot P \\to Q$, but the converse fails in general.",
       hint: "Expand $P \\lor \\lnot P$ and look at the two sides of the arrow.",
       proof: [assume("")],
@@ -325,8 +325,8 @@
        rewrites numbers. The laws of logic, most of them crafted by rewriting instead of by assuming. ---- */
     {
       id: "ir", world: "iff", after: ["lo"], name: "If and only if", pay: 2, goal: "P<->P", guide: true,
-      intro: "Read $P \\leftrightarrow Q$ as “$P$ if and only if $Q$.” It means $(P \\to Q) \\land (Q \\to P)$, so there are two directions to prove. Once you have $P \\leftrightarrow P$, you can use it on statements much as you use <b>refl</b> on equations.",
-      hint: "Stamp <i>Identity</i> with $P$ before you tap <b>split</b>. Both workshops inherit the block $P \\to P$.",
+      intro: "Read $P \\leftrightarrow Q$ as “$P$ if and only if $Q$.” It means $(P \\to Q) \\land (Q \\to P)$, so there are two directions to prove. Why bother proving $P \\leftrightarrow P$? Later you can stamp a block with the same statement on both sides and rewrite just one of them.",
+      hint: "The <b>split</b> button on the goal opens a workshop for each direction. Since both need $P \\to P$, stamp <i>Identity</i> with $P$ before you split. That way both workshops inherit the block.",
       proof: [make("", "pid", { P: "P" }), applyR("", "landi")],
     },
     {
@@ -339,7 +339,7 @@
     {
       id: "idm", world: "iff", name: "De Morgan: not or", pay: 3, goal: "not (P|Q)<->not P&not Q",
       intro: "“I ordered neither tea nor coffee” rules out tea and rules out coffee. The converse is part of De Morgan’s law too.",
-      hint: "Stamp <i>If and only if</i> with $\\lnot(P \\lor Q)$. Unfold the $\\lor$ on the right and compare what you get with the definition of $\\lnot P \\land \\lnot Q$.",
+      hint: "Stamp <i>If and only if</i> with <code>not (P or Q)</code>. Unfold the $\\lor$ on the right and compare what you get with the definition of $\\lnot P \\land \\lnot Q$.",
       amog: "On the right I got $\\lnot(\\lnot P \\to Q)$. I’d expected to be getting rid of negations. It turned out I needed two more on the $Q$.",
       proof: [make("", "ir", { P: "not (P|Q)" }), unf("", [1, 0]), rw("", [1, 0, 1], "idn", "rl")],
     },
@@ -360,7 +360,7 @@
     {
       id: "ioc", world: "iff", name: "Or commutes", pay: 2, goal: "P|Q<->Q|P",
       intro: "Once you’ve proved this, you can swap the alternatives in any $P \\lor Q$, even under a negation.",
-      hint: "Stamp <i>Or commutes</i> from Logic with $P,Q$ and again with $Q,P$. Join the two blocks with <i>And: make</i>.",
+      hint: "Stamp <i>Or commutes</i> from Logic twice, first with $P$ and $Q$, then with $Q$ and $P$. Join the two blocks with <i>And: make</i>.",
       amog: "I paid you once for <i>Or commutes</i> and got to use it twice.",
       proof: both("lo", { P: "P", Q: "Q" }, { P: "Q", Q: "P" }),
     },
@@ -373,38 +373,38 @@
     {
       id: "icur", world: "iff", name: "Currying", pay: 2, goal: "(P&Q->R)<->(P->(Q->R))",
       intro: "A rule that takes two inputs together can also take them one at a time.",
-      hint: "Tap <b>split</b>. Stamp <i>Currying</i> from Logic in the first workshop and <i>Uncurrying</i> in the second. Use the same $P,Q,R$ in both.",
+      hint: "Tap <b>split</b>. Stamp <i>Currying</i> from Logic in the first workshop and <i>Uncurrying</i> in the second. The inputs are $P$, $Q$, and $R$ both times.",
       amog: "I kept both implications on the bench and joined them with <i>And: make</i>. The order matters here. Switching the blocks gives the reverse equivalence.",
       proof: both("lc", { P: "P", Q: "Q", R: "R" }, { P: "P", Q: "Q", R: "R" }).map((st, k) => (k === 1 ? { ...st, m: "lu" } : st)),
     },
     {
       id: "iaa", world: "iff", name: "And associates", pay: 4, goal: "(P&Q)&R<->P&(Q&R)",
-      intro: "Parentheses in a chain of $\\land$ signs make no difference.",
+      intro: "Either way you get all three statements. The parentheses tell you which two will still be paired up after one use of <b>Cases</b>.",
       hint: "Tap <b>split</b> and assume the premise in each workshop. Use <b>Cases</b> twice to separate $P$, $Q$, and $R$. Use <i>And: make</i> twice, starting with the pair inside the new parentheses.",
       proof: [applyR("", "landi"),
         assume("1"), cases("1a", 0), cases("1a", 0), rule("1a", 1, "landi", [2]), rule("1a", 0, "landi", [1]),
         assume("2"), cases("2a", 0), cases("2a", 1), rule("2a", 0, "landi", [1]), rule("2a", 0, "landi", [1])],
-      short: { hint: "Unfold the outer $\\land$. I used <i>Currying</i> forward on $(P \\land Q) \\to \\lnot R$, then backward one level further in", proof: [make("", "ir", { P: "(P&Q)&R" }), unf("", [1]), rw("", [1, 0], "icur"), rw("", [1, 0, 1], "icur", "rl")] },
+      short: { hint: "I stamped $(P \\land Q) \\land R$ on both sides and unfolded the outer $\\land$ on the right. I used <i>Currying</i> forward on $(P \\land Q) \\to \\lnot R$ and backward on $Q \\to \\lnot R$", proof: [make("", "ir", { P: "(P&Q)&R" }), unf("", [1]), rw("", [1, 0], "icur"), rw("", [1, 0, 1], "icur", "rl")] },
     },
     {
       id: "ioa", world: "iff", name: "Or associates", pay: 4, goal: "(P|Q)|R<->P|(Q|R)",
-      intro: "The same goes for $\\lor$.",
-      hint: "Stamp <i>If and only if</i> with $(P \\lor Q) \\lor R$. On the right, unfold the outer $\\lor$. Use De Morgan’s law on the premise of the implication, then try <i>Currying</i>.",
+      intro: "When you take cases on $(P \\lor Q) \\lor R$, you deal with $R$ separately. On the other side, $P$ gets a workshop of its own.",
+      hint: "Stamp <i>If and only if</i> with <code>(P or Q) or R</code>. On the right, unfold the outer $\\lor$. Use <i>De Morgan: not or</i> on the premise of the implication, then try <i>Currying</i>.",
       amog: "After using De Morgan’s law I had $(\\lnot P \\land \\lnot Q) \\to R$. One use of <i>Currying</i> gave me $\\lnot P \\to (\\lnot Q \\to R)$, which is the other side written out.",
       proof: [make("", "ir", { P: "(P|Q)|R" }), unf("", [1]), rw("", [1, 0], "idm"), rw("", [1], "icur")],
     },
     {
       id: "iof", world: "iff", name: "Or with false", pay: 2, goal: "P|false<->P",
       intro: "One of the two alternatives is impossible.",
-      hint: "Write out both the “or” and the “not.” Count the arrows pointing to $\\bot$.",
+      hint: "Tap <b>split</b>. Going forward, assume $P \\lor \\bot$ and use <b>Cases</b>. One case gives you $P$ directly. In the other, use <i>From false, anything</i>. Going back, assume $P$ and tap <b>left</b> on the goal. For a shortcut, write out $P \\lor \\bot$ and count the negations.",
       amog: "I got $P \\lor \\bot$ for the price of $\\lnot\\lnot P$. They both mean $(P \\to \\bot) \\to \\bot$.",
       proof: [make("", "idn", { P: "P" })],
     },
     {
       id: "iat", plain: true, world: "iff", name: "And with true", pay: 3, goal: "P&true<->P",
-      intro: "Adding “and $0=0$” to a claim changes nothing.",
-      hint: "Unfold $P \\land \\top$. The awkward bit is $\\lnot\\top$. Write $\\top$ as $\\bot \\to \\bot$ and look again.",
-      amog: "I stamped $\\lnot\\lnot P \\leftrightarrow P$. On the left, replace the $\\bot$ inside $\\lnot P$ with $\\lnot\\lnot\\bot$. That’s $\\lnot\\top$.",
+      intro: "Adding “and $0=0$” to a claim changes nothing. Any true statement would do. Mathcraft uses $\\top$ for truth and defines it as $\\bot \\to \\bot$.",
+      hint: "For a direct proof, tap <b>split</b>. Going forward, assume $P \\land \\top$ and use <b>Cases</b>. Going back, assume $P$ before you split the goal. You can prove $\\top$ by assuming $\\bot$ and using that very block. For a shorter proof, compare $\\lnot\\top$ with $\\lnot\\lnot\\bot$.",
+      amog: "I stamped $\\lnot\\lnot P \\leftrightarrow P$ and used <b>Unfold</b> to show the arrows. On the left I had $(P \\to \\bot) \\to \\bot$. I used <i>Double negation</i> backward on the first $\\bot$, since $\\lnot\\lnot\\bot$ is just $\\lnot\\top$.",
       proof: [make("", "idn", { P: "P" }), rw("", [0, 0, 1], "idn", "rl")],
     },
     {
@@ -416,7 +416,7 @@
     {
       id: "iafl", world: "iff", name: "And with false", pay: 3, goal: "P&false<->false",
       intro: "A proof of $P \\land \\bot$ would already contain a proof of $\\bot$.",
-      hint: "Tap <b>split</b>. In the first workshop, assume $P \\land \\bot$ and use <b>Cases</b>. In the second, stamp <i>From false, anything</i> with $P \\land \\bot$.",
+      hint: "Tap <b>split</b>. In the first workshop, assume $P \\land \\bot$ and use <b>Cases</b>. In the second, stamp <i>From false, anything</i> with <code>P and false</code>.",
       proof: [applyR("", "landi"), assume("1"), cases("1a", 0), make("2", "lefq", { P: "P&false" })],
     },
     {
@@ -424,7 +424,7 @@
       intro: "Amog offers you a choice of $P$ or $P$.",
       hint: "Split the goal. In the forward direction assume $P \\lor P$ and use <b>Cases</b>. Both workshops give you $P$. In reverse, assume $P$ and use <i>Or: from the left</i>.",
       proof: [applyR("", "landi"), assume("1"), cases("1a", 0), assume("2"), rule("2a", 0, "le", [], { Q: "P" })],
-      short: { pin: true, hint: "I went back to Logic for <i>Peirce’s law</i>. With $\\bot$ in the $Q$ slot it says exactly $(P \\lor P) \\to P$", proof: [applyR("", "landi"), make("1", "lpeirce", { P: "P", Q: "false" }), make("2", "le", { P: "P", Q: "P" })] },
+      short: { pin: true, hint: "I went back to Logic for <i>Peirce’s law</i>. With <code>false</code> in the $Q$ slot it says exactly $(P \\lor P) \\to P$", proof: [applyR("", "landi"), make("1", "lpeirce", { P: "P", Q: "false" }), make("2", "le", { P: "P", Q: "P" })] },
     },
     {
       id: "iaid", world: "iff", name: "And with itself", pay: 3, goal: "P&P<->P",
@@ -457,7 +457,7 @@
     {
       id: "qs", world: "quant", name: "A right identity is zero", pay: 3, needs: ["spec"], goal: "(forall a. a+b=a)->b=0", guide: true,
       intro: "The assumption says that adding $b$ leaves every number unchanged. With <b>Specialize</b> you get to choose which number to try.",
-      hint: "Assume and specialize the block to $0$. Use <i>Zero on the left</i> on $0+b=0$ to get $b=0$.",
+      hint: "Assume the premise. In <b>Specialize</b>, choose $0$ and tap the assumption. The block becomes $0+b=0$. With <i>Zero on the left</i> it becomes $b=0$.",
       proof: [assume(""), spec("a", 0, "0"), rw("a", [0], "zadd")],
     },
     {
@@ -474,39 +474,39 @@
     },
     {
       id: "qex", toy: true, world: "quant", name: "There is one", pay: 4, goal: "exists a. a+a=a",
-      intro: "$\\exists a$ means “there is a number $a$.” Mathcraft defines $\\exists a.\\ P(a)$ as $\\lnot\\forall a.\\ \\lnot P(a)$. In words, it’s false that every number fails the test.",
-      hint: "<b>Assume</b> gives you $\\forall a.\\ \\lnot(a+a=a)$. Specialize to $0$. Now make a $0+0=0$ block and use <i>Modus ponens</i> to get the contradiction.",
+      intro: "$\\exists a$ means “there is a number $a$.” Mathcraft defines $\\exists a.\\,P(a)$ as $\\lnot\\forall a.\\,\\lnot P(a)$. In words, it’s false that every number fails the test.",
+      hint: "<b>Assume</b> gives you $\\forall a.\\,\\lnot(a+a=a)$. Specialize to $0$. Now make a $0+0=0$ block and use <i>Modus ponens</i> to get the contradiction.",
       proof: [assume(""), spec("a", 0, "0"), refl("a", "0+0"), { ...rw("a", [1], "add0"), b: 1 }, mp("a", 0, 1)],
     },
     {
       id: "qw", toy: true, world: "quant", name: "Every number has a next one", pay: 3, needs: ["witness"], goal: "exists b. b=S(a)",
-      intro: "A <b>witness</b> is an example that proves an existence claim. For instance, $3$ is a witness for $\\exists b.\\ b+b=6$. You can now enter a witness directly in <b>Use</b>.",
-      hint: "Enter $S(a)$ in <b>Use</b>. Close $S(a)=S(a)$ with <b>refl</b>.",
+      intro: "The $0$ you found in the last quest is called a <b>witness</b>. It’s an example that proves $\\exists a.\\,a+a=a$, since $0+0=0$. With <b>Use</b>, you can give the witness first and then prove it works.",
+      hint: "In <b>Use</b>, enter $S(a)$ and tap <b>run</b>. Close $S(a)=S(a)$ with <b>refl</b>.",
       proof: [witness("", "S(a)"), refl("w", "S(a)")],
     },
     {
       id: "qzs", world: "quant", name: "Zero or a successor", pay: 5, goal: "a=0|exists b. a=S(b)",
-      intro: "Every natural number is either $0$ or the successor of another natural number.",
-      hint: "Induct on $a$. Prove $0=0$ on the left in the base case. In the step, choose the right side and use $a$ as the witness for $\\exists b.\\ S(a)=S(b)$. You won’t need the induction hypothesis.",
+      intro: "When you count up from $0$ to $a$, either you’re there already or you say some number just before $a$.",
+      hint: "Induct on $a$. Prove $0=0$ on the left in the base case. In the step, choose the right side and use $a$ as the witness for $\\exists b.\\,S(a)=S(b)$. You won’t need the induction hypothesis.",
       proof: [induct("a"), refl("b", "0"), rule("b", 0, "le", [], { Q: "exists b. 0=S(b)" }), applyR("s", "lre"), witness("s1", "a"), refl("s1w", "S(a)")],
     },
     {
       id: "qo", any: true, world: "quant", name: "Whoever it is", pay: 4, needs: ["obtain"], goal: "(exists a. P(a))->exists a. P(a)|Q(a)",
-      intro: "Someone has found a number with property $P$ and neglected to tell you which one. <b>Take a witness</b> lets you give it a name.",
-      hint: "Assume the premise, open <b>Take a witness</b>, and tap the existential block. If you leave the name blank, Mathcraft picks a letter. Enter the witness’s letter in <b>Use</b> and tap <b>left</b>.",
+      intro: "With <b>Use</b>, you got to choose the witness. This time someone has found a number with property $P$ and neglected to tell you which one. <b>Take a witness</b> lets you give it a name.",
+      hint: "Assume the premise, open <b>Take a witness</b>, and tap the existential block. If you leave the name blank, Mathcraft picks a letter. In <b>Use</b>, enter that letter and tap <b>run</b>. Then tap <b>left</b> on the goal.",
       proof: [assume(""), obtain("a", 0), witness("ao", "a"), rule("aow", 0, "le", [], { Q: "Q(a)" })],
     },
     {
       id: "qdm", any: true, world: "quant", name: "Not all", pay: 4, goal: "not (forall a. P(a))<->exists a. not P(a)",
       intro: "If a claim about every number is false, some number must be a counterexample.",
-      hint: "Expand the existential quantifier on the right. That gives $\\lnot\\forall a.\\ \\lnot\\lnot P(a)$. Use the equivalence <i>Double negation</i> inside the quantifier, then close the matching sides with <i>If and only if</i>.",
-      amog: "The double negation belongs around $P(a)$, inside the $\\forall$. I started with $\\lnot\\forall a.\\ P(a)$ on both sides and rewrote the right.",
+      hint: "Expand the existential quantifier on the right to get $\\lnot\\forall a.\\,\\lnot\\lnot P(a)$. Use <i>Double negation</i> on $\\lnot\\lnot P(a)$ inside the quantifier. With the two sides identical, tap <b>refl&nbsp;✓</b> if it’s there, or stamp <i>If and only if</i> with <code>not (forall a. P(a))</code>.",
+      amog: "The double negation belongs around $P(a)$, inside the $\\forall$. I started with $\\lnot\\forall a.\\,P(a)$ on both sides and rewrote the right.",
       proof: [make("", "ir", { P: "not forall a. P(a)" }), rw("", [1, 0, 0], "idn", "rl")],
     },
     {
       id: "qen", any: true, world: "quant", name: "Quantifier De Morgan", pay: 3, goal: "not (exists a. P(a))<->forall a. not P(a)",
       intro: "“There are no solutions” and “every candidate fails” say the same thing.",
-      hint: "Expand $\\lnot\\exists a.\\ P(a)$. The two negations now sit outside the whole statement $\\forall a.\\ \\lnot P(a)$. Stamp the corresponding equivalence.",
+      hint: "Expand $\\lnot\\exists a.\\,P(a)$. The two negations now sit outside the whole statement $\\forall a.\\,\\lnot P(a)$. Stamp the corresponding equivalence.",
       proof: [make("", "idn", { P: "forall a. not P(a)" })],
     },
 
@@ -515,7 +515,7 @@
        Two axioms: nothing is in ∅ (airetho), and Extensionality. Written for the pin rules directly. ---- */
     {
       id: "sref", world: "set", after: ["qand"], name: "Inside itself", pay: 2, goal: "A subset A", guide: true, pin: true,
-      intro: "We write $x \\in A$ when $x$ belongs to the set $A$. If every element of $A$ also belongs to $B$, we call $A$ a <b>subset</b> of $B$ and write $A \\subseteq B$. That’s shorthand for $\\forall x.\\ (x \\in A \\to x \\in B)$.",
+      intro: "We write $x \\in A$ when $x$ belongs to the set $A$. If every element of $A$ also belongs to $B$, we call $A$ a <b>subset</b> of $B$ and write $A \\subseteq B$. That’s shorthand for $\\forall x.\\,(x \\in A \\to x \\in B)$.",
       hint: "Run <b>Fix</b>. The goal is $x \\in A \\to x \\in A$. Assume the premise and use the resulting block.",
       proof: [fix(""), assume("f")],
     },
@@ -539,8 +539,8 @@
     },
     {
       id: "sempty", world: "set", name: "Nothing is inside everything", pay: 3, goal: "empty subset A", pin: true,
-      intro: "To show $\\emptyset \\subseteq A$, check every element of $\\emptyset$. There are none, so you finish early.",
-      hint: "After <b>Fix</b> and <b>Assume</b>, use <i>Nothing in the empty set</i> to get $\\bot$. Give it to <i>From false, anything</i> with $x \\in A$ as the conclusion.",
+      intro: "What would a counterexample to $\\emptyset \\subseteq A$ look like? It would have to be an element of the empty set that’s missing from $A$.",
+      hint: "After <b>Fix</b> and <b>Assume</b>, use <i>Nothing in the empty set</i> to get $\\bot$. On <i>From false, anything</i>, enter <code>x in A</code> in the “tell it” row and tap the $\\bot$ block.",
       proof: [fix(""), assume("f"), rule("fa", 0, "enone"), rule("fa", 0, "lefq", [], { P: "x in A" })],
     },
     {
@@ -552,31 +552,31 @@
     {
       id: "sucomm", world: "set", name: "Unions commute", pay: 4, needs: ["ext"], goal: "A cup B = B cup A", guide: true, pin: true,
       intro: "The axiom of <i>Extensionality</i> lets you prove two sets equal by checking that they have exactly the same elements. For example, $\\{1,2\\}=\\{2,1\\}$.",
-      hint: "Apply <i>Extensionality</i> and fix $x$. If <i>Or commutes</i> has a double arrow, stamp it with $x \\in A$ and $x \\in B$. If it has a single arrow, tap <b>split</b> and stamp it once in each direction.",
+      hint: "Apply <i>Extensionality</i> and fix $x$. If <i>Or commutes</i> has a double arrow, stamp it with <code>x in A</code> and <code>x in B</code>. If it has a single arrow, tap <b>split</b> and stamp it once in each direction.",
       proof: [applyR("", "ext"), fix("1"), make("1f", "ioc", { P: "x in A", Q: "x in B" })],
     },
     {
       id: "sidem", world: "set", name: "Union with itself", pay: 5, goal: "A cup A = A", pin: true,
       intro: "$\\{1,1,1\\}$ has one element.",
-      hint: "Apply <i>Extensionality</i>, fix $x$, and tap <b>split</b>. Going forward, assume membership in the union and use <b>Cases</b>. Going back, assume $x \\in A$ and choose either side.",
+      hint: "Apply <i>Extensionality</i>, fix $x$, and tap <b>split</b>. Going forward, assume membership in the union and use <b>Cases</b>. Going back, assume $x \\in A$ and tap either <b>left</b> or <b>right</b>.",
       proof: [applyR("", "ext"), fix("1"), applyR("1f", "landi"), assume("1f1"), cases("1f1a", 0), assume("1f2"), applyR("1f2a", "le")],
     },
     {
       id: "sdist", world: "set", name: "∩ over ∪", pay: 3, goal: "A cap (B cup C) = (A cap B) cup (A cap C)", pin: true,
       intro: "The membership test for $A \\cap (B \\cup C)$ has the same shape as $P \\land (Q \\lor R)$.",
-      hint: "Apply <i>Extensionality</i> and fix $x$. If you have <i>Distributivity</i> from Equivalence, stamp it with $x \\in A$, $x \\in B$, and $x \\in C$. Otherwise tap <b>split</b>. In each direction, assume the premise and use <b>Cases</b> to separate the $B$ and $C$ cases. You’ll need $x \\in A$ in both.",
+      hint: "Apply <i>Extensionality</i> and fix $x$. If you have <i>Distributivity</i> from Equivalence, stamp it with <code>x in A</code>, <code>x in B</code>, and <code>x in C</code>. Otherwise tap <b>split</b>. In each direction, assume the premise and use <b>Cases</b> to separate the $B$ and $C$ cases. You’ll need $x \\in A$ in both.",
       proof: [applyR("", "ext"), fix("1"), make("1f", "idist", { P: "x in A", Q: "x in B", R: "x in C" })],
     },
     {
       id: "sdm", world: "set", name: "Taking away a union", pay: 5, goal: "A minus (B cup C) = (A minus B) minus C", pin: true,
       intro: "The difference $A \\setminus B$ consists of the elements of $A$ that aren’t in $B$. For example, $\\{1,2,3\\} \\setminus \\{2,4\\}=\\{1,3\\}$. It doesn’t matter that $4$ wasn’t there to begin with.",
-      hint: "Apply <i>Extensionality</i> and fix $x$. Tap <b>split</b>. Going forward, rule out $x \\in B$ and $x \\in C$ separately. Either would put $x$ in $B \\cup C$. Going back, assume $x \\in B \\cup C$ and use <b>Cases</b> on that assumption. Each case contradicts a block on the bench. With the Equivalence theorems you can skip the split. Use <b>Unfold</b> on the left, rewrite the left with <i>De Morgan: not or</i> and the right with <i>And associates</i>, then finish with <i>If and only if</i>.",
+      hint: "Apply <i>Extensionality</i> and fix $x$. Tap <b>split</b>. Going forward, assume the premise and use <b>Cases</b>. You have $x \\in A$. Neither $x \\in B$ nor $x \\in C$ is possible, since either would put $x$ in $B \\cup C$. Going back, assume the premise and use <b>Cases</b> twice to unpack it. Tap <b>split</b>. For $x \\notin B \\cup C$, assume $x \\in B \\cup C$ and use <b>Cases</b>. Each case contradicts a block on the bench. With the Equivalence theorems you can skip the first split. Use <b>Unfold</b> on the left, rewrite the left with <i>De Morgan: not or</i> and the right with <i>And associates</i>, then finish with <i>If and only if</i>.",
       proof: [applyR("", "ext"), fix("1"), unfg("1f", [0]), rwg("1f", [0, 1], "idm"), rwg("1f", [1], "iaa"), make("1f", "ir", { P: "x in A & (not (x in B) & not (x in C))" })],
     },
     {
       id: "snone", world: "set", name: "Only one empty set", pay: 5, goal: "(forall x. x notin A) -> A = empty", pin: true,
       intro: "We’ve been calling it <i>the</i> empty set. It’s time to justify the definite article.",
-      hint: "Assume, apply <i>Extensionality</i>, and fix $x$. Specialize the assumption to $x$ before you split the goal. You already have $x \\in A \\to \\bot$. For the reverse arrow, stamp <i>From false, anything</i>.",
+      hint: "Assume the premise, apply <i>Extensionality</i>, and fix $x$. Specialize the assumption to $x$ before you split the goal. Since $x \\in \\emptyset$ means $\\bot$, you already have the forward implication. For the reverse, put <code>x in A</code> in the “or stamp” row of <i>From false, anything</i> and tap <b>make the block</b>.",
       proof: [assume(""), applyR("a", "ext"), fix("a1"), spec("a1f", 0, "x"), applyR("a1f", "landi"), make("a1f2", "lefq", { P: "x in A" })],
     },
     {
@@ -587,7 +587,7 @@
     },
     {
       id: "scomp", world: "set", name: "Comprehension", pay: 3, goal: "y in {x | P(x)} <-> P(y)", pin: true,
-      curious: "Would $\\{x \\mid x \\notin x\\}$ belong to itself? Either answer gives the opposite one. That’s Russell’s paradox. Mathcraft rejects the expression before you can ask the question. If the first $x$ has type $X$, the second would need type $\\operatorname{Set} X$.",
+      curious: "Would $\\{x \\mid x \\notin x\\}$ belong to itself? Either answer gives the opposite one. That’s Russell’s paradox. Mathcraft rejects the expression before you can ask the question. If the first $x$ has type $X$, the second would have to be a set of elements of $X$. Those are different types.",
       intro: "$\\{x \\mid P(x)\\}$ is the set of all $x$ satisfying $P(x)$. Among the natural numbers, $\\{x \\mid x \\lt 3\\}=\\{0,1,2\\}$. You can enter this set as <code>{x | x &lt; 3}</code>.",
       hint: "Unfold the membership test. You’ll have $P(y)$ on both sides.",
       proof: [make("", "ir", { P: "y in {x | P(x)}" })],
@@ -612,21 +612,21 @@
     },
     {
       id: "fexid", toy: true, world: "fun", name: "A function that does nothing", pay: 2, goal: "exists f. forall x : X. f(x) = x", guide: true, pin: true,
-      intro: "The notation $x \\mapsto x+1$ tells you what a function does to its input. Type it as <code>x |-> x+1</code>. Here $\\forall x \\colon X$ means “for every $x$ of type $X$.” Amog would like a function that leaves everything exactly as it found it.",
-      hint: "Enter <code>x |-> x</code> as the witness in <b>Use</b>. Run <b>Fix</b>, then <b>refl</b>.",
+      intro: "The function $x \\mapsto x+1$ adds one to a number. On the keyboard, that’s <code>x |-&gt; x+1</code>. Here $\\forall x \\colon X$ means “for every $x$ of type $X$.” Amog would like a function that leaves everything exactly as it found it.",
+      hint: "In <b>Use</b>, enter <code>x |-&gt; x</code> and tap <b>run</b>. After <b>Fix</b>, the left side applies the function to $x$, which gives $x$ back. You can close the goal with <b>refl</b>.",
       curious: "In <i>Identity</i>, you proved $P \\to P$ by handing back the very proof of $P$ you’d been given. That’s the identity function on proofs. <i>Weakening</i> returns the first of its two arguments. <i>Swapping assumptions</i> reverses the order in which a function takes its arguments. (Credit to airetho.)",
       proof: [witness("", "x |-> x"), fix("w"), reflg("wf")],
     },
     {
       id: "fexcomp", toy: true, world: "fun", name: "First one, then the other", pay: 2, goal: "exists h. forall x. h(x) = g(f(x))", types: { f: "X -> Y", g: "Y -> Z" }, pin: true,
-      intro: "Let $f$ add one and $g$ double. Then $(g \\circ f)(3)=8$, whereas $(f \\circ g)(3)=7$. The function on the right acts first.",
-      hint: "Enter <code>x |-> g(f(x))</code> as the witness. Fix $x$ and close with <b>refl</b>. You’ll be able to write the composite as <code>g circ f</code>.",
+      intro: "In the <b>composition</b> $g \\circ f$, the function on the right acts first. For example, let $f$ add one and $g$ double. Then $(g \\circ f)(3)=g(4)=8$, whereas $(f \\circ g)(3)=f(6)=7$.",
+      hint: "Enter <code>x |-&gt; g(f(x))</code> as the witness in <b>Use</b>. Once you fix $x$, both sides evaluate to $g(f(x))$, so <b>refl</b> works. You’ll be able to write the composite as <code>g circ f</code>.",
       curious: "On proofs, composition goes by the name <i>Chain</i>. Given $P \\to Q$ and $Q \\to R$, it passes the output of the first proof straight to the second.",
       proof: [witness("", "x |-> g(f(x))"), fix("w"), reflg("wf")],
     },
     {
       id: "fidr", world: "fun", name: "Doing nothing first", pay: 3, needs: ["fext", "fid", "fcomp"], goal: "f circ id = f", types: { f: "X -> Y" }, guide: true, pin: true,
-      intro: "The identity function $\\mathrm{id}$ returns its input unchanged. By <i>Function extensionality</i>, two functions are equal if they agree on every input.",
+      intro: "The function $x \\mapsto x$ you built earlier is called the <b>identity function</b>, written $\\mathrm{id}$. You proved sets equal by checking membership one element at a time. With <i>Function extensionality</i>, you prove functions equal by checking that they agree on every input.",
       hint: "Apply <i>Function extensionality</i> and fix $x$. Use <i>One after the other</i> to get $f(\\mathrm{id}(x))$ on the left, then use <i>Doing nothing</i> inside the parentheses.",
       proof: [applyR("", "fext"), fix("1"), rwg("1f", [0], "fcomp"), rwg("1f", [0, 1], "fid"), reflg("1f")],
     },
@@ -645,22 +645,22 @@
     {
       id: "finj", takes: 2, world: "fun", name: "Injective after injective", pay: 5, goal: "inj f -> (inj g -> inj (g circ f))", types: { f: "X -> Y", g: "Y -> Z" }, pin: true,
       intro: "A function is <b>injective</b> if distinct inputs give distinct outputs. Taking the remainder on division by $2$ fails this test, since $1$ and $3$ both give $1$. To prove $\\operatorname{Inj} f$, show that whenever $f(x)=f(y)$, you must have $x=y$.",
-      hint: "Assume twice and fix $x$ and $y$. Specialize the injectivity of $g$ to $f(x),f(y)$ and that of $f$ to $x,y$. Join the implications with <i>Chain</i>, then expand the compositions in the goal.",
+      hint: "Assume twice and fix $x$ and $y$. Specialize the injectivity of $g$ first to $f(x)$, then to $f(y)$. Do the same for $f$ with $x$ and $y$, in that order. Join the implications with <i>Chain</i>, then expand the compositions in the goal.",
       amog: "I stopped after two uses of <b>Assume</b>. The two implications meet at $f(x)=f(y)$, so <i>Chain</i> can take it from there.",
       proof: [assume(""), assume("a"), fix("aa"), fix("aaf"), spec("aaff", 1, "f(x)"), spec("aaff", 1, "f(y)"), spec("aaff", 0, "x"), spec("aaff", 0, "y"),
         rule("aaff", 1, "pchain", [0]), rwg("aaff", [0, 0], "fcomp"), rwg("aaff", [0, 1], "fcomp")],
     },
     {
       id: "fsurj", takes: 2, world: "fun", name: "Surjective after surjective", pay: 5, goal: "surj f -> (surj g -> surj (g circ f))", types: { f: "X -> Y", g: "Y -> Z" }, pin: true,
-      intro: "A function $f \\colon X \\to Y$ is <b>surjective</b> if every $y$ in $Y$ occurs as an output. We write $\\operatorname{Surj} f$ for $\\forall y.\\ \\exists x.\\ f(x)=y$. On the natural numbers, $x \\mapsto x+1$ misses $0$.",
-      hint: "Assume twice and fix $y$. Find $x$ with $g(x)=y$ by surjectivity of $g$, then $w$ with $f(w)=x$ by surjectivity of $f$. Use $w$ as your witness and expand the composition.",
+      intro: "A function $f \\colon X \\to Y$ is <b>surjective</b> if every $y$ in $Y$ occurs as an output. We write $\\operatorname{Surj} f$ for $\\forall y.\\,\\exists x.\\,f(x)=y$. On the natural numbers, $x \\mapsto x+1$ misses $0$.",
+      hint: "Assume twice and fix an output $y$. Specialize the surjectivity of $g$ to $y$ and take a witness $x$ with $g(x)=y$. Now specialize the surjectivity of $f$ to $x$ and take a witness $w$ with $f(w)=x$. Use $w$ for the goal and expand the composition.",
       proof: [assume(""), assume("a"), fix("aa"), spec("aaf", 1, "y"), obtain("aaf", 1), spec("aafo", 0, "x"), obtain("aafo", 0), witness("aafoo", "w"),
         rwg("aafoow", [0], "fcomp"), { op: "rwg", at: "aafoow", path: [0, 1], m: "b1", dir: "lr" }, { op: "qed", at: "aafoow", b: 0 }],
     },
     {
       id: "finner", takes: 1, world: "fun", name: "The inner one", pay: 4, goal: "inj (g circ f) -> inj f", types: { f: "X -> Y", g: "Y -> Z" }, pin: true,
       intro: "If $f$ sends two different inputs to the same place, no choice of $g$ can tell them apart again.",
-      hint: "Assume the premise, fix $x$ and $y$, and assume $f(x)=f(y)$. Specialize the first assumption to $x,y$ and apply it. Expand the compositions and use <i>Same in, same out</i> with $g$.",
+      hint: "Assume the premise, fix $x$ and $y$, and assume $f(x)=f(y)$. Specialize the first assumption to $x$ and then to $y$. Apply it and expand the compositions. In the “tell it” row of <i>Same in, same out</i>, put $g$ in the $f$ slot before you tap the $f(x)=f(y)$ block.",
       amog: "I nearly put $f$ in the slot marked $f$. It’s $g$ that has to act on the two sides of $f(x)=f(y)$.",
       proof: [assume(""), fix("a"), fix("af"), assume("aff"), spec("affa", 0, "x"), spec("affa", 0, "y"), applyB("affa", 0),
         rwg("affa1", [0], "fcomp"), rwg("affa1", [1], "fcomp"), rule("affa1", 0, "fcong", [], { f: "g" })],
@@ -673,9 +673,9 @@
     },
     {
       id: "fundo", takes: 1, world: "fun", name: "Undoable means injective", pay: 5, needs: ["have"], goal: "g circ f = id -> inj f", types: { f: "X -> Y", g: "Y -> X" }, pin: true,
-      intro: "Suppose $g$ can recover the original input from the output of $f$. If you need an intermediate result, <b>Lemma</b> lets you prove it in a separate workshop.",
-      hint: "Assume the equation. Open <b>Lemma</b> and prove <code>inj id</code>. Rewrite $\\mathrm{id}$ as $g \\circ f$ in the lemma block, then use <i>The inner one</i>.",
-      amog: "My lemma was <code>inj id</code>. The equation $\\mathrm{id}(x)=\\mathrm{id}(y)$ looks much less imposing after two uses of <i>Doing nothing</i>.",
+      intro: "If $f$ sent two different inputs to the same output, how would $g$ know which one to give back? It helps to prove something about $\\mathrm{id}$ first. The <b>Lemma</b> tactic gives you a separate workshop for that proof.",
+      hint: "Assume the equation. In <b>Lemma</b>, enter <code>inj id</code> and tap <b>open a workshop</b>. Once you’ve proved the lemma, rewrite $\\mathrm{id}$ as $g \\circ f$ in the lemma block, then use <i>The inner one</i>.",
+      amog: "My lemma was $\\operatorname{Inj}\\,\\mathrm{id}$. The equation $\\mathrm{id}(x)=\\mathrm{id}(y)$ looks much less imposing after two uses of <i>Doing nothing</i>.",
       proof: [assume(""), { op: "have", at: "a", s: "inj id" }, fix("al"), fix("alf"), assume("alff"), { op: "rw", at: "alffa", b: 1, path: [0], m: "fid", dir: "lr" }, { op: "rw", at: "alffa", b: 1, path: [1], m: "fid", dir: "lr" },
         { op: "rw", at: "ac", b: 1, path: [0], m: "b0", dir: "rl" }, rule("ac", 1, "finner")],
     },
@@ -687,7 +687,7 @@
     },
     {
       id: "finv", takes: 2, world: "fun", name: "Only one inverse", pay: 5, goal: "g circ f = id -> (f circ h = id -> g = h)", types: { f: "X -> Y", g: "Y -> X", h: "Y -> X" }, pin: true,
-      intro: "You found a left inverse of $f$ and a friend found a right inverse. Even if your formulas look nothing alike, they describe the same function.",
+      intro: "You found a left inverse $g$ of $f$, so $g \\circ f=\\mathrm{id}$. A friend found a right inverse $h$, so $f \\circ h=\\mathrm{id}$. Even if your formulas look nothing alike, they describe the same function.",
       hint: "Assume both equations. Rewrite $g$ as $g \\circ (f \\circ h)$ by inserting the identity first. Regroup to get $(g \\circ f) \\circ h$, then use the other assumption and simplify.",
       proof: [assume(""), assume("a"), { op: "rwg", at: "aa", path: [0], m: "fidr", dir: "rl" }, { op: "rwg", at: "aa", path: [0, 1], m: "b1", dir: "rl" },
         { op: "rwg", at: "aa", path: [0], m: "fassoc", dir: "lr" }, { op: "rwg", at: "aa", path: [0, 0], m: "b0", dir: "lr" }, { op: "rwg", at: "aa", path: [0], m: "fidl", dir: "lr" }, reflg("aa")],
@@ -695,7 +695,7 @@
     {
       id: "fcl", takes: 2, world: "fun", name: "Canceling on the left", pay: 5, goal: "inj f -> (f circ g = f circ h -> g = h)", types: { f: "Y -> Z", g: "X -> Y", h: "X -> Y" }, pin: true,
       intro: "Canceling the $+1$ in $a+1=b+1$ works because adding one is injective. Here $f$ can be any injective function.",
-      hint: "Assume twice, apply <i>Function extensionality</i>, and fix $x$. Specialize injectivity to $g(x),h(x)$ and apply the resulting block. Write the two sides as $(f \\circ g)(x)$ and $(f \\circ h)(x)$ so you can use the second assumption.",
+      hint: "Assume twice, apply <i>Function extensionality</i>, and fix $x$. Specialize injectivity first to $g(x)$, then to $h(x)$. Apply the resulting block. Write the two sides as $(f \\circ g)(x)$ and $(f \\circ h)(x)$ so you can use the second assumption.",
       proof: [assume(""), assume("a"), applyR("aa", "fext"), fix("aa1"), spec("aa1f", 0, "g(x)"), spec("aa1f", 0, "h(x)"), applyB("aa1f", 0),
         rwg("aa1f1", [0], "fcomp", "rl"), rwg("aa1f1", [1], "fcomp", "rl"), { op: "rwg", at: "aa1f1", path: [0, 0], m: "b0", dir: "lr" }, reflg("aa1f1")],
     },
@@ -712,14 +712,14 @@
        Cantor's theorem, which needs a function whose outputs are sets (f : X → Set X). ---- */
     {
       id: "ipre2", world: "img", after: ["fcr"], name: "Pulling back twice", pay: 3, goal: "(g circ f)^-1(C) = f^-1(g^-1(C))", types: { f: "X -> Y", g: "Y -> Z" }, guide: true, pin: true,
-      intro: "The <b>preimage</b> $f^{-1}(B)$ consists of all inputs $x$ for which $f(x) \\in B$. If $f$ takes remainders modulo $2$, then $f^{-1}(\\{1\\})$ is the set of odd numbers. You can type <code>f^-1(B)</code> even though $f$ has no inverse function.",
-      hint: "Apply <i>Extensionality</i> and fix $x$. Unfold preimage membership once on the left and twice on the right. Expand the composition to get $g(f(x)) \\in C$ on each side.",
+      intro: "The <b>preimage</b> $f^{-1}(B)$ consists of all inputs $x$ for which $f(x) \\in B$. Suppose $f(x)$ is the remainder when you divide $x$ by $2$, also called $x$ modulo $2$. Then $f^{-1}(\\{1\\})$ is the set of odd numbers. You can type <code>f^-1(B)</code> even though $f$ has no inverse function.",
+      hint: "Apply <i>Extensionality</i> and fix $x$. Unfold preimage membership once on the left and twice on the right. Expand the composition to get $g(f(x)) \\in C$ on both sides. If you see <b>refl&nbsp;✓</b> on the goal, tap it. Otherwise stamp <i>If and only if</i> with <code>g(f(x)) in C</code>.",
       proof: [applyR("", "ext"), fix("1"), unfg("1f", [0]), unfg("1f", [1]), unfg("1f", [1]), rwg("1f", [0, 0], "fcomp"), make("1f", "ir", { P: "g(f(x)) in C" })],
     },
     {
       id: "iback", world: "img", name: "There and back", pay: 3, goal: "A subset f^-1(f[A])", types: { f: "X -> Y" }, pin: true,
       intro: "The <b>image</b> $f[A]$ consists of the outputs $f(x)$ for $x \\in A$. Type <code>f[A]</code>. With our remainder function, the image of $\\{3\\}$ is $\\{1\\}$. The preimage of $\\{1\\}$ is the set of all odd numbers. At least we got our $3$ back.",
-      hint: "Fix $x$ and assume $x \\in A$. Unfold the goal to $f(x) \\in f[A]$. Use $x$ as the witness, then split the goal. One half is on the bench and the other is an equation for <b>refl</b>.",
+      hint: "Fix $x$ and assume $x \\in A$. Unfold the goal to $f(x) \\in f[A]$. In <b>Use</b>, choose $x$ and tap <b>run</b>. Then tap <b>split</b>. One half is on the bench and the other is an equation for <b>refl</b>.",
       proof: [fix(""), assume("f"), unfg("fa", []), witness("fa", "x"), applyR("faw", "landi"), reflg("faw2")],
     },
     {
@@ -732,7 +732,7 @@
     },
     {
       id: "iunion", world: "img", name: "Image of a union", pay: 5, goal: "f[A union B] subset f[A] union f[B]", types: { f: "X -> Y" }, pin: true,
-      intro: "The even numbers give one remainder modulo $2$ and the odd numbers give the other. Together they account for the whole image.",
+      intro: "Let $A$ be the even numbers and $B$ the odd numbers. Taking remainders modulo $2$ gives $f[A]=\\{0\\}$ and $f[B]=\\{1\\}$. Putting the inputs together can’t give us any new remainders.",
       hint: "Fix an output and assume it belongs to the image. Take a witness $z$. Use <b>Cases</b> to separate $z \\in A \\cup B$ from the equation, then again on the union. Choose the corresponding image in each case and reuse $z$.",
       proof: [fix(""), assume("f"), obtain("fa", 0), cases("fao", 0), cases("fao", 0),
         applyR("faop", "le"), witness("faop1", "z"), applyR("faop1w", "landi"),
@@ -740,7 +740,7 @@
     },
     {
       id: "iunion2", world: "img", name: "Images join up", pay: 5, goal: "f[A] union f[B] subset f[A union B]", types: { f: "X -> Y" }, pin: true,
-      intro: "Prove the reverse inclusion to get $f[A \\cup B]=f[A] \\cup f[B]$.",
+      intro: "Could we have lost any outputs when we combined the sets? This inclusion completes the proof that $f[A \\cup B]=f[A]\\cup f[B]$.",
       hint: "Fix an output and assume it belongs to the union. Use <b>Cases</b> first. In each workshop, take a witness from the image and show that the same input belongs to $A \\cup B$.",
       proof: [fix(""), assume("f"), cases("fa", 0),
         { op: "obtain", at: "fap", b: 0, v: "z" }, cases("fapo", 0), witness("fapo", "z"), applyR("fapow", "landi"), applyR("fapow1", "le"),
@@ -756,15 +756,15 @@
     {
       id: "iinj", takes: 1, world: "img", name: "Injective does better", pay: 7, goal: "inj f -> f[A] inter f[B] subset f[A inter B]", types: { f: "X -> Y" }, pin: true,
       intro: "The example with $1$ and $3$ worked because $f$ sent them both to the same place.",
-      hint: "Assume injectivity, fix $x$, and assume $x \\in f[A] \\cap f[B]$. Use <b>Cases</b> and take witnesses $z \\in A$ and $w \\in B$. Use $z$ as the witness for the goal and tap <b>split</b>. The equation $f(z)=x$ is already on the bench. To prove $z \\in B$, use $f(z)=x=f(w)$ and injectivity to get $z=w$.",
+      hint: "Assume injectivity, fix $x$, and assume $x \\in f[A] \\cap f[B]$. Use <b>Cases</b> and take witnesses $z$ and $w$ for the two images. Use <b>Cases</b> on each witness block. With $z$ as the witness for the goal, tap <b>split</b>. The equation $f(z)=x$ is on the bench. Tap <b>split</b> again on $z \\in A \\cap B$. You already have $z \\in A$. For $z \\in B$, use $f(z)=x=f(w)$ and injectivity to get $z=w$, then rewrite the goal as $w \\in B$.",
       proof: [assume(""), fix("a"), assume("af"), cases("afa", 1), obtain("afa", 1), cases("afao", 2), { op: "obtain", at: "afao", b: 1, v: "w" }, cases("afaoo", 3),
         witness("afaoo", "z"), applyR("afaoow", "landi"), applyR("afaoow1", "landi"),
         spec("afaoow12", 0, "z"), spec("afaoow12", 0, "w"), { op: "rw", at: "afaoow12", b: 2, path: [1], m: "b4", dir: "rl" }, rule("afaoow12", 2, "b0"), rwg("afaoow12", [0], "b2")],
     },
     {
       id: "cantor", takes: 1, world: "img", name: "Cantor’s theorem", pay: 10, goal: "surj f -> false", types: { f: "X -> Set X" }, pin: true,
-      intro: "Cantor proved that a set has more subsets than elements, even when the set is infinite. Here that means $f$ must miss at least one subset of $X$.",
-      hint: "Assume surjectivity. Let $D=\\{z \\mid z \\notin f(z)\\}$. Enter <code>{z | z notin f(z)}</code> in <b>Specialize</b> and take a witness $x$ with $f(x)=D$. Use <b>Lemma</b> to prove $x \\notin f(x)$. If $x \\in f(x)$, then $x \\in D$, which means $x \\notin f(x)$. Back in the main workshop, the lemma gives $x \\in D$. Use $f(x)=D$ again.",
+      intro: "Suppose we try to list all the subsets of $X$. Our function $f$ assigns one subset $f(x)$ to each element $x$ of $X$. Cantor proved that every such list misses a subset. Even an infinite set has more subsets than elements.",
+      hint: "Let $D=\\{z \\mid z \\notin f(z)\\}$. For each $z$, the sets $D$ and $f(z)$ disagree about $z$ itself. Assume surjectivity, enter <code>{z | z notin f(z)}</code> in <b>Specialize</b>, and tap the assumption. Take a witness $x$ with $f(x)=D$. In <b>Lemma</b>, prove $x \\notin f(x)$. Assume $x \\in f(x)$ and pin the block. Rewriting it gives $x \\in D$, which means $x \\notin f(x)$. Back on the main bench, pin the lemma and use <b>Apply</b> on it. Rewrite the new goal $x \\in f(x)$ as $x \\in D$ using $f(x)=D$. That’s exactly what the lemma says.",
       amog: "I needed two copies of $x \\in f(x)$ in the lemma and two copies of $x \\notin f(x)$ afterward. I recommend the pin.",
       proof: [assume(""), spec("a", 0, "{z | z notin f(z)}"), obtain("a", 0), { op: "have", at: "ao", s: "x notin f(x)" },
         assume("aol"), { op: "pin", at: "aola", b: 1 }, { op: "rw", at: "aola", b: 1, path: [1], m: "b0", dir: "lr" }, { ...unf("aola", []), b: 2 }, rule("aola", 1, "b2"),
@@ -788,8 +788,8 @@
     },
     {
       id: "sn21", toy: true, world: "peano", name: "Two is not one", pay: 3, needs: ["sinj"], goal: "2=1->false",
-      intro: "A second axiom, <i>Successors cancel</i>, lets you deduce $a=b$ from $S(a)=S(b)$. In other words, the successor function is injective.",
-      hint: "Assume $S(1)=S(0)$ and cancel the successors. You’ve already ruled out $1=0$.",
+      intro: "Can two different numbers have the same successor? The axiom <i>Successors cancel</i> says they can’t. If $S(a)=S(b)$, then $a=b$. We say that $S$ is <b>injective</b>.",
+      hint: "Assume $2=1$. <i>Successors cancel</i> reads this as $S(1)=S(0)$ and gives you $1=0$. You’ve already ruled that out.",
       proof: [assume(""), rule("a", 0, "sinj"), rule("a", 0, "szero")],
     },
     {
@@ -817,20 +817,20 @@
        world leans on everything before it: quantifiers, both Peano axioms, Adding cancels. ---- */
     {
       id: "ole", world: "ord", after: ["qo", "szsum"], name: "No bigger than itself", pay: 3, goal: "a<=a", guide: true,
-      intro: "We know $3 \\le 5$ because $3+2=5$. In general, $a \\le b$ means $\\exists c.\\ a+c=b$. The witness measures the gap from $a$ to $b$.",
-      hint: "Enter $0$ in <b>Use</b>. That leaves $a+0=a$.",
+      intro: "We know $3 \\le 5$ because $3+2=5$. In general, $a \\le b$ means $\\exists c.\\,a+c=b$. The witness measures the gap from $a$ to $b$.",
+      hint: "In <b>Use</b>, choose $0$ and tap <b>run</b>. That leaves $a+0=a$.",
       proof: [witness("", "0"), refl("w", "a+0"), rw("w", [1], "add0")],
     },
     {
       id: "ozero", world: "ord", name: "Zero is the least", pay: 3, goal: "0<=a",
       intro: "You can get from zero to any natural number by addition.",
-      hint: "Enter $a$ in <b>Use</b> and rewrite $0+a$ with <i>Zero on the left</i>.",
+      hint: "Choose $a$ as the gap in <b>Use</b>, then rewrite $0+a$ with <i>Zero on the left</i>.",
       proof: [witness("", "a"), refl("w", "0+a"), rw("w", [1], "zadd")],
     },
     {
       id: "osucc", world: "ord", name: "The next one is no smaller", pay: 3, goal: "a<=S(a)",
-      intro: "Every number is at most the next one.",
-      hint: "Use $S(0)$ as the witness. Rewrite $a+S(0)$ as $S(a+0)$, then simplify inside the parentheses.",
+      intro: "We can get from $a$ to $S(a)$ by counting. The definition of $\\le$ asks us to get there by addition.",
+      hint: "In <b>Use</b>, enter $S(0)$ as the witness. Rewrite $a+S(0)$ as $S(a+0)$, then simplify inside the parentheses.",
       proof: [witness("", "S(0)"), refl("w", "a+S(0)"), rw("w", [1], "addS"), rw("w", [1, 0], "add0")],
     },
     {
@@ -857,7 +857,7 @@
     },
     {
       id: "onil", world: "ord", name: "Adding nothing", pay: 4, goal: "a+b=a->b=0",
-      intro: "There’s no subtraction machine in the workshop.",
+      intro: "If $a \\le b$ and $b \\le a$, adding the two gaps takes you from $a$ back to $a$. We’ll need to know that the total gap is zero. There’s no subtraction machine in the workshop.",
       hint: "Assume $a+b=a$. Write the lone $a$ as $a+0$. Use <i>Commutativity of +</i> on both sides so that <i>Adding cancels</i> applies.",
       proof: [assume(""), rw("a", [1], "add0", "rl"), rw("a", [0], "comm"), rw("a", [1], "comm"), rule("a", 0, "scancel")],
       short: { hint: "I wrote the lone $a$ as $0+a$. It saved a swap", proof: [assume(""), rw("a", [1], "zadd", "rl"), rw("a", [0], "comm"), rule("a", 0, "scancel")] },
@@ -899,13 +899,13 @@
     },
     {
       id: "oltle", world: "ord", name: "Strictly below is below", pay: 4, goal: "a<b->a<=b", pin: true,
-      intro: "Anything strictly below $b$ is also at most $b$.",
-      hint: "Take a witness $c$ with $S(a)+c=b$. Use $S(c)$ for the goal. Rewrite $a+S(c)$ as $S(a+c)$, then run <i>Successor on the left</i> backward.",
+      intro: "For $3 \\lt 8$ we measure the gap from $4$ to $8$. For $3 \\le 8$ we measure it from $3$ instead.",
+      hint: "Take a witness $c$ with $S(a)+c=b$. Enter $S(c)$ in <b>Use</b>. Rewrite $a+S(c)$ as $S(a+c)$, then run <i>Successor on the left</i> backward.",
       proof: [assume(""), obtain("a", 0), witness("ao", "S(c)"), { op: "rwg", at: "aow", path: [0], m: "addS", dir: "lr" }, { op: "rwg", at: "aow", path: [0], m: "sadd", dir: "rl" }],
     },
     {
       id: "oirr", world: "ord", name: "Never below itself", pay: 5, goal: "a<a->false", pin: true,
-      intro: "No number is strictly below itself.",
+      intro: "On our clock, starting at $5$ and taking twelve steps gets you back to $5$. By our definition that would count as $5 \\lt 5$.",
       hint: "Assume $a \\lt a$ and take a witness $c$ with $S(a)+c=a$. The two successor rules from Addition turn this into $a+S(c)=a$. Now <i>Adding nothing</i> gives $S(c)=0$, contradicting <i>Zero comes first</i>.",
       proof: [assume(""), obtain("a", 0), rw("ao", [0], "sadd"), rw("ao", [0], "addS", "rl"), rule("ao", 0, "onil"), rule("ao", 0, "szero")],
     },
@@ -915,12 +915,12 @@
       hint: "Assume twice and unfold $a \\lt b$ to $S(a) \\le b$. Combine this with $b \\le c$ using <i>≤ is transitive</i>. The result means $a \\lt c$.",
       proof: [assume(""), assume("a"), unf("aa", []), rule("aa", 0, "otrans", [1])],
       // airetho's record: one stamp, since a < b is S(a) ≤ b written short
-      short: { hint: "The whole thing is <i>≤ is transitive</i> with $S(a)$ in the first slot", proof: [make("", "otrans", { a: "S(a)", b: "b", c: "c" })] },
+      short: { hint: "On <i>≤ is transitive</i> I only had to change $a$ to $S(a)$. I left $b$ and $c$ alone", proof: [make("", "otrans", { a: "S(a)", b: "b", c: "c" })] },
     },
     {
       id: "otri", world: "ord", name: "Three ways", pay: 8, goal: "a<b|(a=b|b<a)", pin: true,
       intro: "<b>Trichotomy</b> says exactly one of three comparisons holds. This goal asks you to prove the “at least one” part.",
-      hint: "Stamp <i>One way or the other</i> and use <b>Cases</b>. In each workshop, <i>Equal or a step below</i> gives you two more cases. Choose the matching alternative in the goal. If you get $b=a$, turn it around first.",
+      hint: "Stamp <i>One way or the other</i> and use <b>Cases</b>. In each workshop, <i>Equal or a step below</i> gives you two more cases. Choose the matching alternative in the goal. If you get $b=a$, <i>Symmetry</i> from Equality saves a step. Without it, choose $a=b$, rewrite the goal as $a=a$, and close with <b>refl</b>.",
       proof: [make("", "ototal", { a: "a", b: "b" }), cases("", 0),
         rule("p", 0, "ostep"), cases("p", 0),
         rule("pp", 0, "le", [], { Q: "b<a" }), rule("pp", 0, "lre", [], { P: "a<b" }),
@@ -959,7 +959,7 @@
     },
     {
       id: "mcomm", world: "mul", name: "Commutativity of ·", pay: 4, goal: "a*b=b*a",
-      intro: "Three rows of four dots are also four columns of three.",
+      intro: "Three rows of four dots become four rows of three when you turn the page sideways. Now to explain that to a machine that’s never seen a rectangle.",
       hint: "Induct on $b$. In the base case, use <i>Times zero</i> on $a \\cdot 0$ and <i>Zero times</i> on $0 \\cdot a$. Close $0=0$ with <b>refl</b>. In the step, expand $a \\cdot S(b)$, use the induction hypothesis, and run <i>Successor times</i> backward.",
       proof: [induct("b"),
         refl("b", "a*0"), rw("b", [1], "mul0"), rw("b", [1], "mz", "rl", { a: "a" }),
@@ -978,13 +978,13 @@
     /* ---- powers: two more axioms, on top of multiplication ---- */
     {
       id: "t1", world: "pow", after: ["massoc"], name: "Times one", pay: 2, goal: "a*1=a",
-      intro: "We’ll take $a^0$ to be $1$, the value of the empty product. First we need the rule for multiplying by $1$.",
+      intro: "A running total starts at $0$ because $a+0=a$. When we define powers, we’ll start our running product at $1$. For that to work, multiplying by $1$ has to leave every number unchanged.",
       hint: "Use <i>Times a successor</i> to get $a \\cdot 0+a$, then <i>Times zero</i> and <i>Zero on the left</i>.",
       proof: [refl("", "a*1"), rw("", [1], "mulS"), rw("", [1, 0], "mul0"), rw("", [1], "zadd")],
     },
     {
       id: "pone", world: "pow", name: "First power", pay: 3, needs: ["pow0", "powS"], goal: "a^1=a",
-      intro: "The rule $a^{S(b)}=a^b \\cdot a$ adds one more factor of $a$ each time, starting from $a^0=1$. Type <code>a^b</code> for $a^b$.",
+      intro: "Before the first multiplication we have the empty product $a^0=1$. The rule $a^{S(b)}=a^b \\cdot a$ adds one factor of $a$ at a time. Type <code>a^b</code> for $a^b$.",
       hint: "Expand $a^{S(0)}$ to $a^0 \\cdot a$. Replace $a^0$ by $1$ and swap the factors so you can use <i>Times one</i>.",
       proof: [refl("", "a^1"), rw("", [1], "powS"), rw("", [1, 0], "pow0"), rw("", [1], "mcomm"), rw("", [1], "t1")],
     },
@@ -998,7 +998,7 @@
     {
       id: "padd", world: "pow", name: "Adding exponents", pay: 5, goal: "a^(b+c)=a^b*a^c",
       intro: "You can count the factors of $2$ in $2^2 \\cdot 2^3$ without working out either power.",
-      hint: "Induct on $c$. At $c=0$, simplify $b+0$ and use $a^0=1$ on the right. In the step, rewrite $b+S(c)$, expand the power, and use the induction hypothesis. Regroup the factors to get $a^c \\cdot a$ together.",
+      hint: "Induct on $c$. At $c=0$, simplify $b+0$ and replace $a^0$ by $1$ on the right. Then <i>Times one</i> takes care of $a^b \\cdot 1$. In the step, rewrite $b+S(c)$, expand the power, and use the induction hypothesis. Regroup the factors to get $a^c \\cdot a$ together.",
       proof: [induct("c"),
         refl("b", "a^(b+0)"), rw("b", [1, 1], "add0"), rw("b", [1], "t1", "rl"), rw("b", [1, 1], "pow0", "rl", { a: "a" }),
         refl("s", "a^(b+S(c))"), rw("s", [1, 1], "addS"), rw("s", [1], "powS"), rw("s", [1, 0], "h0"), rw("s", [1], "massoc"), rw("s", [1, 1], "powS", "rl")],
@@ -1016,13 +1016,13 @@
        Everything about multiplication is here, and Times one from Powers. ---- */
     {
       id: "dself", world: "div", after: ["t1", "qo"], name: "Divides itself", pay: 3, goal: "a divides a", guide: true,
-      intro: "We write $3 \\mid 12$ because $3 \\cdot 4=12$. More generally, $a \\mid b$ means $\\exists c.\\ a \\cdot c=b$. Type <code>a divides b</code>.",
-      hint: "What can you multiply $a$ by without changing it? Enter that number in <b>Use</b>.",
+      intro: "We write $3 \\mid 12$ because $3 \\cdot 4=12$. More generally, $a \\mid b$ means $\\exists c.\\,a \\cdot c=b$. Type <code>a divides b</code>.",
+      hint: "What can you multiply $a$ by without changing it? Enter that number in <b>Use</b> and tap <b>run</b>.",
       proof: [witness("", "1"), refl("w", "a*1"), rw("w", [1], "t1")],
     },
     {
       id: "done", world: "div", name: "One divides everything", pay: 3, goal: "1 divides a",
-      intro: "Every natural number is a multiple of $1$.",
+      intro: "In the last quest you needed $a \\cdot 1=a$. This time the $1$ is on the left. We’ve had this problem before.",
       hint: "Use $a$ as the witness. Swap the factors in $1 \\cdot a$ and use <i>Times one</i>.",
       proof: [witness("", "a"), refl("w", "1*a"), rw("w", [1], "mcomm"), rw("w", [1], "t1")],
       short: { pin: true, hint: "I stamped $1 \\cdot a=a \\cdot 1$ first. <i>Times one</i> then works on the right", proof: [witness("", "a"), make("w", "mcomm", { a: "1", b: "a" }), rw("w", [1], "t1")] },
@@ -1043,47 +1043,47 @@
     {
       id: "dmul", takes: 1, world: "div", name: "Divides a multiple", pay: 5, goal: "a divides b -> a divides b*c",
       intro: "Every multiple of $6$ is a multiple of $3$.",
-      hint: "Take a witness $d$ with $a \\cdot d=b$. Use $d \\cdot c$ for the goal and regroup the product so you can replace $a \\cdot d$ by $b$.",
+      hint: "Take a witness $d$ with $a \\cdot d=b$. In <b>Use</b>, enter <code>d*c</code> as the witness. Regroup the product so you can replace $a \\cdot d$ by $b$.",
       proof: [assume(""), obtain("a", 0), witness("ao", "d*c"), refl("aow", "a*(d*c)"), { ...rw("aow", [1], "massoc", "rl"), b: 1 }, { ...rw("aow", [1, 0], "h1"), b: 1 }],
     },
     {
       id: "dsum", takes: 2, world: "div", name: "Divides a sum", pay: 5, goal: "a divides b -> (a divides c -> a divides b+c)",
       intro: "$3$ divides $6$ and $9$, so it divides $15$.",
-      hint: "Take witnesses $d$ and $e$ for the two assumptions. Use $d+e$ for the goal and expand $a \\cdot (d+e)$ with <i>Distributivity</i>.",
+      hint: "Take witnesses $d$ and $e$ for the two assumptions. Enter $d+e$ in <b>Use</b>, then expand $a \\cdot (d+e)$ with <i>Distributivity</i>.",
       proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0), witness("aaoo", "d+e"), refl("aaoow", "a*(d+e)"), ...[[[1], "mdist"], [[1, 0], "h2"], [[1, 1], "h3"]].map(([p, m]) => ({ ...rw("aaoow", p, m), b: 2 }))],
       short: { pin: true, hint: "I stamped $a \\cdot (d+e)=a \\cdot d+a \\cdot e$. Both products on the right were on the bench", proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0), witness("aaoo", "d+e"), make("aaoow", "mdist", { a: "a", b: "d", c: "e" }), { ...rw("aaoow", [1, 0], "b0"), b: 2 }, { ...rw("aaoow", [1, 1], "b1"), b: 2 }] },
     },
     {
       id: "dtrans", takes: 2, world: "div", name: "Divisors chain", pay: 6, goal: "a divides b -> (b divides c -> a divides c)",
-      intro: "A divisor of a divisor of $c$ is itself a divisor of $c$.",
-      hint: "Take witnesses $d,e$ with $a \\cdot d=b$ and $b \\cdot e=c$. Use $d \\cdot e$ for the goal. Regroup the product, then replace $a \\cdot d$ by $b$.",
+      intro: "Amog buys five boxes of socks, three pairs to a box. You know he bought an even number of socks without working out how many.",
+      hint: "Take witnesses $d$ and $e$ with $a \\cdot d=b$ and $b \\cdot e=c$. Enter <code>d*e</code> in <b>Use</b>. Regroup the product, then replace $a \\cdot d$ by $b$.",
       pin: true, proof: [assume(""), assume("a"), obtain("aa", 0), obtain("aao", 0), witness("aaoo", "d*e"), rwg("aaoow", [0], "massoc", "rl"), rwg("aaoow", [0, 0], "b0")],
     },
     /* ---- divisibility 2 (airetho, #33): what divisibility owes to order and to the successor axioms. Cancelling a
        factor leans on Order (one of the two numbers is at most the other), and so does a ∣ b ∣ a. ---- */
     {
       id: "d2zp", takes: 1, world: "div2", after: ["dtrans", "otri"], name: "Zero product property", pay: 5, goal: "a*b=0 -> a=0|b=0", pin: true,
-      intro: "In arithmetic modulo $12$, $3 \\cdot 4=0$ even though neither factor is zero. This can’t happen in the natural numbers.",
-      hint: "Induct on $b$. When $b=0$, choose the right side of the goal. In the step the assumption becomes $a \\cdot b+a=0$. Use <i>Nothing adds up to zero</i> to get $a=0$.",
+      intro: "On the 12-hour clock from Order, four jumps of three hours take you back to where you started. In arithmetic modulo $12$, that’s $3 \\cdot 4=0$. Can a product of two natural numbers be zero if neither factor is zero?",
+      hint: "Induct on $b$. When $b=0$, assume the premise and tap <b>right</b> on the goal. In the step, assume $a \\cdot S(b)=0$ and expand the product. Now <i>Nothing adds up to zero</i> gives $a=0$, the left side of the goal.",
       proof: [induct("b"), assume("b"), applyR("ba", "lre"), reflg("ba1"), assume("s"), { ...rw("sa", [0], "mulS"), b: 1 }, rule("sa", 1, "szsum"), applyR("sa", "le")],
     },
     {
       id: "d2cl", takes: 2, world: "div2", name: "Canceling, in order", pay: 7, goal: "b<=c -> (S(a)*b=S(a)*c -> b=c)", pin: true,
       intro: "Canceling a factor of $0$ in $0 \\cdot 2=0 \\cdot 3$ would give $2=3$. Here the common factor is a successor, so we know it’s nonzero. For now you may also assume $b \\le c$.",
-      hint: "Take $d$ with $b+d=c$. Substitute for $c$ and distribute. Reverse the equation so <i>Adding nothing</i> gives $S(a) \\cdot d=0$. Use <i>Zero product property</i> and split into cases. $S(a)=0$ gives a contradiction. If $d=0$, substitute back into $b+d=c$.",
+      hint: "Take $d$ with $b+d=c$. Substitute for $c$ and distribute. Turn the equation around with <i>Symmetry</i> so <i>Adding nothing</i> gives $S(a) \\cdot d=0$. If you’re missing <i>Symmetry</i>, it’s the first quest in Equality. Use <i>Zero product property</i> and split into cases. $S(a)=0$ gives a contradiction. If $d=0$, substitute back into $b+d=c$.",
       proof: [assume(""), assume("a"), obtain("aa", 0), rw("aao", [1, 1], "b1", "rl"), rw("aao", [1], "mdist"), rule("aao", 0, "sym"), rule("aao", 0, "onil"), rule("aao", 0, "d2zp"), cases("aao", 0),
         rule("aaop", 1, "szero"), rule("aaop", 1, "lefq", [], { P: "b=c" }), rw("aaoq", [0, 1], "b1"), rw("aaoq", [0], "add0")],
     },
     {
       id: "d2can", takes: 1, world: "div2", name: "Canceling a factor", pay: 5, goal: "S(a)*b=S(a)*c -> b=c", pin: true,
-      intro: "Now for any $b$ and $c$.",
-      hint: "Assume the equation and stamp <i>One way or the other</i> with $b,c$. Use <b>Cases</b>. When $b \\le c$, use <i>Canceling, in order</i> directly. When $c \\le b$, reverse the equation before using the rule and reverse the result afterward.",
+      intro: "In the last proof, $b \\le c$ let us write $c$ as $b$ plus a gap. What if the gap runs the other way?",
+      hint: "Assume the equation and stamp <i>One way or the other</i> with $b$ and $c$. Use <b>Cases</b>. When $b \\le c$, use <i>Canceling, in order</i> directly. When $c \\le b$, reverse the equation before using the rule and reverse the result afterward.",
       proof: [assume(""), make("a", "ototal", { a: "b", b: "c" }), cases("a", 1), rule("ap", 1, "d2cl", [0]), rule("aq", 0, "sym"), rule("aq", 1, "d2cl", [0]), rule("aq", 0, "sym")],
     },
     {
       id: "d2len", takes: 1, world: "div2", name: "Zero or no bigger", pay: 7, goal: "a divides b -> b=0|a<=b", pin: true,
       intro: "A divisor can be bigger than the number it divides. For instance, $17 \\mid 0$. Prove that zero is the only exception.",
-      hint: "Take a witness $c$ with $a \\cdot c=b$. Use <i>Zero or a successor</i> on $c$. If $c=0$, then $b=0$. If $c=S(d)$, rewrite the product as $a+a \\cdot d$. That gives the gap you need.",
+      hint: "Take a witness $c$ with $a \\cdot c=b$. Stamp <i>Zero or a successor</i> with $c$ and take cases. If $c=0$, simplify to $0=b$ and use <i>Symmetry</i>. Without that machine, tap <b>left</b> and use $0=b$ to rewrite $b=0$ as $0=0$. If $c=S(d)$, expand the product to $a \\cdot d+a$. Swap the summands to see the gap from $a$ to $b$.",
       proof: [assume(""), obtain("a", 0), make("ao", "qzs", { a: "c" }), cases("ao", 1),
         rw("aop", [0, 1], "b1"), rw("aop", [0], "mul0"), rule("aop", 0, "sym"), applyR("aop", "le"),
         obtain("aoq", 1), rw("aoqo", [0, 1], "b1"), rw("aoqo", [0], "mulS"), rw("aoqo", [0], "comm"), applyR("aoqo", "lre"), witness("aoqo1", "a*d")],
@@ -1107,8 +1107,8 @@
     },
     {
       id: "d2one", takes: 1, world: "div2", name: "Only one divides one", pay: 4, goal: "a divides 1 -> a=1", pin: true,
-      intro: "The only number that divides $1$ is $1$.",
-      hint: "Stamp <i>One divides everything</i> with $a$. Use it with the assumption in <i>Dividing each other</i>.",
+      intro: "In the usual order, $0$ is the least natural number. If we order the numbers by divisibility instead, $1$ takes its place.",
+      hint: "Assume $a \\mid 1$. Stamp <i>One divides everything</i> with $a$ to get $1 \\mid a$. Give <i>Dividing each other</i> the two blocks in that order.",
       proof: [assume(""), make("a", "done", { a: "a" }), rule("a", 0, "d2anti", [1])],
     },
   ].map(q => ({ world: "add", ...q }));
@@ -1142,15 +1142,15 @@
     comm: "I stamped $a+0=a$ in the base case and $a+S(b)=S(a+b)$ in the step. All the rewriting was on the right",
     assoc: "The block press takes a whole sum. In both workshops I put $a+b$ in the $a$ slot",
     qa: "Once I’d fixed $a$, I could stamp the whole goal with <i>Adding zero</i>",
-    qex: "Specializing to $0$ left me with $\\lnot(0+0=0)$. For the other input to <i>Modus ponens</i>, I stamped $0+0=0$ with <i>Adding zero</i>",
+    qex: "I remembered that $0+0=0$ took me just one step back in Addition",
     ole: "With $0$ for the gap, <i>Adding zero</i> can stamp the goal exactly",
     ozero: "I used $a$ twice, once for the gap and once in the block press on <i>Zero on the left</i>",
-    mz: "<i>Times zero</i> can stamp the whole base case. For the step I used the block press on <i>Times a successor</i> to get $0\\cdot S(a)=0\\cdot a+0$",
+    mz: "Both multiplication rules have a block press. I used one in each workshop",
     ms: "I stamped <i>Times zero</i> with $S(a)$. For $S(a)\\cdot S(b)$ I entered $S(a)$ and $b$. <i>Times a successor</i> supplies the second $S$",
-    mcomm: "I stamped $a\\cdot 0=0$ with <i>Times zero</i> in the base case. In the step I stamped $a\\cdot S(b)=a\\cdot b+a$ with <i>Times a successor</i>. Both times I only had to rewrite the right side",
-    massoc: "I put $a\\cdot b$ in the block press as a single input in both workshops",
+    mcomm: "I saved a step in each workshop by stamping a block with the left side already in place",
+    massoc: "I put <code>a*b</code> in the $a$ slot of the block press in both workshops",
     p1: "I got the base case in one stamp from <i>Power zero</i>. In the step I started with $1^{S(a)}=1^a\\cdot 1$ from <i>Power of a successor</i>",
-    ppow: "The base of the power is $a^b$, so that’s what I put in the $a$ slot of the block press both times",
+    ppow: "The base of the outer power is $a^b$, so that’s what I put in the $a$ slot of the block press both times",
     dself: "I chose $1$ as my witness. The block press on <i>Times one</i> did the rest",
     dzero: "With $0$ as my witness, all I had to do was stamp $a\\cdot 0=0$ with <i>Times zero</i>",
   };
@@ -1168,15 +1168,15 @@
   /* First hints (airetho, #33): a nudge that says where to look, not what to tap. The written `hint` is the second
      one ("more"), and "what do I do next?" the third. A quest without an entry here has a hint that is a nudge already. */
   const NUDGE = {
-    zz: "See if you can get the goal down to $0=0$.",
-    isone: "Try writing both sides in terms of $0$.",
+    zz: "Which part of the goal has the form $a+0$?",
+    isone: "Here and in the next quest, <b>refl</b> needs the two sides written the same way.",
     oneone: "Read $1+1$ as $1+S(0)$.",
     sym: "You only need to change one letter in $b=a$.",
     trans: "The letter $b$ is the one you want to get rid of.",
     zadd: "In the step, look for a copy of $0+a$ inside a larger expression.",
     sadd: "For induction, check which summand the addition rules take apart.",
     comm: "In the base case the zero will turn up on opposite sides of the two sums. The same thing happens with $S$ in the step.",
-    assoc: "Look at the last summand on each side.",
+    assoc: "Which letter could you replace with $0$ to make both sides simplify to $a+b$?",
     pk: "There’s no obligation to use everything on the bench.",
     pchain: "The conclusion of one rule is the premise of the other.",
     pswap: "The first arrow in $P \\to (Q \\to R)$ tells you which block to use first.",
@@ -1190,7 +1190,7 @@
     d2le: "One of the two alternatives in <i>Zero or no bigger</i> would contradict a successor axiom.",
     d2anti: "Try to prove $a \\le b$ and $b \\le a$. Keep an eye on the cases involving zero.",
     d2one: "The assumption gives you one direction of divisibility. You’ve proved the other direction for every natural number.",
-    pdist: "You’ll have two uses for the same block.",
+    pdist: "A rule usually uses up its inputs. Tap <b>⚲</b> to pin the block you’ll need twice.",
     lnn: "Write out just the outer negation in $\\lnot\\lnot P$.",
     lefq: "To use the new axiom, you need $\\lnot P \\to \\bot$. You already have the conclusion.",
     lcp: "Write out $\\lnot Q$. One implication ends where the next one starts.",
@@ -1228,7 +1228,7 @@
     fexid: "If $x$ goes in, what should come out? That’s what goes to the right of the arrow.",
     fexcomp: "Write down what happens to a single input $x$, starting with $f$.",
     finj: "In $g(f(x))=g(f(y))$, which function can you cancel first?",
-    fsurj: "Pick the output you want in $Z$ and work backward.",
+    fsurj: "Pick an output you want from $g \\circ f$ and work backward.",
     finner: "The assumption is about $g \\circ f$. The equation on the bench only mentions $f$.",
     fouter: "If $(g \\circ f)(x)=y$, what input did $g$ receive?",
     fundo: "You know something about the inner function of an injective composite. Here the composite is particularly simple.",
@@ -1252,14 +1252,14 @@
     sdm: "If $x$ lies outside a union, what can you say about its membership in each set?",
     snone: "If $x$ belonged to $A$, what would the assumption give you?",
     santi: "Each inclusion accounts for one direction of an equivalence.",
-    sn10: "Write $1$ in the notation the new axiom expects.",
+    sn10: "What does the $1$ in the goal stand for?",
     sn01: "Which way does the equation in <i>Zero comes first</i> face?",
     sn21: "Write both numbers as successors.",
     snself: "In the induction step the alleged equality has an $S$ on each side.",
     scancel: "Induct on the summand common to both sides.",
     szsum: "Think about what the sum would look like if $b$ were a successor.",
     ole: "You need a witness for the gap from $a$ to itself.",
-    ozero: "Read the goal as $\\exists c.\\ 0+c=a$.",
+    ozero: "Read the goal as $\\exists c.\\,0+c=a$.",
     osucc: "The same witness works for every $a$.",
     otrans: "Take a witness from each assumption. The two equations meet at $b$.",
     oadd: "You have a witness for the old gap. Look at the order of the summands in the new one.",
@@ -1269,7 +1269,7 @@
     ostep: "The gap is either zero or a successor.",
     ototal: "Try induction on $a$, keeping $b$ fixed. Advancing $a$ by one might change which comparison holds.",
     olt1: "Expand $\\lt$ and look at the two sides of $\\le$.",
-    oltle: "The witness measures the gap from $S(a)$ to $b$. You need the gap from $a$.",
+    oltle: "What happens to the gap when you move the starting point back one step?",
     oirr: "What sort of number would you have to add to $a$ to get back to $a$?",
     oltt: "Expand both occurrences of $\\lt$. Leave the middle inequality alone.",
     otri: "Start with the two comparisons using $\\le$. Each leaves open the possibility of equality.",
@@ -1282,7 +1282,7 @@
     pone: "Watch which side the $1$ appears on when you expand the power.",
     p1: "Keep the base fixed and vary the exponent.",
     padd: "Choose a variable that occurs on the right of a plus sign in the exponent.",
-    ppow: "Induct on the outer exponent. You’ll want to turn a product back into a single power.",
+    ppow: "The outer exponent counts the groups. How many factors does one more group add?",
   };
   for (const q of QUESTS) if (NUDGE[q.id]) q.nudge = NUDGE[q.id];
 
@@ -1299,7 +1299,7 @@
     { id: "bmid", home: "add", name: "Middle four", goal: "(a+b)+(c+d)=(a+c)+(b+d)", pay: 5,
       proof: [refl("", "(a+b)+(c+d)"), rw("", [1], "assoc"), rw("", [1, 1], "assoc", "rl"), rw("", [1, 1, 0], "comm"), rw("", [1, 1], "assoc"), rw("", [1], "assoc", "rl")] },
     { id: "ln", home: "prop", name: "Triple negation", goal: "(((P->false)->false)->false)->(P->false)", pay: 4, worlds: ["prop"], unfold: true,
-      intro: "Prove $\\lnot\\lnot\\lnot P \\to \\lnot P$ using only the machines from Implication. You’ll have to do without the <i>Double negation</i> axiom.",
+      intro: "$\\lnot P$ means “not $P$.” It’s shorthand for $P \\to \\bot$, where $\\bot$ stands for falsehood. You can use <b>Unfold</b> to see the arrows. Can you get rid of two of the three negations using just the rules from Implication?",
       proof: [assume(""), assume("a"), make("aa", "mp", { P: "P", Q: "false" }), rule("aa", 2, "pswap"), mp("aa", 2, 1), mp("aa", 0, 1)] },
     { id: "bdbl", home: "mul", name: "Doubling", goal: "a*2=a+a", pay: 3,
       proof: [refl("", "a*2"), rw("", [1], "mulS"), rw("", [1, 0], "mulS"), rw("", [1, 0, 0], "mul0"), rw("", [1, 0], "zadd")] },
@@ -1445,7 +1445,7 @@
     { id: "powS", gate: true, price: 0, after: ["t1"] },
     // Block press and the Goal lever used to be sold here; everyone has them from the start now (airetho, #33), and
     // a save that bought them gets its ∎ back (the balance is derived from what is still on this list)
-    { id: "autofill", name: "Autofill", price: 3, text: "In <b>refl</b>, you can stamp either side of an equation with one tap. In <b>Induction</b>, tapping a number variable starts induction on it." },
+    { id: "autofill", name: "Autofill", price: 3, text: "In <b>refl</b>, you can stamp either side of the goal equation with one tap. In <b>Induction</b>, tapping a number variable starts induction on it." },
     { id: "quick", name: "Goal buttons", price: 4, text: "As you unlock machines, shortcuts appear on the goal. <b>refl\u00a0✓</b> closes $t=t$ or $P\\leftrightarrow P$. Tap <b>assume</b> for an implication or negation, and <b>fix</b> for a universal quantifier." },
     { id: "scanner", name: "Scanner", price: 6, text: "With no machine open, tap part of a block or goal to list matching moves. Open a machine to see where it fits." },
   ];

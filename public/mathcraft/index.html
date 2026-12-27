@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=39"></script>
-<script src="/mathcraft/quests.js?v=39"></script>
+<script src="/mathcraft/logic.js?v=44"></script>
+<script src="/mathcraft/quests.js?v=44"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -40,12 +40,12 @@
   .mini.on { border-color: var(--g3); color: var(--g3); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .meta { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
-  .what { font-size: 16px; color: #d3cfc5; margin: 8px 0; }
+  .what { font-size: 16px; color: #d3cfc5; margin: 8px 0; overflow-wrap: break-word; }
   .defs { border-collapse: collapse; margin: 4px 0 12px; font-size: 16px; color: #d3cfc5; }
   .defs td { padding: 3px 0; vertical-align: baseline; white-space: nowrap; }
   .defs td:first-child { text-align: right; color: var(--ink); }
   .defs .is { padding: 0 12px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
-  .msg { color: var(--g2); font-family: var(--mono); font-size: 12.5px; margin: 8px 0 0; }
+  .msg { color: var(--g2); font-family: var(--mono); font-size: 13px; margin: 8px 0 0; overflow-wrap: anywhere; }
   .msg:empty { display: none; }
   .coin { color: #f5c04a; font-family: var(--mono); }
   .ts { display: inline-block; width: .5em; height: .74em; background: #f5c04a; border-radius: 1.5px; vertical-align: -.05em; margin: 0 .14em 0 .05em; }
@@ -111,11 +111,11 @@
   #quest p { margin: 8px 0 0; color: #d3cfc5; font-size: 16.5px; }
   #quest p.label { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; }
   #quest p.meta { color: var(--muted); font-size: 12.5px; }
-  #quest p.msg { color: var(--g2); font-size: 12.5px; }
+  #quest p.msg { color: var(--g2); font-size: 13px; }
   #quest .need { margin-top: 10px; padding: 9px 12px; border: 1px solid #f5c04a66; border-radius: 10px; background: #f5c04a12; display: grid; gap: 8px; color: #f5c04a; font-size: 15.5px; }
   #quest .need .mini:not(:disabled) { border-color: #f5c04a; color: #f5c04a; }
   #quest .btw { margin-top: 10px; padding: 8px 12px; border: 1px dashed var(--line-2); border-radius: 10px; display: flex; gap: 10px; align-items: baseline; font-size: 15.5px; color: #d3cfc5; }
-  #quest .btw span { flex: 1; }
+  #quest .btw > span { flex: 1; min-width: 0; overflow-wrap: break-word; }
   #quest .btw a { color: var(--g1); }
   #quest .goal { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
   #quest .hint { margin-top: 8px; }
@@ -127,8 +127,8 @@
 
   .coach { display: flex; gap: 10px; align-items: baseline; margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--g1) 10%, transparent); border: 1px solid color-mix(in srgb, var(--g1) 45%, var(--line)); font-size: 16px; }
   .coach > span { min-width: 0; overflow-wrap: anywhere; }
-  .coach .st.small { font-size: 16.5px; display: inline-block; max-width: 100%; white-space: normal; }
-  .coach code, #quest code { font: .88em var(--mono); font-variant-ligatures: none; color: var(--ink); overflow-wrap: break-word; }
+  .coach .st.small { font-size: 16.5px; white-space: normal; }
+  .coach code, #quest code, .what code { font: .88em var(--mono); font-variant-ligatures: none; color: var(--ink); overflow-wrap: break-word; }
   .ups .d .katex { white-space: nowrap; }
   #quest .entry-help { font-size: 15px; }
   #quest .entry-help > b:first-child { color: var(--ink); }
@@ -161,7 +161,7 @@
   .block .n { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 14px; }
   .block .scroll { flex: 1; padding: 4px 2px; }
   .block .st { font-size: 26px; }
-  .block .x { background: none; border: 0; color: var(--faint); font-size: 15px; cursor: pointer; padding: 4px 6px; }
+  .block .x { background: none; border: 0; color: var(--muted); font-size: 15px; cursor: pointer; padding: 4px 6px; }
   .block .x:hover { color: var(--ink); }
   .block .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #f5c04a; cursor: help; }
   .block .ok { flex: none; color: var(--g3); font-family: var(--mono); font-size: 13px; }
@@ -192,9 +192,9 @@
   .card .price { font-family: var(--mono); font-size: 12px; color: #f5c04a; }
 
   .mhead { display: flex; gap: 14px; align-items: center; }
-  .mhead h3 { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.1; margin: 0 0 2px; }
+  .mhead h3 { overflow-wrap: anywhere; font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.1; margin: 0 0 2px; }
   .mhead > div { flex: 1; min-width: 0; }
-  .mhead .x { background: none; border: 0; color: var(--faint); font-size: 16px; cursor: pointer; align-self: flex-start; }
+  .mhead .x { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; align-self: flex-start; }
   .lever { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
   .lever .mini { padding: 4px 12px; }
   .lever .st.small { font-size: 16px; }
@@ -228,7 +228,7 @@
   details.curious summary { cursor: pointer; font-family: var(--mono); font-size: 12px; color: var(--g1); }
   .goalline .t { cursor: pointer; border-radius: 6px; padding: 2px 1px; }
   .goalline .t:hover:not(:has(.t:hover)) { background: #ffffff14; }
-  .block .grip { flex: none; cursor: grab; touch-action: none; user-select: none; color: var(--faint); font-size: 16px; padding: 2px 2px; }
+  .block .grip { flex: none; cursor: grab; touch-action: none; user-select: none; color: var(--muted); font-size: 16px; padding: 2px 2px; }
   .block .grip:hover { color: var(--ink); }
   .block.dragging { opacity: .45; }
   .ghost { position: fixed; z-index: 50; pointer-events: none; opacity: .9; box-shadow: 0 8px 24px #0008; }
@@ -265,15 +265,15 @@
     <h1>Mathcraft</h1>
     <p>Each theorem you prove becomes a machine for later proofs. Amog pays in tombstones <i class="ts" title="tombstones, the end-of-proof mark"></i>.</p>
   </div>
-  <div class="quests" id="quests"></div>
+  <div class="quests no-math" id="quests"></div>
   <div class="cols">
     <div class="col">
       <section class="box" id="quest"></section>
-      <section class="box" id="shop"></section>
+      <section class="box no-math" id="shop"></section>
     </div>
     <div class="col" id="side">
       <section class="box" id="panel"></section>
-      <section class="box" id="floor"></section>
+      <section class="box no-math" id="floor"></section>
       <section class="box" id="store"></section>
     </div>
   </div>
@@ -290,13 +290,13 @@
   const put = (el, html) => { el.innerHTML = html.replace(/∎/g, '<i class="ts"></i>'); };
 
   const TIPS = [
-    ["undo", () => game.steps.length >= 4 && !game.root.done, "Tap <b>undo</b> to take back a move (Ctrl+Z or ⌘Z). Add Shift to the shortcut to redo it. Tap ✕ to discard a block for free."],
-    ["shop", () => "zz" in save.done && !Q.SHOP.some(x => !x.gate && up(x.id)), `Spend ∎ on <a href="#store">upgrades</a> below. <b>Autofill</b> saves typing. The <b>Scanner</b> shows which machines fit the part you tap.`],
+    ["undo", () => game.steps.length >= 4 && !game.root.done, "Tap <b>undo</b> to take back a move (Ctrl+Z or ⌘Z). Add Shift to the shortcut to redo it. Tap <b>✕</b> on an unpinned block to discard it for free."],
+    ["shop", () => "zz" in save.done && !Q.SHOP.some(x => !x.gate && up(x.id)), `Spend ∎ on <a href="#store">upgrades</a> below. Autofill saves typing. The Scanner shows which machines fit the part you tap.`],
     ["worlds", () => "zz" in save.done && !("pid" in save.done), "Implication is open. You can switch between it and Addition on the map."],
-    ["bounty", () => Q.BOUNTIES.some(b => !finished(b) && openB(b)), "There’s a new <b>bounty</b>. Look for ∎ at the end of the quest list. Each bounty pays once."],
+    ["bounty", () => Q.BOUNTIES.some(b => !finished(b) && openB(b)), "There’s a new bounty. Look for ∎ at the end of the quest list. Each bounty pays once."],
     ["dragm", () => "refl0" in save.done && L.ctxAt(game, where).bench.length > 0 && !game.root.done, "Drag a machine onto the part you want to rewrite. It’ll try both lever settings."],
-    ["drag", () => has("mp") && L.ctxAt(game, where).bench.length > 1, "Drag a block by ⠿. Drop $P \\to Q$ onto $P$ for <i>Modus ponens</i>, or drop a block onto a machine to use it as an input."],
-    ["pinme", () => game.pin && !game.root.done && (c => !c.kids && !c.done && c.hyps.some(h => !c.bench.some(b => L.same(b.s, h))))(L.ctxAt(game, where)), "Need that block again? Tap <b>undo</b>, then pin it with ⚲ before you use it. Pinned blocks stay on the bench."],
+    ["drag", () => has("mp") && L.ctxAt(game, where).bench.length > 1, "Drag a block by its <b>⠿</b> handle. Drop $P \\to Q$ onto $P$ for <i>Modus ponens</i>, or drop a block onto a machine to use it as an input."],
+    ["pinme", () => game.pin && !game.root.done && (c => !c.kids && !c.done && c.hyps.some(h => !c.bench.some(b => L.same(b.s, h))))(L.ctxAt(game, where)), "Need that block again? Tap <b>undo</b>, then tap <b>⚲</b> to pin it before you use it. Pinned blocks stay on the bench."],
     ["own", () => "comm" in save.done || "pdist" in save.done, "In the Playground, choose <b>+ your own</b> to try a conjecture. If you prove it, you can use it again in the Playground."],
   ];
 
@@ -304,13 +304,13 @@
      thing to outline, the element the pop-up goes after, text]. The first level shows only the goal, the bench and its
      one machine (`fresh`); the ∎ count, the map and the upgrades come with a pop-up when they appear. */
   const TOUR = [
-    ["goal", () => !!game && !game.root.done, "#quest .goal", "#quest .goal", "This is your <b>goal</b>. Prove it to finish the quest."],
+    ["goal", () => !!game && !game.root.done, "#quest .goal", "#quest .goal", "This is your goal. Prove it to finish the quest."],
     ["machine", () => !!game && !game.root.done, "#floor .card", "#floor .floor", "Tap <b>refl</b> to open it. You’ll find <b>close the goal</b> in its panel."],
-    ["bench", () => !!game && !game.root.done && L.ctxAt(game, where).bench.length > 0, "#shop .bench", "#shop .bench", "The <b>workbench</b> holds statements called blocks. Tap <b>use</b> on an equation to rewrite with it. If a block matches the goal, tap <b>✓ use it</b> to finish."],
-    ["coin", () => !fresh(), "#quests .bal", "#quests .top", "Mathematicians put ∎ at the end of a proof. Here you can spend it."],
-    ["map", () => !fresh(), "#quests .map", "#quests .map", "Choose a world on the <b>map</b> to see its quests. More worlds open as you play."],
-    ["sections", () => !!game && "zz" in save.done, "#floor .sub", "#floor .find, #floor .label", "<b>Axioms</b> are rules you can use without proving them. <b>Theorems</b> are results you’ve proved. <b>Tactics</b> let you make assumptions, split a proof into cases, or work backward from a goal."],
-    ["store", () => !!game && !$("store").hidden, "#store", "#store .label", "Spend ∎ on <b>upgrades</b> to save typing and tapping. They’re all optional."],
+    ["bench", () => !!game && !game.root.done && L.ctxAt(game, where).bench.length > 0, "#shop .bench", "#shop .bench", "Each block on the workbench holds a statement. Tap <b>use</b> on an equation to rewrite with it. If a block matches the goal, tap <b>✓ use it</b> to finish."],
+    ["coin", () => !fresh(), "#quests .bal", "#quests .top", "That little ∎ is a tombstone, the mark at the end of a proof. You earn tombstones by proving theorems and spend them on upgrades."],
+    ["map", () => !fresh(), "#quests .map", "#quests .map", "Choose a world on the map to see its quests. More worlds open as you play."],
+    ["sections", () => !!game && "zz" in save.done, "#floor .sub", "#floor .find, #floor .label", "The machine floor has three sections. <b>Axioms</b> are rules you can use without proof, like <i>Adding zero</i>. <b>Theorems</b> are statements you’ve proved. <b>Tactics</b> are techniques for building a proof. For instance, <b>Unfold</b> lets you write out a definition."],
+    ["store", () => !!game && !$("store").hidden, "#store", "#store .label", "You can spend ∎ on upgrades here. They’re all optional."],
   ];
   const fresh = () => !("refl0" in save.done);                           // the very first level: nothing but the goal, the bench and refl
   const touring = () => TOUR.find(t => !save.tut[t[0]] && t[1]());
@@ -492,7 +492,10 @@
     return `<span class="${cls(p)}" data-p="${p}">${inner}</span>`;
   }
   const st = (t, o, cls = "") => `<span class="st ${cls}">${tHtml(t, o)}</span>`;
-  const arrow = (a, b, o) => `<span class="st small">${tHtml(a, o)}<span class="eqs">→</span>${tHtml(b, o)}</span>`;
+  const arrow = (a, b, o) => {
+    const side = t => tHtml(t, o, [], ["↔", "∀", "∃"].includes(t[0]) || (t[0] === "→" && (save.plain || !L.neg(t))));
+    return `<span class="st small">${side(a)}<span class="eqs">→</span>${side(b)}</span>`;
+  };
   const pstr = path => path.join(".");
 
   /* ---------- machines as objects ---------- */
@@ -583,24 +586,24 @@
     return rows.length ? `<table class="defs">${rows.map(d => `<tr><td>${d[1]}</td><td class="is">is</td><td>${d[2]}</td></tr>`).join("")}</table>` : "";
   };
   const BLURB = {
-    refl: "If the goal is an equation with matching sides, tap <b>close the goal</b>. To put a new equation on the bench, enter a term <i>t</i> in the block press and tap <b>stamp&nbsp;t&nbsp;=&nbsp;t</b>.",
-    induct: "Choose a number variable, say <i>n</i>. Before the goal splits, any assumptions about <i>n</i> become premises of the goal. In the base case you prove the statement for 0. In the step you prove it for S(<i>n</i>), assuming it holds for <i>n</i>. This <i>induction hypothesis</i> is pinned to the bench. If it’s an equation, tap <b>use</b> to rewrite with it.",
+    refl: "If the goal is an equation with matching sides, tap <b>close the goal</b>. To put a new equation on the bench, enter a term $t$ in the block press and tap <b>stamp&nbsp;t&nbsp;=&nbsp;t</b>.",
+    induct: "Choose a number variable, say $n$. Enter its letter and tap <b>run</b>. Before the goal splits, any assumptions about $n$ become premises of the goal. In the base case you prove the statement for $0$. In the step you prove it for $S(n)$, assuming it holds for $n$. This <i>induction hypothesis</i> is pinned to the bench. If it’s an equation, tap <b>use</b> to rewrite with it.",
     eq: "Set the lever, then tap the part of a block or goal you want to replace. You can also drag the machine onto that part to let it choose the direction. To put this machine’s equation on the bench, fill in the block press and tap <b>stamp a block</b>.",
-    iff: "Set the lever and tap the statement you want to replace. Tap its main connective to select the whole statement. You can also drag the machine there.",
-    hyp: "The letters in this workshop’s assumptions are fixed. You can only rewrite a part that matches exactly.",
-    fix: "For a goal ∀<i>x</i>. <i>P</i>(<i>x</i>), prove <i>P</i>(<i>x</i>) for an arbitrary <i>x</i>. You can also use <b>Fix</b> on <i>A</i> ⊆ <i>B</i>, Inj <i>f</i>, and Surj <i>f</i>. Each starts with ∀ when you expand the definition.",
-    spec: "Enter a value and tap a ∀ block to get the statement for that value. For instance, specializing <i>A</i> ⊆ <i>B</i> to <i>x</i> gives <i>x</i> ∈ <i>A</i> → <i>x</i> ∈ <i>B</i>. Inj <i>f</i> and Surj <i>f</i> work too.",
-    witness: "To prove ∃<i>x</i>. <i>P</i>(<i>x</i>), enter a witness <i>t</i>. The new goal is <i>P</i>(<i>t</i>). For <i>a</i> ≤ <i>b</i>, enter the amount to add to <i>a</i> to get <i>b</i>.",
-    obtain: "Tap an ∃ block to give its witness a name in a new workshop. For instance, <i>a</i> ≤ <i>b</i> gives you a fresh <i>c</i> with <i>a</i> + <i>c</i> = <i>b</i>. For <i>a</i> &lt; <i>b</i> you get S(<i>a</i>) + <i>c</i> = <i>b</i>.",
-    cases: "Tap a ∧ or ↔ block to get both halves. A ∨ block opens two workshops, one for each possibility. Prove the goal in both. Membership in an intersection works like ∧ and membership in a union like ∨.",
-    held: "This fact applies in the current workshop. Its letters are fixed.",
-    assume: "To prove <i>A</i> → <i>B</i>, take <i>A</i> as an assumption. It goes on the bench and <i>B</i> becomes the goal.",
+    iff: "Set the lever and tap the statement you want to replace. To select the whole statement, tap its main symbol, such as the $\\land$ in $P \\land Q$. You can stamp the whole equivalence by filling in the slots and tapping <b>make the block</b>.",
+    hyp: "The letters here are fixed. Set the lever and tap a matching part of the goal or another block.",
+    fix: "For a goal like $\\forall x.\\,P(x)$, <b>Fix</b> lets you prove $P(x)$ for an arbitrary $x$. Enter a letter or leave the field blank, then tap <b>run</b>. This also works on $A \\subseteq B$, $\\operatorname{Inj} f$, and $\\operatorname{Surj} f$. Each starts with $\\forall$ when you expand the definition.",
+    spec: "Enter a value $t$ and tap a block $\\forall x.\\,P(x)$ to get $P(t)$. For example, enter <code>x</code> and tap $A \\subseteq B$ to get $x \\in A \\to x \\in B$. You can also specialize $\\operatorname{Inj} f$ and $\\operatorname{Surj} f$.",
+    witness: "For a goal $\\exists x.\\,P(x)$, you choose the witness. Enter a value $t$ and tap <b>run</b> to make $P(t)$ your new goal. For $a \\le b$, choose a number $c$ with $a+c=b$. For $a \\lt b$, you need $S(a)+c=b$, and for $a \\mid b$, you need $a \\cdot c=b$. For $y \\in f[A]$, choose an $x$ in $A$ with $f(x)=y$.",
+    obtain: "A block $\\exists x.\\,P(x)$ tells you a witness exists. You can give it a name, say $c$, but you don’t get to choose its value. Tap the block to open a workshop with $P(c)$ on the bench. From $a \\le b$ you get $a+c=b$, from $a \\lt b$ you get $S(a)+c=b$, and from $a \\mid b$ you get $a \\cdot c=b$. From $y \\in f[A]$ you get $c \\in A \\land f(c)=y$.",
+    cases: "Tap a block of the form $P \\land Q$ to get a block for each part. With $P \\leftrightarrow Q$ you get both implications. With $P \\lor Q$ you get two workshops, one for each possibility. Prove the goal in both. Membership in an intersection works like $\\land$ and membership in a union like $\\lor$.",
+    held: "Tap <b>put it on the bench as a block</b> to use this fact in the current workshop. Its letters are fixed.",
+    assume: "For a goal $A \\to B$, tap <b>run</b> to put $A$ on the bench. Your new goal is $B$. If the goal is $\\lnot A$, you’ll need to derive $\\bot$ from $A$.",
     rule: "Give the rule a block for each premise in the order shown. It puts the conclusion on the bench and uses up any unpinned inputs.",
-    fact: "Fill in the slots and tap <b>make the block</b> to put the statement on the bench.",
-    apply: "If the goal is <i>Q</i>, tap a block <i>P</i> → <i>Q</i> or drag it onto the goal. You now need to prove <i>P</i>. Applying a rule gives you one goal per premise. Pin a block first if you’ll need it again.",
-    have: "Enter a statement using the variables in this workshop. You’ll prove it in a separate workshop. When you finish, the lemma appears as a block on your original bench.",
+    fact: "To stamp a block with this statement, fill in the slots and tap <b>make the block</b>.",
+    apply: "If the goal is $Q$, tap a block $P \\to Q$ or drag it onto the goal. Your new goal is $P$. You can also choose a rule below to get one goal per premise. Pin a block first if you’ll need it again.",
+    have: "Enter a statement using the variables in this workshop and tap <b>open a workshop</b>. Once you prove the lemma there, it appears as a block on your original bench.",
     unfold: "Tap part of a block or goal to expand a definition or fold it back up. This costs no steps.",
-    byc: "To prove <i>P</i>, suppose ¬<i>P</i> and derive ⊥. This does the work of <i>Double negation</i> and <b>Assume</b> in one step.",
+    byc: "If your goal is $P$, tap <b>run</b> to assume $\\lnot P$. Your new goal is $\\bot$. This does the work of <i>Double negation</i> and <b>Assume</b> in one step.",
   };
 
   /* ---------- workshops ---------- */
@@ -622,7 +625,7 @@
     }
     return out;
   };
-  const and = a => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+  const and = a => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + (a.length > 2 ? ", and " : " and ") + a[a.length - 1]);
 
   function reset() { sel = null; msg = ""; hint = 0; more = false; wname = ""; openM = null; dir = "lr"; picked = []; typed = ""; letter = ""; numT = ""; fillVals = {}; flash = -1; lemmaText = ""; }
   function open(id) {
@@ -742,7 +745,7 @@
   function addLemma(text) {
     let t;
     try { t = L.parse(text); } catch (e) { msg = e.message; return redrawKeeping(); }
-    if (!L.isForm(t)) { msg = "Enter a statement such as a+(b+c) = b+(a+c) or P → (Q → P)."; return redrawKeeping(); }
+    if (!L.isForm(t)) { msg = "Enter a statement such as a+(b+c) = b+(a+c) or P -> (Q -> P)."; return redrawKeeping(); }
     try { L.typesOf([t]); } catch (e) { msg = e.message; return redrawKeeping(); }   // every letter has to have a type (#39)
     const goal = L.show(t);
     if (goal.length > 80 || L.vars(t).size > 4) { msg = "Use at most 80 characters as displayed and at most four free variables."; return redrawKeeping(); }
@@ -778,13 +781,48 @@
   const refMachines = () => (item.bounty ? Q.playMachines(ALL, undefined, item.worlds) : Q.machinesFor(Q.QUESTS.indexOf(item), ALL));
   const sm = t => st(t, {}, "small");
   /* what a ∀ / ∃ is about, in words (#39): "number", "element of X" (null when the game has no types) */
-  const bound = q => { try { const r = L.binderT(q, game.types || {}), ty = L.settle(r.ty, r.st); return ty[0] === "?" ? null : L.wordT(ty).replace(/^an? /, ""); } catch (e) { return null; } };   // number, element of X, function from X to Y, set of …
-  const foldWord = as => (as === "ap" ? "a composition" : as === "#" ? "a numeral" : "an " + as);
-  const asEx = t => { while (t[0] === "≤" || t[0] === "<" || t[0] === "∣" || (t[0] === "∈" && t[2][0] === "img")) t = L.unfold(t); return t; };
-  const mref = id => { const h = /^h(\d+)$/.exec(id); if (h) return "the " + hypName(+h[1]); if (/^b\d+$/.test(id)) return "block " + (+id.slice(1) + 1); const m = mach(id); return `<i>${esc(m ? m.name : id)}</i>`; };
+  const bound = q => {
+    try {
+      const r = L.binderT(q, game.types || {}), ty = L.settle(r.ty, r.st);
+      if (ty[0] === "?") return null;
+      const text = L.wordT(ty).replace(/^an? /, "");
+      if (!save.tyq && /\b[A-Z]\b/.test(text)) return text.split(" ")[0];
+      return esc(text).replace(/\b[A-Z]\b/g, "<i>$&</i>");
+    } catch (e) { return null; }
+  };
+  const foldWord = as => (as === "ap" ? "a composition" : as === "#" ? "a numeral" : esc(as));
+  const asEx = (t, c, result) => {
+    if (t[0] === "∃") return t;
+    // Use the name Take a witness actually assigns, including an explicit choice.
+    if (result) {
+      const before = L.vars(t), v = [...L.vars(result)].find(x => !before.has(x));
+      if (v) return ["∃", L.V(v), result];
+    }
+    const used = new Set(game.names);
+    for (const x of [c.goal, ...c.hyps, ...c.bench.map(b => b.s)]) L.vars(x, used);
+    while (t[0] === "≤" || t[0] === "<" || t[0] === "∣" || (t[0] === "∈" && t[2][0] === "img")) t = L.unfold(t, used);
+    return t;
+  };
+  const wOf = id => { const g = Q.gate(id); if (g) return g.w; const q = [...Q.QUESTS, ...Q.MERGED].find(x => x.id === id); return q ? q.world : null; };
+  const mref = id => {
+    const h = /^h(\d+)$/.exec(id);
+    if (h) return "the " + hypName(+h[1]);
+    if (/^b\d+$/.test(id)) return "block " + (+id.slice(1) + 1);
+    const m = mach(id), ref = `<i>${esc(m ? m.name : id)}</i>`;
+    if (!m || !game.machines.some(x => x.id !== id && x.name === m.name)) return ref;
+    const w = Q.WORLDS.find(x => x[0] === wOf(id));
+    return w ? `${ref} from ${esc(w[1])}` : ref;
+  };
+  const mainSign = t => {
+    const glyph = L.neg(t) && !save.plain ? "¬" : t[0];
+    return ["∈", "∉", "⊆", "≤", "<", "∣", "=", "→", "↔", "∧", "∨", "¬", "∀", "∃"].includes(glyph)
+      ? `the ${esc(glyph)} sign` : "the main symbol";
+  };
   const isTerm = (text, t) => { try { return L.same(L.term(text), t); } catch (e) { return false; } };
   const inputTerm = t => {
-    const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∣/g, "divides").replace(/∀/g, "forall ").replace(/∃/g, "exists ").replace(/∉/g, "notin").replace(/∈/g, "in").replace(/⊆/g, "subset").replace(/∪/g, "cup").replace(/∩/g, "cap").replace(/∖/g, "minus").replace(/∅/g, "empty").replace(/∘/g, "circ").replace(/↦/g, "|->").replace(/⁻¹/g, "^-1");
+    const a = L.show(t), b = a.replace(/¬/g, "not ").replace(/⊥/g, "false").replace(/⊤/g, "true").replace(/→/g, "->").replace(/∧/g, "and").replace(/∨/g, "or").replace(/↔/g, "<->").replace(/·/g, "*").replace(/≤/g, "<=").replace(/∣/g, "divides").replace(/∀/g, "forall ").replace(/∃/g, "exists ").replace(/∉/g, "notin").replace(/∈/g, "in").replace(/⊆/g, "subset").replace(/∪/g, "cup").replace(/∩/g, "cap").replace(/∖/g, "minus").replace(/∅/g, "empty").replace(/∘/g, "circ").replace(/↦/g, "|->").replace(/⁻¹/g, "^-1").replace(/\b(Inj|Surj)\b/g, word => word.toLowerCase());
+    if (t[0] === "↦" && b.startsWith("(") && b.endsWith(")") && isTerm(b.slice(1, -1), t))
+      return `<code>${esc(b.slice(1, -1))}</code>`;
     return `<code>${esc(a === b || isTerm(b, t) ? b : a)}</code>`;
   };
   const aN = w => (/^[aeiou]/.test(w) ? "an " : "a ") + w;
@@ -814,14 +852,16 @@
     const tip = (text, at) => ({ route: true, text, at });
     const card = openM !== id ? (/^b\d+$/.test(id || "") ? `.block [data-m="${id}"]` : `#floor [data-m="${id}"]`) : null;   // a block used as a machine: its use button
     const fills = () => { const need = Object.keys(s.fill || {}); return [need, need.find(v => !isTerm(needVals[v] || "", L.term(s.fill[v])))]; };
-    const typeIt = need => `Enter ${and(need.map(v => `${inputTerm(L.term(s.fill[v]))} for <i>${v}</i>`))} before you tap`;
+    const typeIt = need => need.length ? ` In the “${s.op === "rule" ? "tell it" : "this direction needs"}” row, set ${and(need.map(v => `the <i>${v}</i> slot to ${inputTerm(L.term(s.fill[v]))}`))}.` : "";
+    const openSource = m => m.block ? `Tap <b>use</b> on ${mref(s.m)}.`
+      : m.hyp ? `Tap <b>open</b> next to ${mref(s.m)}.` : `Open ${mref(s.m)}.`;
     switch (s.op) {
-      case "qed": return tip(`Block ${s.b + 1} matches the goal. Tap <b>✓ use it</b> to finish${where ? " this workshop" : ""}.`, `[data-qed="${s.b}"]`);
+      case "qed": return tip(`Block ${s.b + 1} matches the goal${L.same(c.bench[s.b].s, c.goal) ? "" : " after expanding definitions"}. Tap <b>✓ use it</b> to finish${where ? " this workshop" : ""}.`, `[data-qed="${s.b}"]`);
       case "refl": {
         const t = L.term(s.t), g = c.goal, side = g[0] !== "=" ? -1 : L.same(t, g[1]) ? 0 : L.same(t, g[2]) ? 1 : -1;
         const why = side < 0 ? "" : L.same(g[1], g[2]) ? " This block matches the goal."
-          : ` On the new block ${sm(L.eq(t, t))}, rewrite the ${side ? "left" : "right"} side to get ${sm(g[2 - side])}.`;
-        const ih = /s$/.test(where) ? " You’ll use the induction hypothesis for a later rewrite." : "";
+          : ` On the new block ${sm(L.eq(t, t))}, rewrite the ${side ? "left" : "right"} side until it reads ${sm(g[2 - side])}.`;
+        const ih = /s$/.test(where) ? " You’ll need the induction hypothesis for one of the rewrites." : "";
         const auto = up("autofill") ? reflSides(c).findIndex(x => L.same(x, t)) : -1;
         const action = auto >= 0 ? `Tap the autofill button for ${sm(t)}`
           : `Enter ${inputTerm(t)} in the block press and tap <b>stamp&nbsp;t&nbsp;=&nbsp;t</b>`;
@@ -830,14 +870,17 @@
       }
       case "rw": {
         // the ⊥ of a ¬ can't be tapped while ¬P is written short: say how to get at it
-        if (s.path.length && s.path[s.path.length - 1] === 1 && L.neg(L.at(c.bench[s.b].s, s.path.slice(0, -1))) && !save.plain)
-          return tip(`The ¬ in block ${s.b + 1} hides the ⊥ you need. In settings, turn on <b>write ¬P as P → ⊥</b> and ask for the next step again.`, `[data-do="set"]`);
+        if (s.path.length && s.path[s.path.length - 1] === 1 && L.neg(L.at(c.bench[s.b].s, s.path.slice(0, -1))) && !save.plain) {
+          const why = `The ¬ in block ${s.b + 1} hides the ${sm(["⊥"])} you need.`;
+          if (plainOut() && hasUnfold()) return tip(`${why} Open <b>Unfold</b> and tap <b>show ¬P as P → ⊥</b>.`,
+            openM !== "unfold" ? `#floor [data-m="unfold"]` : `#panel [data-do="plain"]`);
+          if (plainOut()) return tip(`${why} Open <b>settings</b> and turn on <b>write ¬P as P → ⊥</b>.`, `[data-do="set"]`);
+        }
         const m = mach(s.m), blk = c.bench[s.b], part = L.at(blk.s, s.path), [from, to] = s.dir === "rl" ? [m.stmt[2], m.stmt[1]] : [m.stmt[1], m.stmt[2]];
         const [need, miss] = fills();
         let res = ""; try { res = ` The block becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
         const side = blk.s[0] === "=" ? ` on the ${s.path[0] ? "right" : "left"} side` : "";
-        return tip(`Open ${mref(s.m)}${m.block ? " (its <b>use</b> button)" : m.hyp ? " (the <b>open</b> button next to it)" : ""}. Set the lever to ${arrow(from, to, { slot: !m.hyp })}${s.dir === "rl" ? " (backward)" : ""}, then tap ${s.path.length ? `${sm(part)}${side} of block ${s.b + 1}` : `the main connective to rewrite all of block ${s.b + 1}`}.` +
-          (need.length ? ` Fill the open slots for ${and(need.map(v => `<i>${v}</i>`))} first. ${typeIt(need)}.` : "") + res,
+        return tip(`${openSource(m)} Set the lever to ${arrow(from, to, { slot: !m.hyp })}${s.dir === "rl" ? " (backward)" : ""}.${typeIt(need)} Tap ${s.path.length ? `${sm(part)}${side ? side + " of" : " in"} block ${s.b + 1}` : `${mainSign(blk.s)} to rewrite all of block ${s.b + 1}`}.${res}`,
           openM !== s.m ? `[data-m="${s.m}"]` : dir !== s.dir ? `[data-dir="${s.dir}"]` : miss ? `[data-need="${miss}"]` : `.block[data-b="${s.b}"] .t[data-p="${pstr(s.path)}"]`);
       }
       case "rwg": {
@@ -845,17 +888,18 @@
         const [need, miss] = fills();
         let res = ""; try { res = ` The goal becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
         const side = c.goal[0] === "=" ? ` on the ${s.path[0] ? "right" : "left"} side` : "";
-        return tip(`Open ${mref(s.m)}${m.block ? " (its <b>use</b> button)" : ""}. Set the lever to ${arrow(from, to, { slot: !m.hyp })}${s.dir === "rl" ? " (backward)" : ""}, then tap ${sm(part)}${side} of the goal.` +
-          (need.length ? ` Fill the open slots for ${and(need.map(v => `<i>${v}</i>`))} first. ${typeIt(need)}.` : "") + res,
+        return tip(`${openSource(m)} Set the lever to ${arrow(from, to, { slot: !m.hyp })}${s.dir === "rl" ? " (backward)" : ""}.${typeIt(need)} Tap ${sm(part)}${side ? side + " of" : " in"} the goal.${res}`,
           openM !== s.m ? `[data-m="${s.m}"]` : dir !== s.dir ? `[data-dir="${s.dir}"]` : miss ? `[data-need="${miss}"]` : `[data-goal] .t[data-p="${pstr(s.path)}"]`);
       }
-      case "reflg": return tip(`Both sides match. ${up("quick") ? "Tap <b>refl&nbsp;✓</b> on the goal" : "Open <b>refl</b> and tap <b>close the goal</b>"}.`,
+      case "reflg": return tip(`Both sides match${L.same(c.goal[1], c.goal[2]) ? "" : " after expanding definitions"}. ${up("quick") ? "Tap <b>refl&nbsp;✓</b> on the goal" : "Open <b>refl</b> and tap <b>close the goal</b>"}.`,
         up("quick") ? `[data-do="grefl"]` : openM !== "refl" ? `#floor [data-m="refl"]` : `[data-do="reflg"]`);
       case "rule": {
         const idx = [s.b, ...s.others], [need, miss] = fills(), fed = picked.every((b, k) => b === idx[k]);
         let res = ""; try { res = ` ${idx.length > 1 ? "These blocks give" : "This block gives"} you ${sm(L.preview(game, s))}.`; } catch (e) {}
-        return tip(`Open ${mref(s.m)}. ${idx.length > 1 ? "Tap the blocks in order, starting with " : "Tap "}${idx.map(i => `block ${i + 1} (${sm(c.bench[i].s)})`).join(", then ")}.` +
-          (need.length ? ` The rule needs values for ${and(need.map(v => `<i>${v}</i>`))}. ${typeIt(need)}.` : "") + res + (card || fed ? "" : " Close and reopen the machine first to clear the previous selection."),
+        const resetPick = !card && !fed, done = card || resetPick ? 0 : picked.length;
+        const start = resetPick ? "Close and reopen the machine to clear the selection." : done ? "" : openSource(mach(s.m));
+        const inputs = idx.slice(done).map(i => `block ${i + 1} (${sm(c.bench[i].s)})`);
+        return tip(`${start}${typeIt(need)} Tap ${inputs.join(", then ")}.${res}`.trim(),
           card || (!fed ? `#panel [data-do="close"]` : miss ? `[data-need="${miss}"]` : `.block[data-b="${idx[picked.length]}"]`));
       }
       case "make": {
@@ -865,68 +909,94 @@
         const typedIn = v => { const el = document.querySelector(`#panel [data-slot="${v}"]`); return el ? el.value : ""; };
         const miss = card ? null : vs.find(v => !isTerm(typedIn(v), fill[v]));
         const button = m.kind === "eq" ? "stamp a block" : "make the block";
-        const slots = vs.length ? ` Enter ${and(vs.map(v => `${inputTerm(fill[v])} for <i>${v}</i>`))}.` : "";
-        return tip(`Open ${mref(s.m)}.${slots} Tap <b>${button}</b> to get ${sm(L.subst(m.stmt, fill))}.`,
+        const setSlots = m.kind === "rule" && ruleSlots(m).length ? "In the “or stamp” row, set" : "Set";
+        const slots = vs.length ? ` ${setSlots} ${and(vs.map(v => `the <i>${v}</i> slot to ${inputTerm(fill[v])}`))}.` : "";
+        const result = L.subst(m.stmt, fill);
+        const read = s.m === "mp" && !save.plain && L.neg(result[2])
+          ? ` The second ${sm(result[2])} stands for ${arrow(result[2][1], result[2][2])}.` : "";
+        return tip(`Open ${mref(s.m)}.${slots} Tap <b>${button}</b> to get ${sm(result)}.${read}`,
           card || (miss ? `#panel [data-slot="${miss}"]` : `[data-mk="${s.m}"]`));
       }
       case "hyp": return tip(`Tap <b>open</b> next to ${mref("h" + s.i)} (${sm(c.hyps[s.i])}), then <b>put it on the bench as a block</b>.`, openM !== "h" + s.i ? `[data-m="h${s.i}"]` : `[data-hyp="${s.i}"]`);
-      case "induct": return tip(`Open <b>Induction</b>. ${up("autofill") ? `Tap the autofill button for ${sm(L.term(s.v))}` : `Enter <code>${s.v}</code> and tap <b>run</b>`}. The base case is ${sm(L.term(s.v + "=0"))}. In the step, prove the statement for ${sm(L.term("S(" + s.v + ")"))} using the induction hypothesis for ${sm(L.term(s.v))}.`,
+      case "induct": return tip(`Open <b>Induction</b>. ${up("autofill") ? `Tap the autofill button for ${sm(L.term(s.v))}` : `Enter <code>${s.v}</code> and tap <b>run</b>`}. The base case is ${sm(L.term(s.v + "=0"))}. In the step, prove the statement for ${sm(L.term("S(" + s.v + ")"))}. You can assume it holds for ${sm(L.term(s.v))}.`,
         card || (up("autofill") ? `[data-induct="${s.v}"]` : letter === s.v ? `[data-do="induct"]` : "#iv"));
       case "assume": {
         let g = c.goal;
         while (L.unfold(g)) g = L.unfold(g);
         const def = g !== c.goal, quick = up("quick") && explicitImp(c.goal);
-        return tip(`${def ? `${sm(c.goal)} expands to ${sm(g)}` : L.neg(g) ? `Read ${sm(g)} as ${arrow(g[1], g[2])}` : "The goal is an implication"}. ${quick ? "Tap <b>assume</b> on the goal" : "Open <b>Assume</b> and tap <b>run</b>"}. You now have ${sm(g[1])} on the bench. Prove ${sm(g[2])}.`,
+        return tip(`${def ? `${sm(c.goal)} expands to ${sm(g)}` : L.neg(g) ? `Read ${sm(g)} as ${arrow(g[1], g[2])}` : "The goal is an implication"}. ${quick ? "Tap <b>assume</b> on the goal" : "Open <b>Assume</b> and tap <b>run</b>"}. That puts ${sm(g[1])} on the bench. Prove ${sm(g[2])}.`,
           quick ? `[data-do="gassume"]` : card || `[data-do="assume"]`);
       }
-      case "fix": { const all = L.look(c.goal), thing = bound(all) || (setWorld() ? "element" : "number");
-        const named = s.v && s.v !== all[1][1];                         // Amog names it (so the hint doesn't depend on the order the workshops are played)
-        return tip(`${["⊆", "inj", "surj"].includes(c.goal[0]) ? `${sm(c.goal)} expands to ${sm(all)}. The goal` : "The goal"} is about every ${thing}. ${named ? `Open <b>Fix</b>, enter <code>${s.v}</code>, and tap <b>run</b>` : up("quick") ? "Tap <b>fix</b> on the goal" : "Open <b>Fix</b> and tap <b>run</b>"}. Take one such ${thing}${named ? ` called <i>${s.v}</i>` : ""}. Prove ${sm(named ? L.subst(all[2], { [all[1][1]]: ["v", s.v] }) : all[2])} without making any extra assumptions about that ${thing}.`,
-        named ? card || (wname === s.v ? `[data-do="fix"]` : "#wname") : up("quick") ? `[data-do="gfix"]` : card || `[data-do="fix"]`); }
+      case "fix": {
+        const all = L.look(c.goal), named = s.v && s.v !== all[1][1];
+        const why = ["⊆", "inj", "surj"].includes(c.goal[0]) ? `${sm(c.goal)} expands to ${sm(all)}. ` : "";
+        const action = named ? `Open <b>Fix</b>, enter <code>${s.v}</code>, and tap <b>run</b>` : up("quick") ? "Tap <b>fix</b> on the goal" : "Open <b>Fix</b> and tap <b>run</b>";
+        const clear = !named && !up("quick") && wname && wname !== all[1][1];
+        const goal = named ? L.subst(all[2], { [all[1][1]]: ["v", s.v] }) : all[2];
+        return tip(`${why}${clear ? "Open <b>Fix</b>, clear the name field, and tap <b>run</b>" : action}. Your new goal is ${sm(goal)}.`,
+          named ? card || (wname === s.v ? `[data-do="fix"]` : "#wname") : up("quick") ? `[data-do="gfix"]` : card || (clear ? "#wname" : `[data-do="fix"]`));
+      }
       case "spec": {
         const t = L.term(s.t);
         let res = ""; try { res = ` The block becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
-        return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, holds for every ${bound(L.look(c.bench[s.b].s)) || (setWorld() ? "element" : "number")}. Open <b>Specialize</b>, enter ${inputTerm(t)}, then tap the block.${res}`,
+        return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, holds for every ${bound(L.look(c.bench[s.b].s)) || "value"}. Open <b>Specialize</b>, enter ${inputTerm(t)}, then tap the block.${res}`,
           card || (isTerm(numT, t) ? `.block[data-b="${s.b}"]` : "#nterm"));
       }
       case "witness": {
-        const t = L.term(s.t);
-        return tip(`${"≤<".includes(c.goal[0]) ? `${sm(c.goal)} expands to ${sm(asEx(c.goal))}. Choose the size of the gap.` : `The goal asks for ${aN(bound(asEx(c.goal)) || "number")} that works.`} Open <b>Use</b>, enter ${inputTerm(t)}, and tap <b>run</b>. Prove the resulting statement for ${sm(t)}.`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
+        const t = L.term(s.t), ex = asEx(c.goal, c);
+        const why = c.goal !== ex ? `${sm(c.goal)} expands to ${sm(ex)}.` : `The witness here is ${aN(bound(ex) || "value")}.`;
+        let res = ""; try { res = ` Your new goal is ${sm(L.preview(game, s))}.`; } catch (e) {}
+        return tip(`${why} Open <b>Use</b>, enter ${inputTerm(t)}, and tap <b>run</b>.${res}`, card || (isTerm(numT, t) ? `[data-do="witness"]` : "#nterm"));
       }
-      case "obtain": return tip(`Block ${s.b + 1}, ${sm(c.bench[s.b].s)}, ${"≤<".includes(c.bench[s.b].s[0]) ? `gives the condition ${sm(asEx(c.bench[s.b].s))} on the gap` : `says there is ${aN(bound(asEx(c.bench[s.b].s)) || "number")} that works`}. Open <b>Take a witness</b>${s.v ? `, enter <code>${s.v}</code>,` : ""} and tap the block. The new workshop gives you the statement for ${aN(bound(asEx(c.bench[s.b].s)) || "number")} ${s.v ? `called <i>${s.v}</i>` : "with a new name"}.`, card || (s.v && wname !== s.v ? "#wname" : `.block[data-b="${s.b}"]`));
+      case "obtain": {
+        let result; try { result = L.preview(game, s); } catch (e) {}
+        const b = c.bench[s.b].s, ex = asEx(b, c, result);
+        const why = b === ex ? `Block ${s.b + 1} says ${sm(b)}.` : `In block ${s.b + 1}, ${sm(b)} means ${sm(ex)}.`;
+        const res = result ? ` You’ll find ${sm(result)} on the bench in the new workshop.` : "";
+        const name = s.v ? `, enter <code>${s.v}</code>,` : wname ? ", clear the name field," : "";
+        return tip(`${why} Open <b>Take a witness</b>${name} and tap the block.${res}`, card || ((s.v || "") !== wname ? "#wname" : `.block[data-b="${s.b}"]`));
+      }
       case "have": {                                                     // a lemma mid-proof (fundo, Cantor)
         const t = L.term(s.s);
         return tip(`Prove ${sm(t)} as a lemma. Open <b>Lemma</b>, enter ${inputTerm(t)}, and tap <b>open a workshop</b>. Once proved, the lemma goes on your original bench.`,
           card || (isTerm(lemmaText, t) ? `[data-do="have"]` : "#lemma"));
       }
-      case "byc": return tip(`To prove ${sm(c.goal)}, run <b>Contradiction</b>. Use the new assumption ${sm(["→", c.goal, ["⊥"]])} to derive ⊥.`, card || `[data-do="byc"]`);
+      case "byc": return tip(`Open <b>Contradiction</b> and tap <b>run</b>. Use the new assumption ${sm(["→", c.goal, ["⊥"]])} to derive ${sm(["⊥"])}.`, card || `[data-do="byc"]`);
       case "cases": {                                                    // x ∈ A ∪ B is looked at as the ∨ it is short for
-        const blk = L.look(c.bench[s.b].s), or = blk[0] === "∨";
-        return tip(`Open <b>Cases</b> and tap block ${s.b + 1} (${sm(blk)}). ` + (or ? `Prove the goal in both workshops, once assuming ${sm(blk[1])} and once assuming ${sm(blk[2])}.` : `You get a separate block for each part.`), card || `.block[data-b="${s.b}"]`);
+        const block = c.bench[s.b].s, parts = L.look(block);
+        const result = parts[0] !== "∨" ? "You get a separate block for each part."
+          : L.same(parts[1], parts[2]) ? `Both workshops give you ${sm(parts[1])}. Prove the goal in each.`
+          : `Prove the goal in both workshops, once assuming ${sm(parts[1])} and once assuming ${sm(parts[2])}.`;
+        return tip(`Open <b>Cases</b> and tap block ${s.b + 1} (${sm(block)}). ${result}`, card || `.block[data-b="${s.b}"]`);
       }
       case "unfold": {
         const blk = c.bench[s.b].s, part = L.at(blk, s.path);
         let res = ""; try { res = ` The block becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
         const tr = openM !== "unfold" ? `#floor [data-m="unfold"]` : null;
-        return tip(`${s.as ? `Fold ${sm(part)} back into ${foldWord(s.as)}` : `Expand ${sm(part)}`}. Open <b>Unfold</b> and tap ${s.path.length ? "that part" : "the main connective"} of block ${s.b + 1}. This costs no steps.${res}`,
+        return tip(`${s.as ? `Fold ${sm(part)} back into ${foldWord(s.as)}` : `Expand ${sm(part)}`}. Open <b>Unfold</b> and tap ${s.path.length ? "that part" : mainSign(blk)} in block ${s.b + 1}. This costs no steps.${res}`,
           tr || `.block[data-b="${s.b}"] .t[data-p="${pstr(s.path)}"]`);
       }
       case "unfoldg": {                                                  // the goal written out (#33: sets)
         const part = L.at(c.goal, s.path);
         let res = ""; try { res = ` The goal becomes ${sm(L.preview(game, s))}.`; } catch (e) {}
-        return tip(`${s.as ? `Fold ${sm(part)} in the goal back into ${foldWord(s.as)}` : `Expand ${sm(part)} in the goal`}. Open <b>Unfold</b> and tap ${s.path.length ? "that part of the goal" : "the goal's main connective"}. This costs no steps.${res}`,
+        return tip(`${s.as ? `Fold ${sm(part)} back into ${foldWord(s.as)}` : `Expand ${sm(part)}`}. Open <b>Unfold</b> and tap ${s.path.length ? "that part" : mainSign(c.goal)} in the goal. This costs no steps.${res}`,
           openM !== "unfold" ? `#floor [data-m="unfold"]` : `[data-goal] .t[data-p="${pstr(s.path)}"]`);
       }
-      case "pin": return tip(`You’ll need block ${s.b + 1} (${sm(c.bench[s.b].s)}) again. Tap ⚲ to pin it for free.`, `[data-pin="${s.b}"]`);
-      case "dup": return tip(`You’ll need block ${s.b + 1} (${sm(c.bench[s.b].s)}) twice. Tap ⧉ to copy it.`, `[data-dup="${s.b}"]`);
+      case "pin": return tip(`You’ll need block ${s.b + 1} (${sm(c.bench[s.b].s)}) again. Tap <b>⚲</b> to pin it for free.`, `[data-pin="${s.b}"]`);
+      case "dup": return tip(`You’ll need block ${s.b + 1} (${sm(c.bench[s.b].s)}) twice. Tap <b>⧉</b> to copy it.`, `[data-dup="${s.b}"]`);
       case "apply": {
         let goals = []; try { goals = L.applyGoals(game, s); } catch (e) {}
         const to = goals.map(sm).join(" and ");
         if (["le", "lre", "landi"].includes(s.m) && document.querySelector(`[data-side="${s.m}"]`)) return tip(s.m === "landi"
-          ? `Tap <b>split</b> on the goal. Prove ${to} in separate workshops.`
+          ? `Tap <b>split</b> on the goal. Prove ${goals.length === 2 && L.same(goals[0], goals[1]) ? sm(goals[0]) + " in both workshops" : to + " in separate workshops"}.`
           : `Tap <b>${s.m === "le" ? "left" : "right"}</b> on the goal to prove ${to}.`, `[data-side="${s.m}"]`);
-        if (s.b != null) return tip(`Block ${s.b + 1} (${sm(c.bench[s.b].s)}) concludes with your goal. Open <b>Apply</b> and tap the block, or drag it onto the goal. Now prove ${to}.`, card || `.block[data-b="${s.b}"]`);
-        return tip(`Work backward with ${mref(s.m)}. Open <b>Apply</b>, choose ${mref(s.m)} and prove ${to}.`, card || `[data-ap="${applied.findIndex(o => o.step.m === s.m)}"]`);
+        if (s.b != null) {
+          const block = c.bench[s.b].s, imp = L.unfold(block);
+          const expanded = imp && imp[0] === "→" ? imp : L.neg(block) && !save.plain ? block : null;
+          const why = expanded ? `means ${arrow(expanded[1], expanded[2])}` : "concludes with your goal";
+          return tip(`Block ${s.b + 1} (${sm(block)}) ${why}. Open <b>Apply</b> and tap the block, or drag it onto the goal. Now prove ${to}.`, card || `.block[data-b="${s.b}"]`);
+        }
+        return tip(`Open <b>Apply</b> and choose ${mref(s.m)}. Now prove ${to}.`, card || `[data-ap="${applied.findIndex(o => o.step.m === s.m)}"]`);
       }
     }
     return null;
@@ -1063,7 +1133,7 @@
         <p class="entry-help"><code>x |-&gt; x+1</code> sends $x$ to $x+1$. For the image of $A$ under $f$, type <code>f[A]</code>. For the preimage of $B$, type <code>f^-1(B)</code>.</p>
       </details>
       <p class="entry-help">By default, the machine floor hides machines from unrelated worlds. If any are hidden, a button at the bottom lets you show them.</p>
-      <p class="msg">${esc(msg)}</p>`);
+      <p class="msg no-math">${esc(msg)}</p>`);
     if (window.amogMath) amogMath($("quest"));
   }
   /* the second half of a merged equality says what the two became */
@@ -1085,7 +1155,7 @@
     const targetSteps = quest && save.cmp && !fresh() ? Q.par(q) : null;
     const pays = !quest || fresh() ? "" : ` · pays ∎${q.pay}` + (targetSteps == null ? "" :
       `, +${Q.PAR_BONUS} in ${targetSteps === 1 ? "1 step" : targetSteps + " steps or fewer"}`);
-    let h = `<p class="label">${q.own ? "Playground" : q.bounty ? "Bounty" : `${wname} · quest ${q.world === "add" ? k : k + 1} of ${q.world === "add" ? chain.length - 1 : chain.length}`}</p><h2>${esc(q.name)}</h2>
+    let h = `<p class="label">${q.own ? "Playground" : q.bounty ? "Bounty" : `${wname} · quest ${q.world === "add" ? k : k + 1} of ${q.world === "add" ? chain.length - 1 : chain.length}`}</p><h2 class="no-math">${esc(q.name)}</h2>
       <div class="goal"><span class="meta">craft</span><span class="scroll">${st(L.term(q.goal))}</span><span class="meta">${forAny}</span></div>
       <p>${text}</p>${q.curious ? `<details class="curious"><summary>for the curious</summary><p>${q.curious}</p></details>` : ""}`;
     const missing = (q.needs || []).filter(id => !up(id));
@@ -1108,8 +1178,8 @@
           : game.root.done ? "" : `<button class="mini ${hint === 2 ? "on" : ""}" data-do="step">${hint === 2 ? "stop pointing" : "what do I do next?"}</button><span class="meta">highlight the next move</span>`) + `</div>`;
     }
     // once the quest is beaten: Amog's hint for the shortest way (#33), so the hint above can stay a nudge
-    const lazy = q.short ? `“${q.short.hint}.”` : q.amog;
-    if (quest && finished(q) && lazy && save.cmp) h += `<details class="curious"><summary>Amog's hint${q.short ? " for a shorter proof" : ""}</summary><p>${lazy}</p></details>`;
+    const lazy = q.short ? q.short.hint + "." : q.amog;
+    if (quest && finished(q) && lazy && save.cmp) h += `<details class="curious"><summary>Amog’s hint${q.short ? " for a shorter proof" : ""}</summary><p>${lazy}</p></details>`;
     const note = btw();
     if (note) h += `<div class="btw"><span><b>Tip.</b> ${note[2]}</span><button class="mini tiny" data-tip="${note[0]}">got it</button></div>`;
     if (game.root.done) {
@@ -1127,7 +1197,7 @@
       const paid = q.own ? "" : ` Your best proof here is worth ${coin(q.pay + (bonus ? Q.PAR_BONUS : 0))}${quest && !bonus && save.cmp ? ` (${coin(Q.PAR_BONUS)} bonus if your count is at most ${par})` : ""}.`;
       const after = !quest ? `<button class="mini" data-do="new">a conjecture of your own</button>`
         : k + 1 < chain.length ? `<button class="mini" data-do="next">next quest →</button>`
-        : `<span class="meta">You’ve finished ${wname.toLowerCase()}. ${Q.QUESTS.every(finished) ? "That’s every quest in Mathcraft. Bounties and the Playground are still open." : "Pick another world on the map."}</span>`;
+        : `<span class="meta">You’ve finished ${wname}. ${Q.QUESTS.every(finished) ? "That’s every quest in Mathcraft. Bounties and the Playground are still open." : "Pick another world on the map."}</span>`;
       h += `<div class="qed"><b>Q.E.D.</b> ${st(L.term(q.goal), { slot: true }, "small")} is now a machine${quest ? "" : " in the Playground"}.${joined(q)} ${steps}. ${verdict}${paid}<div class="row">${after}</div></div>`;
     }
     put($("quest"), h);
@@ -1203,7 +1273,7 @@
   function optHtml(o, i) {
     const name = o.hyp ? hypName(+o.step.m.slice(1)) : o.name;
     const how = o.tac ? `<span class="meta">${{ spec: "specialize to one value", witness: "the goal becomes", obtain: "new assumption", cases: o.result[0] === "∨" && o.step.op === "cases" && L.look(L.ctxAt(game, where).bench[o.step.b].s)[0] === "∨" ? "two workshops, one for each side" : "two blocks" }[o.step.op]}</span>`
-      : o.rule ? (o.others.length ? `<span class="meta">with block ${o.others.map(i => i + 1).join(" and ")}</span>` : "") : arrow(o.from, o.to, { slot: !o.hyp && !o.free }) + (o.free ? `<span class="meta">free</span>` : "");
+      : o.rule ? (o.others.length ? `<span class="meta">with ${o.others.length === 1 ? "block" : "blocks"} ${and(o.others.map(i => i + 1))}</span>` : "") : arrow(o.from, o.to, { slot: !o.hyp && !o.free }) + (o.free ? `<span class="meta">free</span>` : "");
     if (o.open) return `<div class="opt" data-optc="${i}"><span class="top"><span class="name">${esc(name)}</span>${how}</span>
       <div class="form"><span class="meta">needs</span>${o.open.map(v => `<label>${v} =</label><input class="term" data-ofill="${v}" value="${esc(L.show(L.term(o.step.fill[v])))}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="term for ${v}">`).join("")}
       <button class="mini tiny" data-opt="${i}">apply</button></div>
@@ -1215,14 +1285,14 @@
     const onGoal = sel.b === "g", c = L.ctxAt(game, where), b = onGoal ? { s: c.goal } : c.bench[sel.b], whole = !sel.path.length;
     shown = L.options(game, where, sel.b, sel.path).filter(o => (o.step.op !== "rwg" || up("goalrw")) && !(o.step.m && putAway(o.step.m)));
     const pairs = shown.map((o, i) => [o, i]), tight = pairs.filter(x => !x[0].loose && !x[0].bydef), bydef = pairs.filter(x => !x[0].loose && x[0].bydef), loose = pairs.filter(x => x[0].loose);
-    let h = `<p class="label">Scanner<button class="mini tiny widen" style="display:inline-block" data-do="close" title="close the Scanner with ✕, Esc, or a click outside">✕</button></p><div class="row" style="margin-bottom:10px"><span class="meta">selected</span>${whole ? `<span class="meta">${onGoal ? "the whole goal" : `all of block ${sel.b + 1}`}</span>` : st(L.at(b.s, sel.path), {}, "small")}${onGoal ? `<span class="meta">of the goal</span>` : ""}
-      <button class="mini tiny" data-do="widen" ${whole ? "disabled" : ""}>widen</button></div><div class="opts">`;
-    if (!tight.length && !bydef.length) h += `<p class="empty">${onGoal ? (up("goalrw") ? "No match here. Try selecting more of the goal." : "Nothing unfolds this part of the goal. Rewriting the goal needs the Goal lever.") : whole ? "No rule matches the whole block." : "Nothing matches this part exactly. Try a larger selection."}</p>`;
+    let h = `<p class="label">Scanner<button class="mini tiny widen" style="display:inline-block" data-do="close" title="close the Scanner with ✕, Esc, or a click outside">✕</button></p><div class="row" style="margin-bottom:10px"><span class="meta">selected</span>${whole ? `<span class="meta">${onGoal ? "the whole goal" : `all of block ${sel.b + 1}`}</span>` : st(L.at(b.s, sel.path), {}, "small")}${whole ? "" : `<span class="meta">of ${onGoal ? "the goal" : `block ${sel.b + 1}`}</span>`}
+      <button class="mini tiny" data-do="widen" ${whole ? "disabled" : ""}>widen</button></div><div class="opts no-math">`;
+    if (!tight.length && !bydef.length) h += `<p class="empty">${whole ? `No exact match for the whole ${onGoal ? "goal" : "block"}. Try selecting a smaller part.` : "Nothing matches this part exactly. Tap <b>widen</b> to select more."}</p>`;
     h += tight.map(x => optHtml(x[0], x[1])).join("");
     // unfolding, and machines that only fit by reading a definition, are buried under their own heading (airetho)
     if (bydef.length) h += `<p class="meta" style="margin:8px 0 0">by definition</p>` + bydef.map(x => optHtml(x[0], x[1])).join("");
     const more = save.more !== false;
-    if (loose.length) h += `<button class="mini tiny" data-do="more" style="justify-self:start">${more ? "hide" : "show"} ${loose.length} that fit anything</button>` + (more ? loose.map(x => optHtml(x[0], x[1])).join("") : "");
+    if (loose.length) h += `<button class="mini tiny" data-do="more" style="justify-self:start">${more ? "hide" : "show"} ${loose.length} ${loose.length === 1 ? "move that fits" : "moves that fit"} anything</button>` + (more ? loose.map(x => optHtml(x[0], x[1])).join("") : "");
     return h + `</div>`;
   }
   /* Apply's interface: every way to work backwards from this workshop's goal */
@@ -1230,7 +1300,7 @@
     if (c.kids) return `<p class="empty">This workshop is already split.</p>`;
     applied = L.applies(game, where);
     if (!applied.length) return `<p class="empty">No available block or rule has this conclusion.</p>`;
-    return `<div class="opts">` + applied.map((o, i) => {
+    return `<div class="opts no-math">` + applied.map((o, i) => {
       const goals = `<span class="st res">${o.goals.map(g => tHtml(g)).join(`<span class="meta">  and  </span>`)}</span>`;
       const head = `<span class="top"><span class="name">${esc(o.name)}</span><span class="meta">goal becomes</span></span>`;
       if (!o.open) return `<button class="opt" data-ap="${i}">${head}${goals}</button>`;
@@ -1248,14 +1318,14 @@
       const c = L.ctxAt(game, where), away = L.outOfPlay(game, where), names = [...game.names].filter(v => !away.has(v));
       const stmt = m.premises ? `<div class="scroll"><span class="what">${m.premises.map(p => st(p, { slot: true }, "small")).join(", ")} gives ${st(m.concl, { slot: true }, "small")}</span></div>`
         : m.stmt ? `<div class="scroll">${st(m.stmt, { slot: !m.hyp }, "small")}</div>`
-        : `<div class="meta">${{ refl: "Closes t = t", induct: "One number variable · base case and step", assume: "Goal A → B · assume A and prove B", apply: "Block or rule · prove its premises", have: "Prove a statement for use in this workshop", byc: "Goal P · assume ¬P and derive ⊥", cases: "∧ or ↔ gives two blocks · ∨ gives two workshops", fix: "Goal ∀x. P(x) · prove P(x) for arbitrary x", spec: "Block ∀x. P(x) · choose t to get P(t)", witness: "Goal ∃x. P(x) · choose t and prove P(t)", obtain: "Block ∃x. P(x) · introduce x with P(x)", unfold: "Fold or unfold a definition for free" }[m.kind]}</div>`;
-      h = `<div class="mhead">${icon(m.kind, 60)}<div><h3>${esc(m.name)}</h3>${stmt}</div><button class="x" data-do="close" title="close">✕</button></div>`;
+        : `<div class="meta">${{ refl: "Reflexivity · closes t = t", induct: "One number variable · base case and step", assume: "Goal A → B · assume A and prove B", apply: "Block or rule · prove its premises", have: "Prove a statement for use in this workshop", byc: "Goal P · assume ¬P and derive ⊥", cases: "∧ or ↔ gives two blocks · ∨ gives two workshops", fix: "Goal ∀x. P(x) · prove P(x) for arbitrary x", spec: "Block ∀x. P(x) · choose t to get P(t)", witness: "Goal ∃x. P(x) · choose t and prove P(t)", obtain: "Block ∃x. P(x) · introduce x with P(x)", unfold: "Fold or unfold a definition for free" }[m.kind]}</div>`;
+      h = `<div class="mhead">${icon(m.kind, 60)}<div><h3 class="no-math">${esc(m.name)}</h3>${stmt}</div><button class="x" data-do="close" title="close">✕</button></div>`;
       if (m.locked) {
         h += `<p class="what">${BLURB[m.kind]}</p><p class="meta">Locked. ${arrives(m.id)}</p>`;
       } else if (m.kind === "refl") {
 const same = !c.done && !c.kids && L.reflable(game, c.goal);
         const written = !same && !c.done && !c.kids && c.goal[0] === "=" && L.sameDef(c.goal[1], c.goal[2]);   // equal, but not to the eye (a strict quest)
-        h += `<p class="what">${BLURB.refl}</p><div class="row"><button class="mini ${same ? "on" : ""}" data-do="reflg" ${same ? "" : "disabled"}>close the goal</button><span class="meta">${same ? "both sides of the goal are the same" : written ? "same number, different notation. Unfold one side first" : "rewrite the goal until the two sides match"}</span></div>
+        h += `<p class="what">${BLURB.refl}</p><div class="row"><button class="mini ${same ? "on" : ""}" data-do="reflg" ${same ? "" : "disabled"}>close the goal</button><span class="meta">${same ? (L.same(c.goal[1], c.goal[2]) ? "both sides of the goal are the same" : "the sides match after expanding definitions") : written ? "same number, different notation. Unfold one side first" : c.goal[0] === "=" ? "rewrite the goal until the two sides match" : "refl can only close an equation"}</span></div>
           <div class="row" style="margin-top:12px"><span class="meta">block press</span><input class="term" id="rterm" value="${esc(typed)}" placeholder="a term, like S(0)+0" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the term to stamp as t = t"><button class="mini" data-do="refl">stamp t = t</button></div>` + keypad(names);
         if (up("autofill")) {
           const sides = reflSides(c);
@@ -1263,7 +1333,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
         }
       } else if (m.kind === "induct") {
         const ok = [...new Set([c.goal, ...c.hyps].flatMap(s => [...L.vars(s)]))].filter(v => !L.upper(v));   // what is held about it goes back into the goal
-        h += `<p class="what">${BLURB.induct}</p><details class="curious"><summary>what is induction?</summary><p>The base case gives you a proof for 0. The induction step shows how to get from a proof for any number to a proof for the next one. To reach 7, for example, you’d use that same step seven times. Every natural number is only finitely many steps from 0. <a href="/blog/induction/" target="_blank" rel="noopener">Try it with dominoes →</a></p></details><div class="row"><input class="term" id="iv" maxlength="1" value="${esc(letter)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the letter to induct on"><button class="mini" data-do="induct">run</button>` +
+        h += `<p class="what">${BLURB.induct}</p><details class="curious"><summary>what is induction?</summary><p>The base case gives you a proof for $0$. The induction step shows how to get from a proof for any number to a proof for the next one. To reach $7$, for example, you’d use that same step seven times. Every natural number is only finitely many steps from $0$. <a href="/blog/induction/" target="_blank" rel="noopener">Try it with dominoes →</a></p></details><div class="row"><input class="term" id="iv" maxlength="1" value="${esc(letter)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="the letter to induct on"><button class="mini" data-do="induct">run</button>` +
           (up("autofill") ? `<span class="meta">autofill</span>` + ok.map(v => `<button class="mini" data-induct="${v}"><i>${v}</i></button>`).join("") : "") + `</div>`;
       } else if (m.kind === "apply") {
         h += `<p class="what">${BLURB.apply}</p>` + applyHtml(c);
@@ -1272,15 +1342,15 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
       } else if (m.kind === "unfold") {
         h += `<p class="what">${BLURB.unfold}</p>${defsHtml()}` + (plainOut() ? `<div class="row"><span class="meta">¬<i>P</i> means <i>P</i> → ⊥.</span><button class="mini tiny ${save.plain ? "on" : ""}" data-do="plain">${save.plain ? "showing P → ⊥ everywhere" : "show ¬P as P → ⊥"}</button></div>` : "");
       } else if (m.kind === "obtain") {
-        h += `<p class="what">${BLURB.obtain}</p><div class="row"><input class="term" id="wname" maxlength="1" value="${esc(wname)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="a letter for the witness"><span class="meta">optionally enter a letter for the witness, then tap the block</span></div>`;
+        h += `<p class="what">${BLURB.obtain}</p><div class="row"><input class="term" id="wname" maxlength="1" value="${esc(wname)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="a letter for the witness"><span class="meta">leave blank to let Mathcraft name the witness</span></div>`;
       } else if (m.kind === "cases") {
         h += `<p class="what">${BLURB[m.kind]}</p>`;
       } else if (m.kind === "fix") {
-        h += `<p class="what">${BLURB.fix}</p><div class="row"><input class="term" id="wname" maxlength="1" value="${esc(wname)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="a letter for the fixed one"><button class="mini" data-do="fix">run</button><span class="meta">leave blank to choose a fresh letter automatically</span></div>`;
+        h += `<p class="what">${BLURB.fix}</p><div class="row"><input class="term" id="wname" maxlength="1" value="${esc(wname)}" placeholder="letter" style="width:84px" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="a letter for the fixed one"><button class="mini" data-do="fix">run</button><span class="meta">leave blank to let Mathcraft choose a letter</span></div>`;
       } else if (m.kind === "spec" || m.kind === "witness") {
         const nums = [...(setWorld() ? [] : ["0"]), ...names.filter(v => !L.upper(v)).sort()];
         h += `<p class="what">${BLURB[m.kind]}</p><div class="row"><input class="term" id="nterm" value="${esc(numT)}" placeholder="${setWorld() ? "an element, like x" : "a number, like 0 or S(a)"}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="value to use">` +
-          (m.kind === "witness" ? `<button class="mini" data-do="witness">run</button>` : `<span class="meta">then tap the ∀ block</span>`) + `</div>` +
+          (m.kind === "witness" ? `<button class="mini" data-do="witness">run</button>` : `<span class="meta">then tap the block to specialize</span>`) + `</div>` +
           `<div class="row" style="margin-top:8px"><span class="meta">in play</span>` + nums.map(v => `<button class="mini tiny" data-num="${v}">${v === "0" ? "0" : `<i>${v}</i>`}</button>`).join("") + `</div>`;
       } else if (m.kind === "byc") {
         h += `<p class="what">${BLURB.byc}</p><div class="row"><button class="mini" data-do="byc">run</button></div>`;
@@ -1294,7 +1364,10 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
       } else if (m.kind === "rule") {
         const n = m.premises.length;
         const open = ruleSlots(m);
-        h += `<p class="what">Select ${n === 1 ? "one whole block" : n + " whole blocks in the order shown"}. Pin ${n === 1 ? "it" : "them"} first if you’ll need ${n === 1 ? "the block" : "the blocks"} again.</p>`;
+        const fields = open.length ? `Fill in the ${open.length === 1 ? "slot" : "slots"} in the “tell it” row first. ` : "";
+        const inputs = n === 1 ? "Tap a block that matches the premise. Pin it first if you want to keep it."
+          : `Tap ${n === 2 ? "two" : n === 3 ? "three" : n} matching blocks in the order shown. Pin any blocks you want to keep before you use them.`;
+        h += `<p class="what">${fields}${inputs}</p>`;
         if (open.length) h += `<div class="form"><span class="meta">tell it</span>` + open.map(v =>
           `<label>${v} =</label><input class="term" data-need="${v}" value="${esc(needVals[v] || "")}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="what ${v} is">`).join("") + `</div>`;
         if (picked.length) h += `<p class="meta">selected ${picked.map(i => i + 1).join(", ")} · ${n - picked.length} to go</p>`;
@@ -1318,7 +1391,9 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
         }
       }
     }
-    put(el, h + `<p class="msg">${esc(msg)}</p>`);
+    put(el, h + `<p class="msg no-math">${esc(msg)}</p>`);
+    // Typeset the explanatory copy only. Keep input, errors and live expressions untouched.
+    if (window.amogMath) el.querySelectorAll("p.what, details.curious p").forEach(p => amogMath(p));
   }
   /* what the goal of a bounty or lemma is about: statements (logic), numbers (num) */
   function goalKind() {
@@ -1344,7 +1419,6 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
     // bounties and the playground: by default only the worlds the goal is about (airetho)
     const { logic: logicGoal, num: numGoal, ord: ordGoal, set: setGoal, fun: funGoal } = goalKind();
     const rel = item.worlds || (world || save.allw ? null : [...(numGoal ? ["add", "mul", "eq", "pow", "div", "div2", "peano"] : []), ...(ordGoal ? ["peano", "ord"] : []), ...(logicGoal ? ["prop", "logic", "iff", "quant"] : []), ...(setGoal ? ["set"] : []), ...(funGoal ? ["eq", "fun", "img"] : [])]);
-    const wOf = id => { const g = Q.gate(id); if (g) return g.w; const q = [...Q.QUESTS, ...Q.MERGED].find(x => x.id === id); return q ? q.world : null; };
     const shown = id => !rel || !wOf(id) || wOf(id) === "any" || rel.includes(wOf(id));
     const numbers = world ? Q.numeric(world) : numGoal;                  // refl makes equations: no use among pure statements
     const unfolder = hasUnfold(), wanted = game.root.done ? [] : item.needs || [];
@@ -1466,7 +1540,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
   $("store").onclick = e => { const b = e.target.closest("[data-buy]"); if (b) buy(b.dataset.buy); };
 
   function runRefl() {
-    if (!typed.trim()) { msg = "Enter a term such as S(0)+0 first."; return draw(); }
+    if (!typed.trim()) { msg = "Enter a term in the block press first. For example, try S(0)+0."; return draw(); }
     act({ op: "refl", at: where, t: typed.trim() });
   }
   function runInduct(v) {
@@ -1577,7 +1651,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
         return;
       }
       if (up("scanner")) { openM = null; sel = { b: "g", path }; msg = ""; return draw(); }
-      msg = hasUnfold() ? "Select Unfold to expand a definition" + (up("goalrw") ? ", or choose an equation to rewrite the goal." : ".") : "Choose an equation, then tap the part of the goal you want to rewrite.";
+      msg = hasUnfold() ? "Open Unfold to expand a definition" + (up("goalrw") ? ", or choose an equation or equivalence to rewrite the goal." : ".") : "Choose an equation or equivalence, then tap the part of the goal you want to rewrite.";
       return draw();
     }
     const blk = e.target.closest(".block"), whole = m0 && !m0.locked && ["apply", "cases", "rule", "spec", "obtain"].includes(m0.kind);
@@ -1588,7 +1662,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
     if (m0 && !m0.locked && m0.kind === "cases") { act({ op: "cases", at: where, b: +blk.dataset.b }); return; }
     if (m0 && !m0.locked && m0.kind === "obtain") { act({ op: "obtain", at: where, b: +blk.dataset.b, ...(wname ? { v: wname } : {}) }); return; }
     if (m0 && !m0.locked && m0.kind === "spec") {
-      if (!numT.trim()) { msg = "Enter a value or choose one from the list first."; return draw(); }
+      if (!numT.trim()) { msg = "Enter a value or tap one of the available values first."; return draw(); }
       act({ op: "spec", at: where, b: +blk.dataset.b, t: numT.trim() });
       return;
     }
@@ -1600,7 +1674,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
     const pick = { b: +blk.dataset.b, path: t.dataset.p === "" ? [] : t.dataset.p.split(".").map(Number) };
     const m = openM && mach(openM);
     if (rewrites(m)) {                                                   // feed the part to the open machine
-      if (!pick.path.length && m.stmt[0] === "=") { msg = "Tap a term on one side of the equation, such as a sum or S(…)."; return draw(); }
+      if (!pick.path.length && m.stmt[0] === "=") { msg = "Tap a term on one side of the equation, such as a sum or a successor."; return draw(); }
       const need = m.hyp ? [] : openSlots(m), fill = Object.fromEntries(need.map(v => [v, needVals[v] || ""]));
       if (!act(underNeg({ op: "rw", at: where, b: pick.b, path: pick.path, m: openM, dir, ...(need.length ? { fill } : {}) }, L.ctxAt(game, where).bench[pick.b].s)) && /doesn't fit/.test(msg)) {
         msg = "That part doesn’t match " + L.show(dir === "lr" ? m.stmt[1] : m.stmt[2]) + ".";
@@ -1662,7 +1736,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
     if (!has("mp")) { msg = "You need Modus ponens to combine these blocks."; return draw(); }
     const o = +t.dataset.b, tries = [{ op: "rule", at: where, b: d.b, m: "mp", others: [o] }, { op: "rule", at: where, b: o, m: "mp", others: [d.b] }];
     const ok = tries.find(st => { try { L.preview(game, st); return true; } catch (err) { return false; } });
-    if (ok) act(ok); else { msg = "Modus ponens needs a matching premise. Try dragging P → Q onto P."; draw(); }
+    if (ok) act(ok); else { msg = "For Modus ponens, drag the implication P → Q onto a block that proves P."; draw(); }
   }
   $("shop").addEventListener("pointerdown", e => {
     const g = e.target.closest("[data-grip]");

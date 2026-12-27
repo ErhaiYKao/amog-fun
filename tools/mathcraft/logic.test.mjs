@@ -95,7 +95,7 @@ test("induction is refused where it would be unsound, and takes what is held abo
   assert.deepEqual(L.ctxAt(h, "b").hyps, []);
   assert.deepEqual(bench(h, "b"), ["b = b"], "the block made from a = b is put away, the general one stays");
   assert.equal(L.show(L.ctxAt(h, "s").hyps[0]), "a = b → b = a");
-  assert.throws(() => L.step(L.start(Q.QUESTS[idx("zadd")], Q.machinesFor(idx("zadd"), allDone(4), new Set(["add0", "addS"]))), { op: "induct", at: "", v: "a" }), /don't have/);
+  assert.throws(() => L.step(L.start(Q.QUESTS[idx("zadd")], Q.machinesFor(idx("zadd"), allDone(4), new Set(["add0", "addS"]))), { op: "induct", at: "", v: "a" }), { message: "You don’t have the Induction machine yet." });
   const g = fresh(idx("comm"));
   assert.throws(() => L.step(g, { op: "induct", at: "", v: "z" }), /isn't in the goal/);
   assert.throws(() => L.step(g, { op: "induct", at: "", v: "" }), /small letter/);
