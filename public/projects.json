@@ -28,13 +28,13 @@
     "slug": "mathcraft",
     "title": "Mathcraft",
     "signature": "mathcraft : Axioms → Theorems",
-    "blurb": "Amog gives you $a+0=a$ for free but makes you prove $0+a=a$. The machine you get for that proof can turn $0+(b+c)$ into $b+c$ in one step.",
+    "blurb": "Each theorem you prove becomes a machine for later puzzles. Can you prove that $a+b=b+a$?",
     "tags": [
       "math",
       "puzzle"
     ],
     "group": "long",
-    "short": "Amog gives you a + 0 = a but makes you prove 0 + a = a.",
+    "short": "Each theorem you prove becomes a machine for later puzzles.",
     "featured": 2
   },
   {

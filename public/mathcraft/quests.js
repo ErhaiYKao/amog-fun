@@ -101,7 +101,7 @@
   const QUESTS = [
     {
       id: "refl0", toy: true, name: "Something from nothing", pay: 2, goal: "0=0", guide: true,
-      intro: "Amog would like a proof of $0=0$. <b>refl</b> is short for <i>reflexivity</i>. It proves $x=x$ for any $x$.",
+      intro: "How do you prove something as simple as $0=0$? <b>refl</b> (short for <i>reflexivity</i>) proves $x=x$ for any $x$.",
       hint: "Open <b>refl</b> and tap <b>close the goal</b>.",
       proof: [refl("", "0")],
     },
@@ -115,7 +115,7 @@
        numeral is unfolded by hand before refl starts reading through them */
     {
       id: "isone", toy: true, name: "1 follows 0", pay: 2, goal: "S(0)=1", strict: true, guide: true, pin: true,
-      intro: "The number after $a$ is its <b>successor</b>, written $S(a)$. Here $1$ is just a convenient way of writing $S(0)$. You can see why we bother once you get to $S(S(S(S(0))))$.",
+      intro: "The number after $a$ is its <b>successor</b>, written $S(a)$. Starting at $0$, you can reach any natural number by taking successors. We write $1$ as shorthand for $S(0)$. You can see why we bother once you get to $S(S(S(S(0))))$.",
       hint: "Open <b>Unfold</b> and tap $1$. Now both sides say $S(0)$, so <b>refl</b> works.",
       proof: [unfg("", [1]), reflg("")],
     },
@@ -124,7 +124,7 @@
       intro: "To add three, add two and count on one more. In general, <i>Adding a successor</i> gives $a+S(b)=S(a+b)$.",
       hint: "Set <i>Adding a successor</i> to $a+S(b) \\to S(a+b)$ and tap $1+1$. Use <i>Adding zero</i> on the $1+0$ inside $S(1+0)$. Unfold $2$ to get $S(1)$ on the right, then close with <b>refl</b>.",
       proof: [rwg("", [0], "addS"), rwg("", [0, 0], "add0"), unfg("", [1]), reflg("")],
-      short: { pin: true, hint: "Put $1$ and $0$ into the Block press for <i>Adding a successor</i>. That leaves just the $1+0$ to tidy up", proof: [make("", "addS", { a: "1", b: "0" }), rw("", [1, 0], "add0")] },
+      short: { pin: true, hint: "I stamped <i>Adding a successor</i> with $1$ and $0$. That left just the $1+0$ to tidy up", proof: [make("", "addS", { a: "1", b: "0" }), rw("", [1, 0], "add0")] },
     },
     /* ---- equality: Symmetry and Transitivity in the logic world's framing (airetho). They sit here in the list
        so the number worlds can use them as rules, but they open after Identity. ---- */
@@ -1135,6 +1135,25 @@
     p1: [["b", { a: "1" }], ["s", { a: "1", b: "a" }]],
     ppow: [["b", { a: "a^b" }], ["s", { a: "a^b", b: "c" }]],
   };
+  const PRESS_HINTS = {
+    zz: "I entered $0$ in the block press on <i>Adding zero</i>. The block already matched the goal",
+    zadd: "One stamp from <i>Adding zero</i> was enough for the base case. In the step I stamped $0+S(a)=S(0+a)$",
+    sadd: "I put $S(a)$ in the $a$ slot when I stamped <i>Adding zero</i> and <i>Adding a successor</i>",
+    comm: "I stamped $a+0=a$ in the base case and $a+S(b)=S(a+b)$ in the step. All the rewriting was on the right",
+    assoc: "The block press takes a whole sum. In both workshops I put $a+b$ in the $a$ slot",
+    qa: "Once I’d fixed $a$, I could stamp the whole goal with <i>Adding zero</i>",
+    qex: "Specializing to $0$ left me with $\\lnot(0+0=0)$. For the other input to <i>Modus ponens</i>, I stamped $0+0=0$ with <i>Adding zero</i>",
+    ole: "With $0$ for the gap, <i>Adding zero</i> can stamp the goal exactly",
+    ozero: "I used $a$ twice, once for the gap and once in the block press on <i>Zero on the left</i>",
+    mz: "<i>Times zero</i> can stamp the whole base case. For the step I used the block press on <i>Times a successor</i> to get $0\\cdot S(a)=0\\cdot a+0$",
+    ms: "I stamped <i>Times zero</i> with $S(a)$. For $S(a)\\cdot S(b)$ I entered $S(a)$ and $b$. <i>Times a successor</i> supplies the second $S$",
+    mcomm: "I stamped $a\\cdot 0=0$ with <i>Times zero</i> in the base case. In the step I stamped $a\\cdot S(b)=a\\cdot b+a$ with <i>Times a successor</i>. Both times I only had to rewrite the right side",
+    massoc: "I put $a\\cdot b$ in the block press as a single input in both workshops",
+    p1: "I got the base case in one stamp from <i>Power zero</i>. In the step I started with $1^{S(a)}=1^a\\cdot 1$ from <i>Power of a successor</i>",
+    ppow: "The base of the power is $a^b$, so that’s what I put in the $a$ slot of the block press both times",
+    dself: "I chose $1$ as my witness. The block press on <i>Times one</i> did the rest",
+    dzero: "With $0$ as my witness, all I had to do was stamp $a\\cdot 0=0$ with <i>Times zero</i>",
+  };
   for (const q of QUESTS) {
     const at = PRESSED[q.id];
     if (!at || q.short) continue;
@@ -1143,7 +1162,7 @@
       const k = proof.findIndex((st, i) => st.op === "refl" && st.at === w && proof[i + 1] && proof[i + 1].op === "rw" && proof[i + 1].at === w);
       proof.splice(k, 2, make(w, proof[k + 1].m, fill));
     }
-    q.short = { hint: "The Block press can stamp the equation you need in one step", proof };
+    q.short = { hint: PRESS_HINTS[q.id], proof };
   }
 
   /* First hints (airetho, #33): a nudge that says where to look, not what to tap. The written `hint` is the second
@@ -1206,7 +1225,7 @@
     qo: "One witness can do both jobs.",
     qdm: "There’s a $\\forall$ hiding on the right.",
     sref: "Expand $A \\subseteq A$ and look at the arrow inside the quantifier.",
-    fexid: "In <code>x |-> …</code>, what should come out when $x$ goes in?",
+    fexid: "If $x$ goes in, what should come out? That’s what goes to the right of the arrow.",
     fexcomp: "Write down what happens to a single input $x$, starting with $f$.",
     finj: "In $g(f(x))=g(f(y))$, which function can you cancel first?",
     fsurj: "Pick the output you want in $Z$ and work backward.",
@@ -1426,8 +1445,8 @@
     { id: "powS", gate: true, price: 0, after: ["t1"] },
     // Block press and the Goal lever used to be sold here; everyone has them from the start now (airetho, #33), and
     // a save that bought them gets its ∎ back (the balance is derived from what is still on this list)
-    { id: "autofill", name: "Autofill", price: 3, text: "Choose either side of the goal in the refl Block press, or pick a letter for Induction without typing it." },
-    { id: "quick", name: "Goal buttons", price: 4, text: "Adds shortcuts to the goal. Use refl for t = t or P ↔ P, assume for an implication or negation, and fix for a universal quantifier." },
+    { id: "autofill", name: "Autofill", price: 3, text: "In <b>refl</b>, you can stamp either side of an equation with one tap. In <b>Induction</b>, tapping a number variable starts induction on it." },
+    { id: "quick", name: "Goal buttons", price: 4, text: "As you unlock machines, shortcuts appear on the goal. <b>refl\u00a0✓</b> closes $t=t$ or $P\\leftrightarrow P$. Tap <b>assume</b> for an implication or negation, and <b>fix</b> for a universal quantifier." },
     { id: "scanner", name: "Scanner", price: 6, text: "With no machine open, tap part of a block or goal to list matching moves. Open a machine to see where it fits." },
   ];
   const price = id => (SHOP.find(x => x.id === id) || { price: 0 }).price;

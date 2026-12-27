@@ -548,9 +548,20 @@ test("numerals are definitions: 2 is S(1), seen through by S(…) patterns, fold
 test("Amog's proof is the natural one; where a trick is shorter it is kept as the best known", () => {
   const all = allDone(Q.QUESTS.length);
   const shorts = Q.QUESTS.filter(q => q.short);
-  assert.deepEqual(shorts.filter(q => !/Block press/.test(q.short.hint)).map(q => q.id), ["lnn", "lcp", "lre", "lk", "lpeirce", "iaa", "ioid", "iaid", "sn10", "sn01", "snself", "oadd", "onil", "oltt", "mdist", "done", "dzr", "dsum"]);
+  const stamps = {
+    zz: ["add0"], oneone: ["addS"], zadd: ["add0", "addS"], sadd: ["add0", "addS"],
+    comm: ["add0", "addS"], assoc: ["add0", "addS"], qa: ["add0"], qex: ["add0"],
+    ole: ["add0"], ozero: ["zadd"], mz: ["mul0", "mulS"], ms: ["mul0", "mulS"],
+    mcomm: ["mul0", "mulS"], massoc: ["mul0", "mulS"], p1: ["pow0", "powS"],
+    ppow: ["pow0", "powS"], dself: ["t1"], dzero: ["mul0"],
+  };
+  assert.deepEqual(shorts.filter(q => !Object.hasOwn(stamps, q.id)).map(q => q.id), ["lnn", "lcp", "lre", "lk", "lpeirce", "iaa", "ioid", "iaid", "sn10", "sn01", "snself", "oadd", "onil", "oltt", "mdist", "done", "dzr", "dsum"]);
   // stamping saves a step wherever refl is followed by one rewrite (airetho): those are best known, never the par
-  assert.ok(["zz", "zadd", "comm", "assoc", "qex", "mz", "massoc", "p1", "ppow"].every(id => /Block press/.test(Q.QUESTS[idx(id)].short.hint)));
+  for (const [id, machines] of Object.entries(stamps)) {
+    const made = Q.QUESTS[idx(id)].short.proof.filter(s => s.op === "make");
+    assert.deepEqual(made.map(s => s.m), machines, id);
+    if (machines.length === 2) assert.deepEqual(made.map(s => s.at), ["b", "s"], id);
+  }
   assert.equal(L.count(Q.QUESTS[idx("p1")].short.proof), 5, "airetho's 1^a = 1 in five");
   assert.equal(Q.par(Q.QUESTS[idx("lcp")]), 3, "Contrapositive: two Assumes and Chain (airetho)");
   for (const q of shorts) {
