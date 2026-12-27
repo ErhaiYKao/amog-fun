@@ -589,7 +589,7 @@
       id: "scomp", world: "set", name: "Comprehension", pay: 3, goal: "y in {x | P(x)} <-> P(y)", pin: true,
       curious: "Would $\\{x \\mid x \\notin x\\}$ belong to itself? Either answer gives the opposite one. That’s Russell’s paradox. Mathcraft rejects the expression before you can ask the question. If the first $x$ has type $X$, the second would have to be a set of elements of $X$. Those are different types.",
       intro: "$\\{x \\mid P(x)\\}$ is the set of all $x$ satisfying $P(x)$. Among the natural numbers, $\\{x \\mid x \\lt 3\\}=\\{0,1,2\\}$. You can enter this set as <code>{x | x &lt; 3}</code>.",
-      hint: "Unfold the membership test. You’ll have $P(y)$ on both sides. Tap <b>refl&nbsp;✓</b> if it’s there, or stamp <i>If and only if</i> with $P(y)$.",
+      hint: "Unfold the membership test. You’ll have $P(y)$ on both sides. Tap <b>refl&nbsp;✓</b> if it’s there, or stamp <i>If and only if</i> with <code>P(y)</code>.",
       proof: [make("", "ir", { P: "y in {x | P(x)}" })],
     },
     {

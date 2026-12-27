@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=45"></script>
-<script src="/mathcraft/quests.js?v=45"></script>
+<script src="/mathcraft/logic.js?v=46"></script>
+<script src="/mathcraft/quests.js?v=46"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -346,6 +346,7 @@
   let redo = [];    // steps undone, the next one to put back last (airetho)
   let openM = null, dir = "lr", picked = [], typed = "", letter = "", fillVals = {}, needVals = {}, flash = -1, lemmaText = "", applied = [];
 
+  function machineId(id) { return /^[hb]\d+$/.test(id) ? "x" + id : id; }   // hoisted: load() runs before this line
   function load() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -370,6 +371,8 @@
     }
     if (!s.pin) s.pin = {};
     if (!s.pinB) s.pinB = {};
+    for (const o of s.own) if (!s.pin[o.id])                                     // proofs from before blocks were machines: there b22 can only be the bounty
+      (s.steps[o.id] || []).forEach(st => { if (st.m === "b22") st.m = machineId("b22"); });
     if (!s.best || typeof s.best !== "object") s.best = {};                     // the steps of each best proof, to look through
     if (!s.tips) s.tips = Object.keys(s.done).length > 6 ? Object.fromEntries(TIPS.map(t => [t[0], 1])) : {};   // "by the way" notes are for new players
     const old = Object.keys(s.done).length > 0;
@@ -420,10 +423,11 @@
   const bal = () => Q.balance(save.done, ownedSet());
   const unlocked = q => q.id in save.done || Q.isOpen(q, save.done);
   const openB = b => b.id in save.done || Q.bountyOpen(b, save.done, ownedSet());
-  const ownQuest = (o, k) => ({ id: o.id, name: o.name || "Lemma " + (k + 1), goal: o.goal, own: true });
+  const ownQuest = (o, k) => ({ id: o.id, name: o.name || "Lemma " + (k + 1), goal: o.goal, own: true, ...(o.types ? { types: o.types } : {}) });
   const lemmas = () => save.own.map(ownQuest);
   /* a lemma or bounty works like a quest's theorem (airetho): an implication is a rule whose letters are slots, and it can still be stamped whole */
-  const asMachine = q => L.questMachine({ id: q.id, name: q.name, goal: q.goal });
+  // the bounty b22 would read as the 23rd block on the bench, so its machine goes by another id (its save key stays)
+  const asMachine = q => L.questMachine({ id: machineId(q.id), name: q.name, goal: q.goal, ...(q.types ? { types: q.types } : {}) });
   const finished = q => q.id in save.done;
   /* a quest uses the quests before it; a bounty every finished quest; a lemma those, the finished bounties and the
      finished lemmas listed before it (null = what a new lemma would get). Shop machines only once bought. */
@@ -742,17 +746,17 @@
       AmogAch.unlock("mc.addition");
     }
   }
-  function addLemma(text) {
-    let t;
+  function addLemma(text, typeText) {
+    let t, types;
     try { t = L.parse(text); } catch (e) { msg = e.message; return redrawKeeping(); }
     if (!L.isForm(t)) { msg = "Enter a statement such as a+(b+c) = b+(a+c) or P -> (Q -> P)."; return redrawKeeping(); }
-    try { L.typesOf([t]); } catch (e) { msg = e.message; return redrawKeeping(); }   // every letter has to have a type (#39)
+    try { types = L.declared(typeText, t); L.typesOf([t], types || undefined); } catch (e) { msg = e.message; return redrawKeeping(); }   // every letter has to have a type (#39)
     const goal = L.show(t);
     if (goal.length > 80 || L.vars(t).size > 4) { msg = "Use at most 80 characters as displayed and at most four free variables."; return redrawKeeping(); }
-    const old = save.own.find(o => o.goal === goal);
+    const old = save.own.find(o => o.goal === goal && JSON.stringify(o.types || null) === JSON.stringify(types));
     if (old) return open(old.id);
     const id = "u" + save.n++;
-    save.own.push({ id, goal }); store();
+    save.own.push({ id, goal, ...(types ? { types } : {}) }); store();
     open(id);
   }
   /* lemmas can be named (airetho); the name shows on its machine card and in the list */
@@ -1124,10 +1128,11 @@
     put($("quest"), `<p class="label">Playground</p><h2>Your own conjecture</h2>
       <p>Enter a statement and open a workshop to try proving it. A proved conjecture becomes a <b>lemma</b> you can use in later Playground proofs. Lemmas stay out of quests and earn no ∎. Otherwise Amog would have to pay you for $0=0$, $1=1$, $2=2$, …</p>
       <div class="row hint"><input class="term" id="conj" placeholder="a+(b+c) = b+(a+c)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="your conjecture"><button class="mini" data-do="add">open a workshop</button></div>
+      <div class="row hint"><input class="term" id="conjT" placeholder="f : X -> Y, a : X" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="types for your variables (optional)"><span class="meta">types (optional)</span></div>
       <p class="entry-help"><b>Numbers</b> · Use lowercase letters for numbers. <code>S(a)</code> is the successor of $a$, so $2$ means $S(S(0))$. Type <code>a*b</code> for a product, <code>a^b</code> for a power, <code>a&lt;=b</code> for $a \\le b$, or <code>a&lt;b</code> for $a \\lt b$.</p>
       <p class="entry-help"><b>Logic</b> · Try <code>P -&gt; (Q -&gt; P)</code> or <code>P &lt;-&gt; Q</code>. You can also type <code>and</code>, <code>or</code>, <code>not</code>, <code>false</code>, and <code>true</code>. For example, <code>not P</code> means $P \\to \\bot$. For a predicate $P(a)$, try <code>forall a. P(a)</code> or <code>exists a. P(a)</code>.</p>
       <p class="entry-help"><b>Sets</b> · In <code>x in A</code>, $x$ is an element and $A$ is a set. You can type <code>x notin A</code>, <code>A subset B</code>, <code>A cup B</code>, <code>A cap B</code>, <code>A minus B</code>, or <code>empty</code>. The symbols $\\in$, $\\notin$, $\\subseteq$, $\\cup$, $\\cap$, $\\setminus$, and $\\emptyset$ work too.</p>
-      <p class="entry-help"><b>Functions</b> · Try <code>f(x)</code>, <code>g circ f</code> ($g \\circ f$), <code>id</code>, <code>inj f</code>, or <code>surj f</code>. By default, functions take numbers to numbers.</p>
+      <p class="entry-help"><b>Functions</b> · Try <code>f(x)</code>, <code>g circ f</code> ($g \\circ f$), <code>id</code>, <code>inj f</code>, or <code>surj f</code>. By default, functions take numbers to numbers. To change that, fill in the types field. For example, enter <code>f : X -&gt; Y, g : Y -&gt; Z</code>. You can use <code>N</code>, <code>Prop</code>, <code>Set X</code>, and the type letters <code>X</code>, <code>Y</code>, <code>Z</code>, and <code>W</code>.</p>
       <details class="curious"><summary>more input examples</summary>
         <p class="entry-help"><code>a divides b</code> means $a \\mid b$. The set <code>{x | P(x)}</code> contains exactly the elements $x$ for which $P(x)$ holds.</p>
         <p class="entry-help"><code>x |-&gt; x+1</code> sends $x$ to $x+1$. For the image of $A$ under $f$, type <code>f[A]</code>. For the preimage of $B$, type <code>f^-1(B)</code>.</p>
@@ -1516,7 +1521,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
   $("quest").onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     const d = b.dataset.do;
-    if (d === "add") addLemma($("conj").value);
+    if (d === "add") addLemma($("conj").value, $("conjT").value);
     else if (d === "rename") renameLemma($("lname").value);
     else if (d === "hint") { hint = hint ? 0 : 1; more = false; draw(); }
     else if (d === "more") { more = true; draw(); }
@@ -1532,7 +1537,7 @@ const same = !c.done && !c.kids && L.reflable(game, c.goal);
     else if (d === "new") openNew();
     else if (d === "next") { const chain = Q.QUESTS.filter(x => x.world === item.world); open(chain[chain.indexOf(item) + 1].id); }
   };
-  $("quest").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "conj") addLemma(e.target.value); if (e.key === "Enter" && e.target.id === "lname") renameLemma(e.target.value); });
+  $("quest").addEventListener("keydown", e => { if (e.key === "Enter" && (e.target.id === "conj" || e.target.id === "conjT")) addLemma($("conj").value, $("conjT").value); if (e.key === "Enter" && e.target.id === "lname") renameLemma(e.target.value); });
   $("floor").onclick = e => {
     if (e.target.closest("[data-do='allw']")) { save.allw = !save.allw; store(); return draw(); }
     const b = e.target.closest("[data-m]"); if (b && Date.now() - dragged > 350) openMachine(b.dataset.m);

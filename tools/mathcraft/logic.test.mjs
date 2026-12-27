@@ -1579,3 +1579,30 @@ test("two inclusions merge into one equality once both are crafted, and it is tr
     assert.ok(g.root.closed || g.root.done);
   }
 });
+
+test("types a player declares for a conjecture (#39): read, refused in words, and never left half open", () => {
+  const D = (text, s) => L.declared(text, L.parse(s));
+  assert.equal(D("  ", "a=a"), null);
+  assert.deepEqual(D("f, g : X -> Y, a : X", "f(a)=g(a)"), { f: "X → Y", g: "X → Y", a: "X" });
+  assert.deepEqual(D("A : Set X", "A subset A"), { A: "Set X" });
+  assert.throws(() => D("f : X -> Q", "f(a)=f(a)"), /can’t read the type/);
+  assert.throws(() => D("f", "inj f"), /Add a type for f/);
+  assert.throws(() => D("f X", "inj f"), /Write types like/);
+  assert.throws(() => D("h : X", "inj f"), /free variable/);
+  assert.throws(() => D("a : X, a : Y", "a=a"), /two types/);
+  assert.throws(() => D("a : X", "a+0=a"), /needs a number/);
+  assert.throws(() => D("a : X", "a=a and b=b"), /Add a type for b/);
+  // a workshop would settle y to X and the machine to ℕ: "X has one element, so ℕ has" must not get through
+  const bad = "a=a -> ((forall x : X. forall z : X. x=z) -> forall y. forall w. y=w)";
+  assert.throws(() => D("a : X", bad), /undecided/);
+  assert.throws(() => D("a : X", "a=a -> inj id"), /undecided/);
+  assert.ok(D("a : X", bad.replace("forall y. forall w.", "forall y : X. forall w : X.")));
+  // the lemma's machine keeps its types: it takes any X → Y, and nothing that doesn't fit
+  const types = D("f : X -> Y, a : X, b : X", "a=b -> f(a)=f(b)");
+  const m = L.questMachine({ id: "u1", name: "Lemma 1", goal: "a=b -> f(a)=f(b)", types });
+  assert.deepEqual(Object.fromEntries(Object.entries(L.scheme(m)).map(([k, t]) => [k, L.showT(t)])), { a: "X", b: "X", f: "X → Y" });
+  const g = L.start({ goal: "h(c)=h(c)", types: { h: "Y -> Z" } }, [m], Q.PIN);
+  L.step(g, { op: "make", at: "", m: "u1", fill: { a: "c", b: "c", f: "h" } });
+  assert.equal(L.show(g.root.bench[0].s), "c = c → h(c) = h(c)");
+  assert.throws(() => L.step(g, { op: "make", at: "", m: "u1", fill: { a: "0", b: "0", f: "h" } }));
+});

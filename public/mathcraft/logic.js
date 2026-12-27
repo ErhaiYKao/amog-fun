@@ -574,6 +574,36 @@
     for (const t of stmts) { const ty = inferT(t, st, []); if (!unifyT(ty, PROP, st.s)) throw new Error(show(t) + " is not a statement"); }
     return Object.fromEntries(Object.entries(st.env).map(([k, ty]) => [k, settle(ty, st, open)]));
   }
+  /* Types typed by a player for a conjecture (#39): "f, g : X -> Y, a : X" → { f: "X → Y", … }, or null for none.
+     A workshop and the lemma's machine settle an open type to different defaults, so a proof about one type could
+     come out as a theorem about two: with types declared, nothing in the statement may be left open. */
+  function declared(text, stmt) {
+    const out = {}, free = vars(stmt);
+    let waiting = [];
+    if (!String(text || "").trim()) return null;
+    for (const part of String(text).split(",")) {
+      const [names, ty, more] = part.split(":").map(x => x.trim());
+      if (!/^[A-Za-z]$/.test(names) || more != null) throw new Error("Write types like f : X -> Y, a : X.");
+      waiting.push(names);
+      if (ty == null) continue;
+      if (!/^(\s|->|→|\(|\)|ℕ|\b(N|nat|Prop|Set|[W-Z])\b)+$/.test(ty)) throw new Error("I can’t read the type " + ty + ". Use N, Prop, X, Y, Z, W, Set X, or an arrow such as X -> Y.");
+      let t; try { t = parseT(ty); } catch (e) { throw new Error("I can’t read the type " + ty + ". Try something like X -> Y."); }
+      for (const n of waiting) {
+        if (!free.has(n)) throw new Error(n + " isn’t a free variable in your statement.");
+        if (own(out, n)) throw new Error("You gave " + n + " two types.");
+        out[n] = showT(t);
+      }
+      waiting = [];
+    }
+    if (waiting.length) throw new Error("Add a type for " + waiting.join(", ") + ", such as " + waiting[0] + " : X.");
+    const st = newSt(typesIn(out)), before = tick, ty = inferT(stmt, st, []);
+    if (!unifyT(ty, PROP, st.s)) throw new Error(show(stmt) + " is not a statement");
+    const open = u => { u = resolveT(u, st.s); return u[0] === "?" || (u[0] === "⇒" && (open(u[1]) || open(u[2]))); };
+    const loose = Object.keys(st.env).filter(k => open(st.env[k]));
+    if (loose.length) throw new Error("Add a type for " + loose.join(", ") + " too.");
+    for (let k = before + 1; k <= tick; k++) if (open(["?", k])) throw new Error("Your types leave part of the statement undecided. Give each quantifier a type, as in forall x : X. P(x). If you use id, compose it or compare it with a function whose type you gave.");
+    return out;
+  }
   /* The types a machine's slots take, with its type letters as slots (cached). An `any` theorem leaves the
      types its statement doesn't fix open. */
   const SCHEMES = new WeakMap();
@@ -1620,7 +1650,7 @@
   }
 
   root.MathcraftLogic = {
-    NAT, PROP, TL, FN, SETOF, parseT, unifyT, annotate, resolveT, showT, wordT, typesOf, scheme, typeIn, binderT, settle,
+    NAT, PROP, TL, FN, SETOF, parseT, unifyT, annotate, resolveT, showT, wordT, typesOf, declared, scheme, typeIn, binderT, settle,
     Z, S, plus, V, eq, same, vars, sorts, look, asImp, sortOf, isSet, toSet, preds, at, boundAt, put, subst, match, show, parse, term, isForm, upper, neg, machine, questMachine,
     start, ctxAt, subs, shops, step, replay, count, closeAll, withQed, follow, options, preview, guess, applies, applyGoals, unfold, folds, expand, sameDef, reflable, fits, paths, value, holds, tidy, outOfPlay,
   };
