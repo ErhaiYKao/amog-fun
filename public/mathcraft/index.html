@@ -25,8 +25,8 @@
 <script src="/assets/ach.js" defer></script>
 <script src="/assets/ink.js" defer></script>
 <script src="/assets/math.js" defer></script>
-<script src="/mathcraft/logic.js?v=44"></script>
-<script src="/mathcraft/quests.js?v=44"></script>
+<script src="/mathcraft/logic.js?v=45"></script>
+<script src="/mathcraft/quests.js?v=45"></script>
 <style>
   .head .sig { font-family: var(--mono); font-size: 13px; color: var(--g1); }
   .head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 6px 0 8px; }
@@ -309,7 +309,7 @@
     ["bench", () => !!game && !game.root.done && L.ctxAt(game, where).bench.length > 0, "#shop .bench", "#shop .bench", "Each block on the workbench holds a statement. Tap <b>use</b> on an equation to rewrite with it. If a block matches the goal, tap <b>✓ use it</b> to finish."],
     ["coin", () => !fresh(), "#quests .bal", "#quests .top", "That little ∎ is a tombstone, the mark at the end of a proof. You earn tombstones by proving theorems and spend them on upgrades."],
     ["map", () => !fresh(), "#quests .map", "#quests .map", "Choose a world on the map to see its quests. More worlds open as you play."],
-    ["sections", () => !!game && "zz" in save.done, "#floor .sub", "#floor .find, #floor .label", "The machine floor has three sections. <b>Axioms</b> are rules you can use without proof, like <i>Adding zero</i>. <b>Theorems</b> are statements you’ve proved. <b>Tactics</b> are techniques for building a proof. For instance, <b>Unfold</b> lets you write out a definition."],
+    ["sections", () => !!game && "zz" in save.done, "#floor .sub", "#floor .find, #floor .label", "There are three kinds of machines on the floor. <b>Axioms</b> are rules you can use without proof, like <i>Adding zero</i>. <b>Theorems</b> are statements you’ve proved. <b>Tactics</b> are techniques for building a proof. For instance, <b>Unfold</b> lets you write out a definition."],
     ["store", () => !!game && !$("store").hidden, "#store", "#store .label", "You can spend ∎ on upgrades here. They’re all optional."],
   ];
   const fresh = () => !("refl0" in save.done);                           // the very first level: nothing but the goal, the bench and refl
@@ -587,12 +587,12 @@
   };
   const BLURB = {
     refl: "If the goal is an equation with matching sides, tap <b>close the goal</b>. To put a new equation on the bench, enter a term $t$ in the block press and tap <b>stamp&nbsp;t&nbsp;=&nbsp;t</b>.",
-    induct: "Choose a number variable, say $n$. Enter its letter and tap <b>run</b>. Before the goal splits, any assumptions about $n$ become premises of the goal. In the base case you prove the statement for $0$. In the step you prove it for $S(n)$, assuming it holds for $n$. This <i>induction hypothesis</i> is pinned to the bench. If it’s an equation, tap <b>use</b> to rewrite with it.",
-    eq: "Set the lever, then tap the part of a block or goal you want to replace. You can also drag the machine onto that part to let it choose the direction. To put this machine’s equation on the bench, fill in the block press and tap <b>stamp a block</b>.",
+    induct: "Choose a number variable, say $n$. Enter its letter and tap <b>run</b> to open two workshops. In the base case you prove the statement for $0$. In the step you prove it for $S(n)$, assuming it holds for $n$. This <i>induction hypothesis</i> is pinned to the bench. If it’s an equation, tap <b>use</b> to rewrite with it. Any assumptions you already have about $n$ become premises of the goal before the workshops open.",
+    eq: "On the lever, choose the arrow that points from what you have to what you want. Tap the matching part of a block or the goal. If you drag the machine there, it chooses the direction for you. To put this machine’s equation on the bench, fill in the block press and tap <b>stamp a block</b>.",
     iff: "Set the lever and tap the statement you want to replace. To select the whole statement, tap its main symbol, such as the $\\land$ in $P \\land Q$. You can stamp the whole equivalence by filling in the slots and tapping <b>make the block</b>.",
     hyp: "The letters here are fixed. Set the lever and tap a matching part of the goal or another block.",
     fix: "For a goal like $\\forall x.\\,P(x)$, <b>Fix</b> lets you prove $P(x)$ for an arbitrary $x$. Enter a letter or leave the field blank, then tap <b>run</b>. This also works on $A \\subseteq B$, $\\operatorname{Inj} f$, and $\\operatorname{Surj} f$. Each starts with $\\forall$ when you expand the definition.",
-    spec: "Enter a value $t$ and tap a block $\\forall x.\\,P(x)$ to get $P(t)$. For example, enter <code>x</code> and tap $A \\subseteq B$ to get $x \\in A \\to x \\in B$. You can also specialize $\\operatorname{Inj} f$ and $\\operatorname{Surj} f$.",
+    spec: "Enter a value $t$ and tap a block $\\forall x.\\,P(x)$ to get $P(t)$. For instance, if you enter $0$ and tap $\\forall a.\\,a+b=a$, you get $0+b=0$. You can also specialize $A \\subseteq B$, $\\operatorname{Inj} f$, and $\\operatorname{Surj} f$.",
     witness: "For a goal $\\exists x.\\,P(x)$, you choose the witness. Enter a value $t$ and tap <b>run</b> to make $P(t)$ your new goal. For $a \\le b$, choose a number $c$ with $a+c=b$. For $a \\lt b$, you need $S(a)+c=b$, and for $a \\mid b$, you need $a \\cdot c=b$. For $y \\in f[A]$, choose an $x$ in $A$ with $f(x)=y$.",
     obtain: "A block $\\exists x.\\,P(x)$ tells you a witness exists. You can give it a name, say $c$, but you don’t get to choose its value. Tap the block to open a workshop with $P(c)$ on the bench. From $a \\le b$ you get $a+c=b$, from $a \\lt b$ you get $S(a)+c=b$, and from $a \\mid b$ you get $a \\cdot c=b$. From $y \\in f[A]$ you get $c \\in A \\land f(c)=y$.",
     cases: "Tap a block of the form $P \\land Q$ to get a block for each part. With $P \\leftrightarrow Q$ you get both implications. With $P \\lor Q$ you get two workshops, one for each possibility. Prove the goal in both. Membership in an intersection works like $\\land$ and membership in a union like $\\lor$.",
@@ -1147,7 +1147,7 @@
     const elem = v => (gt[v] ? gt[v][0] === "T" : hasSets);                // an element of X, not a number (#39)
     const fn = v => !!gt[v] && gt[v][0] === "⇒" && gt[v][2][0] !== "Prop" && ks[v] === "n";
     const any = [...list(free.filter(fn), "function"), ...list(free.filter(v => ks[v] === "n" && !elem(v) && !fn(v)), "number"), ...list(free.filter(v => ks[v] === "n" && elem(v)), "element"), ...list(free.filter(v => ks[v] === "s"), "set"), ...list(free.filter(v => ks[v] === "p"), "statement"), ...list(free.filter(v => v in ps), "predicate")];
-    const forAny = q.given || !any.length ? "" : "for any " + any.join(" and ");
+    const forAny = q.given || !any.length ? "" : "for any " + any.join(" and ") + (q.id === "cantor" ? " from <i>X</i> to the subsets of <i>X</i>" : "");
     const chain = quest ? Q.QUESTS.filter(x => x.world === q.world) : [], k = chain.indexOf(q), wname = quest ? Q.WORLDS.find(w => w[0] === q.world)[1] : "";
     const steps = `${n} step${n === 1 ? "" : "s"}`;
     const text = q.own ? "Prove this to get a machine for the Playground. Each free letter becomes a slot. For instance, a machine for $P \\to Q$ takes a block for $P$ and gives you one for $Q$."
