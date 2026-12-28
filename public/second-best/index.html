@@ -73,6 +73,15 @@
   .promo button:hover, .promo button:focus-visible { background: #fff8; }
   .promo img { width: 100%; }
 
+  .evalbar { height: 8px; margin-top: 8px; border-radius: 4px; overflow: hidden; background: var(--bg-3); box-shadow: 0 0 0 1px var(--line-2); position: relative; }
+  .evalbar i { display: block; height: 100%; width: 50%; background: var(--ink); transition: width .3s ease-out; }
+  .evalbar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--g2); }
+  .side > div { flex: none; }
+  .side > span { text-align: right; }
+  .evalbtn { white-space: nowrap; font-family: var(--mono); font-size: 12.5px; vertical-align: 3px; margin-left: 12px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--bg-3); color: var(--ink); cursor: pointer; }
+  .evalbtn:hover { border-color: var(--muted); }
+  .stale { opacity: .5; }
+
   .panel { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px; }
   .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-2); padding: 14px 18px; }
   .card .k { font-family: var(--mono); font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
@@ -131,7 +140,8 @@
     <div class="table">
       <div class="side"><b id="them"></b><span id="status" role="status"></span></div>
       <div class="board" id="board" data-ink-anchor></div>
-      <div class="side"><b>You</b><span id="you"></span></div>
+      <div class="evalbar" id="evalbar" hidden aria-hidden="true"><i></i></div>
+      <div class="side"><div><b>You</b><button class="evalbtn" id="evalbtn"></button></div><span id="you"></span></div>
     </div>
     <aside class="panel">
       <div class="card hint" id="hint" aria-live="polite"></div>
@@ -148,6 +158,7 @@
       <summary>rules</summary>
       <p>Ordinary chess. On your turn, Stockfish ranks your moves and Amog shows you number two. The best move stays secret until the game is over, when you can step through every move and see what it was.</p>
       <p>Often the second-best move is nearly as good as the best. Sometimes only one move holds the position together and the second best loses your queen. Amog won't tell you which kind of turn it is. When a champion has just taken something, be careful: the best move is often to take back, and the second best is not to.</p>
+      <p>The eval button under the board shows who is ahead, in pawns: +1.0 means you are up about a pawn if you find the best moves from here. It starts out hidden.</p>
       <p>Taking a move back is fine, but then the game doesn't count in your record.</p>
     </details>
     <details>
@@ -163,16 +174,16 @@
 
 <script type="module">
 import { Chess } from "./vendor/chess-1.4.0.js";
-import { Engine, centipawns } from "./uci.js";
+import { Engine, centipawns, winning } from "./uci.js";
 import { CHAMPIONS } from "./champions.js";
 import { reply, look, judge, replay, outcome } from "./play.js";
 
 const $ = id => document.getElementById(id), KEY = "amog.second-best.v1";
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-/* save = { champ, side, rec: { id: [won, lost, drawn] }, game }
+/* save = { champ, side, eval: is the evaluation shown?, rec: { id: [won, lost, drawn] }, game }
  * game = { champ, you, moves: [uci], notes: { ply: { kind, cost, best, second, bs, ss, ps } }, helped, over: { winner, how } | null }
  * (bs/ss/ps = Stockfish's scores of the best, second-best and played move, from your side) */
-let save = { champ: "carlsen", side: "w", rec: {}, game: null };
+let save = { champ: "carlsen", side: "w", eval: false, rec: {}, game: null };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 const ach = id => window.AmogAch?.unlock(id);
@@ -326,6 +337,25 @@ function say(n) {
   return n.kind === "second" ? `<b class="is-second">② You played the second-best move.</b> It was ${by}.` : `<b class="is-other">Neither${close ? "" : "."}</b>${close ? ", but it was " : " Your move was "}${by}.`;
 }
 
+/** Stockfish's score of the position after `ply` moves, from your side (you are to move: with best play), or null if nobody has asked it. */
+function evalAt(ply) {
+  if (ply === game.moves.length && hint) return centipawns(hint.best);
+  return game.notes[ply]?.bs ?? game.notes[ply - 1]?.ps ?? null;
+}
+/** The button under the board, and the bar once it's on: your winning chances. Shows the last known score, dimmed, while a new one is on its way. */
+function drawEval(ply) {
+  const on = save.eval, end = game.over && ply === game.moves.length && game.over.how !== "resignation" && game.over;
+  let cp = evalAt(ply), stale = false;
+  if (!end) for (let i = ply - 1; cp === null && i >= 0; i--) { cp = evalAt(i); stale = true; }
+  const text = end ? (!end.winner ? "draw" : end.winner === game.you ? "you won" : "you lost") : cp === null ? (game.over ? "–" : "…") : score(cp);
+  const part = end ? (!end.winner ? 0.5 : +(end.winner === game.you)) : cp === null ? 0.5 : winning({ cp, mate: null });
+  $("evalbtn").textContent = on ? "eval " + text : "show eval";
+  $("evalbtn").setAttribute("aria-pressed", on);
+  $("evalbar").hidden = !on;
+  $("evalbar").firstElementChild.style.width = 100 * part + "%";
+  $("evalbar").classList.toggle("stale", stale); $("evalbtn").classList.toggle("stale", on && stale);
+}
+
 function draw() {
   if (!game) return;
   const c = champOf(game.champ), n = game.moves.length, over = game.over, ply = view ?? n, myPly = i => (i % 2 === 0) === (game.you === "w");
@@ -334,9 +364,10 @@ function draw() {
   // in review, a move of yours is shown from the position before it, with the arrows
   const shown = note ? replay(game.moves.slice(0, ply - 1)) : pos;
   drawBoard(shown, note ? null : game.moves[ply - 1], note ? [[note.best, LIME, 0.15], ...(note.second ? [[note.second, CYAN, 0.1]] : [])] : hint?.second ? [[hint.second.uci, CYAN, 0.13]] : []);
+  drawEval(note ? ply - 1 : ply);
   $("them").textContent = c.name;
   $("status").textContent = over ? "" : state === "your move" ? "" : state;
-  $("you").textContent = (game.you === "w" ? "white" : "black") + (game.helped ? " · doesn't count, you took a move back" : "") + (yours() ? " · your move" : "");
+  $("you").textContent = (game.you === "w" ? "white" : "black") + (game.helped ? " · not counted (take-back)" : "") + (yours() ? " · your move" : "");
 
   const H = $("hint");
   H.classList.toggle("idle", !hint && !over);
@@ -399,6 +430,7 @@ $("acts").onclick = e => {
   if (a === "prev") step(-1);
   if (a === "next") step(1);
 };
+$("evalbtn").onclick = () => { save.eval = !save.eval; store(); draw(); };
 const step = d => { view = Math.max(0, Math.min(game.moves.length, view + d)); draw(); };
 addEventListener("keydown", e => { if (game?.over && !/INPUT|TEXTAREA/.test(e.target.tagName)) { if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); } });
 $("moves").onclick = e => { const b = e.target.closest("button"); if (b && game.over) { view = +b.dataset.ply; draw(); } };
