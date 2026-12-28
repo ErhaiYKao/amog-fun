@@ -1,5 +1,17 @@
 [
   {
+    "slug": "second-best",
+    "title": "Second Best",
+    "signature": "second-best : Position → max(Moves ∖ {best})",
+    "blurb": "Chess against a World Champion, with Amog as your second: every turn he tells you the second-best move. Play it, or find the better one. Eight champions to pick from, Steinitz to Carlsen.",
+    "tags": [
+      "game",
+      "vs AI"
+    ],
+    "group": "amog",
+    "short": "Chess against a World Champion. Amog tells you the second-best move."
+  },
+  {
     "slug": "spellchess",
     "url": "https://spellchess.ai/",
     "title": "Spell Chess",

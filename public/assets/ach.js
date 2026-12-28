@@ -18,11 +18,12 @@
     thm: { name: "Theorem", pts: 10, color: "#ffb347", note: "hard" },
     conj: { name: "Conjecture", pts: 30, color: "#ff5a5f", note: "open problem: may need real devotion" },
   };
-  const SLUGS = ["ordinals", "mathcraft", "vertex", "cgt", "coefficient-game", "fermimac", "omegamac", "palinode", "alchemy", "coin-flips", "blog", "dotsandboxes", "nim", "whack-a-moni", "amog-space-program", "axis-order-incremental"];
+  const SLUGS = ["second-best", "ordinals", "mathcraft", "vertex", "cgt", "coefficient-game", "fermimac", "omegamac", "palinode", "alchemy", "coin-flips", "blog", "dotsandboxes", "nim", "whack-a-moni", "amog-space-program", "axis-order-incremental"];
   const GAMES = [
     ["site", "amog.fun", "/"],
     ["dab", "Dots & Boxes", "/dotsandboxes/"],
     ["nim", "Nim & Friends", "/nim/"],
+    ["sb", "Second Best", "/second-best/"],
     ["coef", "Coefficient Game", "/coefficient-game/"],
     ["wam", "Whack-a-Moni", "/whack-a-moni/"],
     ["omega", "Omegamac", "/omegamac/"],
@@ -60,6 +61,14 @@
     { id: "dab.shutout", tier: "thm", name: "Empty Set", desc: "Win on 4×4 or bigger against postdoc or Magnussen without Amog closing a single box." },
     { id: "dab.decline", tier: "prop", secret: true, hint: "Sometimes the best box is the one you don't take.", name: "All But Two", desc: "Beat postdoc or Magnussen after turning down boxes you could have taken.", math: "The double-cross: take all but the last two boxes of a chain and leave them as a domino, so your opponent has to open the next chain." },
     { id: "dab.online", tier: "lemma", name: "Dot Product", desc: "Finish an online game of Dots & Boxes with a friend." },
+    // Second Best
+    { id: "sb.finish", tier: "lemma", name: "Runner-Up", desc: "Finish a game of Second Best without resigning." },
+    { id: "sb.trust", tier: "lemma", secret: true, hint: "Second best can be a long way down.", name: "Trust Fall", desc: "Play a second-best move that was 5 pawns worse than the best.", math: "A second-best move always exists when you have two legal moves. Nothing bounds $f(x_1) - f(x_2)$." },
+    { id: "sb.streak", tier: "prop", name: "Greedy Algorithm", desc: "Find the best move 5 turns in a row." },
+    { id: "sb.eye", tier: "thm", name: "Argmax", desc: "Find the best move 15 times in one game." },
+    { id: "sb.draw", tier: "prop", name: "Half a Point", desc: "Draw with a champion." },
+    { id: "sb.win", tier: "thm", name: "Challenger", desc: "Beat a champion.", math: "Zermelo (1913): in chess either White can force a win, or Black can, or both can force a draw. Nobody knows which." },
+    { id: "sb.all", tier: "conj", name: "Undisputed", desc: "Beat all eight champions." },
     // Nim & Friends
     { id: "nim.novice", tier: "lemma", name: "Warm-Up", desc: "Beat the novice at any Nim variant." },
     ...NIM.map(([k, g, name, math]) => ({ id: "nim." + k, tier: "prop", name, desc: `Beat Amog at full strength at ${g}, from a dealt start, without “show the math”.`, math })),

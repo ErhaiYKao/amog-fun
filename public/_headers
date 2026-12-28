@@ -11,3 +11,7 @@
 # VERTEX is bundled by Vite, which fingerprints its files: these never change under the same name.
 /vertex/assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Second Best's engines (13 MB). Their file names carry the version: a new build needs a new name.
+/second-best/vendor/*
+  Cache-Control: public, max-age=31536000, immutable

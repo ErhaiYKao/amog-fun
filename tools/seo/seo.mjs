@@ -11,6 +11,7 @@ const SITE = "Magnussen Institute for Applied Fun";
 // path -> { title (full <title>), name (breadcrumb + og:title), desc (only where the page has none), noindex }
 const PAGES = {
   "": { title: "amog.fun · Math Games, Puzzles & Trinkets", name: "amog.fun" },
+  "second-best": { title: "Second Best: Chess Against World Champions · amog.fun", name: "Second Best" },
   "mathcraft": { title: "Mathcraft · A Proof Game · amog.fun", name: "Mathcraft" },
   "vertex": { title: "VERTEX: First-Person Shotgun Platformer · amog.fun", name: "VERTEX" },
   "ordinals": { title: "Ordinal Calculator: Veblen, Buchholz ψ & Fundamental Sequences · amog.fun", name: "Ordinal Calculator" },
